@@ -286,6 +286,9 @@ export function useCatalogo(): Ctx {
 
 export const esNueva = (p: PrendaCatalogo) => Date.now() - new Date(p.created_at).getTime() < 14 * 86_400_000
 
+/** Solo queda una unidad de la prenda (sumando todas sus tallas y colores). */
+export const esUnica = (p: PrendaCatalogo) => p.variantes.reduce((s, v) => s + v.disponible, 0) === 1
+
 export const descuento = (p: Pick<PrendaCatalogo, 'precio' | 'precio_antes'>) =>
   p.precio_antes && p.precio_antes > p.precio ? porcentajeRebaja(p.precio, p.precio_antes) : 0
 

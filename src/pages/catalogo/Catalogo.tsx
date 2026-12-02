@@ -9,6 +9,7 @@ import {
   ProveedorCatalogo,
   descuento,
   esNueva,
+  esUnica,
   urlPrendaPublica,
   useCatalogo,
   type PrendaCatalogo,
@@ -754,6 +755,7 @@ export function TarjetaPrenda({ prenda: p }: { prenda: PrendaCatalogo }) {
         <div className="cat-insignias">
           {d > 0 && <span className="cat-insignia cat-insignia-rebaja">-{d}%</span>}
           {esNueva(p) && <span className="cat-insignia">Nuevo</span>}
+          {esUnica(p) && <span className="cat-insignia cat-insignia-unica">Pieza única</span>}
         </div>
       </div>
       <div className="cat-tarjeta-info">

@@ -6,7 +6,7 @@ import { useAvisar } from '../../lib/aviso'
 import { Cargando } from '../../components/Comunes'
 import { Icono } from '../../components/Icono'
 import { TarjetaPrenda } from './Catalogo'
-import { descuento, esNueva, urlPrendaPublica, useCatalogo, type PrendaCatalogo } from './datos'
+import { descuento, esNueva, esUnica, urlPrendaPublica, useCatalogo, type PrendaCatalogo } from './datos'
 import { Descripcion, FraseImpulso, GuiaTallas, InfoCompra, Sellos, tablasPara } from './Ayudas'
 import { OpinionesPrenda, PuntajePrenda } from './Opiniones'
 
@@ -206,6 +206,7 @@ export function PrendaPublica() {
           <div className="cat-insignias">
             {d > 0 && <span className="cat-insignia cat-insignia-rebaja">-{d}%</span>}
             {esNueva(p) && <span className="cat-insignia">Nuevo</span>}
+            {esUnica(p) && <span className="cat-insignia cat-insignia-unica">Pieza única</span>}
           </div>
         </div>
 
@@ -228,7 +229,11 @@ export function PrendaPublica() {
               <span className="cat-etiqueta cat-etiqueta-fila">
                 <span>
                   {variantes.length === 1 ? 'Talla' : 'Elige tu talla'}
-                  {elegida && elegida.disponible === 1 && <em> · ¡Última unidad!</em>}
+                  {esUnica(p) ? (
+                    <em> · Pieza única, solo 1 disponible</em>
+                  ) : (
+                    elegida && elegida.disponible === 1 && <em> · ¡Última unidad!</em>
+                  )}
                 </span>
                 {hayGuia && (
                   <button className="enlace" onClick={() => setVerGuia(true)}>

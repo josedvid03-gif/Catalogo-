@@ -3853,6 +3853,12 @@ body.con-barra-compra .cat-wa-flotante {
   background: #b3261e;
   color: #fff;
 }
+.cat .cat-insignia-unica {
+  background: var(--cat-crema);
+  color: var(--cat-negro);
+  outline: 1px solid var(--cat-negro);
+  outline-offset: -1px;
+}
 .cat .cat-tallas-mini span {
   border-color: var(--cat-linea);
   border-radius: 0;
