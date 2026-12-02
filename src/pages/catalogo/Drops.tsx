@@ -40,7 +40,7 @@ export function ProximoDrop() {
     return () => clearInterval(t)
   }, [drop])
 
-  // Al llegar la hora, las prendas aparecen solas sin recargar la página.
+  // Al llegar la hora, las prendas aparecen solas en Novedades sin recargar la página.
   const llego = Boolean(drop) && falta <= 0
   useEffect(() => {
     if (llego) void recargar()
@@ -97,14 +97,14 @@ export function ProximoDrop() {
   )
 }
 
-/** Prendas que llegaron en los últimos 14 días, en tarjetas grandes que se deslizan. */
+/** Novedades: prendas que llegaron en los últimos 14 días, en tarjetas grandes que se deslizan. */
 export function RecienLlegado({ prendas }: { prendas: PrendaCatalogo[] }) {
   const nuevas = prendas.filter(esNueva).slice(0, 12)
   if (!nuevas.length) return null
   return (
-    <section className="cat-nuevos" aria-label="Recién llegado">
+    <section className="cat-nuevos" aria-label="Novedades">
       <div className="cat-nuevos-cabeza">
-        <h2>Recién llegado</h2>
+        <h2>Novedades</h2>
         {nuevas.length > 1 && <span>Desliza →</span>}
       </div>
       <div className="cat-nuevos-fila">

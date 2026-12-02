@@ -417,7 +417,7 @@ export function ProductoForm() {
           <p className="nota-margen">
             {new Date(lanzamiento).getTime() > Date.now()
               ? `Sale sola en el catálogo el ${fechaLarga(lanzamiento)}. Antes se anuncia como "Próximo drop" con cuenta regresiva y la foto borrosa.`
-              : 'Ya salió: aparece en "Recién llegado" durante 14 días desde esa fecha.'}{' '}
+              : 'Ya salió: aparece en "Novedades" durante 14 días desde esa fecha.'}{' '}
             <button type="button" className="enlace" onClick={() => setLanzamiento('')}>
               Quitar fecha
             </button>
