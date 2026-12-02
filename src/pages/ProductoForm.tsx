@@ -44,6 +44,15 @@ const NOMBRE_TIPO: Record<string, string> = {
 let contador = 0
 const nuevaClave = () => `n${++contador}`
 
+/** ISO → valor para <input type="datetime-local"> en la hora del celular. */
+function horaLocal(iso: string): string {
+  const d = new Date(iso)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
+const fechaLarga = (local: string) =>
+  new Date(local).toLocaleString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })
+
 export function ProductoForm() {
   const { id: idParam } = useParams()
   const esNuevo = !idParam
@@ -59,6 +68,7 @@ export function ProductoForm() {
   const [precioAntes, setPrecioAntes] = useState(0)
   const [marca, setMarca] = useState('')
   const [publicado, setPublicado] = useState(true)
+  const [lanzamiento, setLanzamiento] = useState('') // "aaaa-mm-ddThh:mm" en la hora del celular
   const [activo, setActivo] = useState(true)
   const [fotos, setFotos] = useState<string[]>([])
   const [fotosBorradas, setFotosBorradas] = useState<string[]>([])
@@ -111,6 +121,7 @@ export function ProductoForm() {
     setPrecioAntes(p.precio_antes ?? 0)
     setMarca(p.marca ?? '')
     setPublicado(p.publicado)
+    setLanzamiento(p.lanzamiento ? horaLocal(p.lanzamiento) : '')
     setActivo(p.activo)
     setFotos(p.fotos)
     setFotosBorradas([])
@@ -207,9 +218,16 @@ export function ProductoForm() {
         activo,
         fotos,
       }
+      // Sin la actualización 11 la columna no existe: solo se envía si hay fecha o si ya existe.
+      if (lanzamiento || (cargado && 'lanzamiento' in cargado.producto)) {
+        Object.assign(fila, { lanzamiento: lanzamiento ? new Date(lanzamiento).toISOString() : null })
+      }
       const guardarFila = (f: Record<string, unknown>) =>
         esNuevo ? supabase.from('productos').insert(f) : supabase.from('productos').update(f).eq('id', id)
       let r = await guardarFila(fila)
+      if (r.error?.code === 'PGRST204' && r.error.message.includes('lanzamiento')) {
+        return setError('Para programar drops falta la actualización 11 de la base de datos (ver README).')
+      }
       // Sin la actualización 02 de la base de datos no existen marca ni precio antes.
       if (r.error?.code === 'PGRST204') {
         const { marca: _m, precio_antes: _p, ...basica } = fila
@@ -389,6 +407,22 @@ export function ProductoForm() {
           <input type="checkbox" checked={publicado} onChange={(e) => setPublicado(e.target.checked)} />
           <span>Mostrar en el catálogo público</span>
         </label>
+        {publicado && (
+          <label className="campo">
+            <span>Lanzamiento (drop, opcional)</span>
+            <input type="datetime-local" value={lanzamiento} onChange={(e) => setLanzamiento(e.target.value)} />
+          </label>
+        )}
+        {publicado && lanzamiento && (
+          <p className="nota-margen">
+            {new Date(lanzamiento).getTime() > Date.now()
+              ? `Sale sola en el catálogo el ${fechaLarga(lanzamiento)}. Antes se anuncia como "Próximo drop" con cuenta regresiva y la foto borrosa.`
+              : 'Ya salió: aparece en "Recién llegado" durante 14 días desde esa fecha.'}{' '}
+            <button type="button" className="enlace" onClick={() => setLanzamiento('')}>
+              Quitar fecha
+            </button>
+          </p>
+        )}
       </section>
 
       <section className="tarjeta">

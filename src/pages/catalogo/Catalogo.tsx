@@ -17,6 +17,7 @@ import {
 import { GuiaTallas, InfoCompra, tablasPara } from './Ayudas'
 import { OpinionesInicio, PuntajePrenda } from './Opiniones'
 import { Campana } from './Campana'
+import { ProximoDrop, RecienLlegado } from './Drops'
 
 /** Videos de la marca que vienen con la página y tienen versión vertical para celular. */
 const VIDEO_VERTICAL: Record<string, string> = { '/video/portada.mp4': '/video/portada-vertical.mp4' }
@@ -646,6 +647,8 @@ export function Catalogo() {
         </button>
       )}
 
+      {!filtrando && <ProximoDrop />}
+      {!filtrando && <RecienLlegado prendas={prendas} />}
       {!filtrando && <Campana />}
 
       <main className="cat-cuerpo">

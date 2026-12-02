@@ -217,6 +217,11 @@ export function Productos() {
                   <span className="etiqueta etiqueta-rebaja">-{porcentajeRebaja(p.precio, p.precio_antes)}%</span>
                 ) : null}
                 {!p.publicado && <span className="etiqueta">Oculto en catálogo</span>}
+                {p.publicado && p.lanzamiento && new Date(p.lanzamiento).getTime() > Date.now() && (
+                  <span className="etiqueta etiqueta-aviso">
+                    Drop {new Date(p.lanzamiento).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })}
+                  </span>
+                )}
               </div>
             </div>
           </Link>

@@ -40,6 +40,13 @@ export interface TiendaCatalogo {
   pago?: { nequi: string | null; titular: string | null; qr: string | null; otros: string | null }
 }
 
+/** Prendas programadas para salir juntas en una fecha (se anuncian antes con cuenta regresiva). */
+export interface ProximoDrop {
+  fecha: string
+  cantidad: number
+  fotos: string[]
+}
+
 export interface Asesor {
   id: string
   nombre: string
@@ -87,6 +94,7 @@ export interface Opinion {
 interface Ctx {
   tienda: TiendaCatalogo | null
   prendas: PrendaCatalogo[]
+  proximoDrop: ProximoDrop | null
   opiniones: Opinion[]
   cargando: boolean
   error: string | null
@@ -158,6 +166,7 @@ export function ProveedorCatalogo({ children }: { children: ReactNode }) {
       tienda: TiendaCatalogo
       productos: PrendaCatalogo[]
       asesores?: Asesor[]
+      proximo_drop?: ProximoDrop | null
     }
     // Sin la actualización 07 simplemente no hay opiniones.
     const opiniones = ops.error ? [] : ((ops.data ?? []) as Opinion[])
@@ -165,6 +174,8 @@ export function ProveedorCatalogo({ children }: { children: ReactNode }) {
     return {
       asesor,
       opiniones,
+      // Sin la actualización 11 no hay drops programados.
+      proximoDrop: r.proximo_drop ?? null,
       // Todos los botones de WhatsApp del catálogo usan el número del asesor asignado.
       tienda: { ...r.tienda, whatsapp: asesor?.whatsapp ?? r.tienda.whatsapp },
       prendas: r.productos.map((p) => ({
@@ -258,6 +269,7 @@ export function ProveedorCatalogo({ children }: { children: ReactNode }) {
   const valor: Ctx = {
     tienda: carga.data?.tienda ?? null,
     prendas: carga.data?.prendas ?? [],
+    proximoDrop: carga.data?.proximoDrop ?? null,
     opiniones: carga.data?.opiniones ?? [],
     cargando: carga.cargando,
     error: carga.error,

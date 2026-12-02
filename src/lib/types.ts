@@ -21,6 +21,8 @@ export interface Producto {
   created_at: string
   marca: string | null
   precio_antes: number | null
+  /** Fecha y hora en que sale en el catálogo (drop); null = ya. Requiere la actualización 11. */
+  lanzamiento?: string | null
 }
 
 export interface Variante {
