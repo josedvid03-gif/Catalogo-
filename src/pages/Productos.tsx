@@ -99,6 +99,9 @@ export function Productos() {
       <div className="titulo-pagina">
         <h1>Productos</h1>
         <div className="acciones">
+          <Link to="/productos/drop" className="btn">
+            <Icono nombre="reloj" /> Drop
+          </Link>
           <Link to="/productos/promociones" className="btn" aria-label="Promociones">
             <Icono nombre="porcentaje" /> Promos
           </Link>
