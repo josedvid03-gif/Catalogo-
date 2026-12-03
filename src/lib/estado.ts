@@ -252,22 +252,28 @@ export async function dibujarEstado(d: DatosEstado, plantilla: Plantilla, pedido
   return canvas
 }
 
-/** Formato de video que el celular sabe grabar (mp4 primero: lo aceptan WhatsApp e Instagram). */
+/** Formato de video que el celular sabe grabar en vivo (respaldo si no se puede armar cuadro por cuadro). */
 function formatoVideo(): string | null {
   if (typeof MediaRecorder === 'undefined') return null
   const opciones = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
   return opciones.find((t) => MediaRecorder.isTypeSupported(t)) ?? null
 }
-export const puedeGrabarVideo = () => formatoVideo() !== null && 'captureStream' in HTMLCanvasElement.prototype
+export const puedeGrabarVideo = () =>
+  typeof VideoEncoder !== 'undefined' || (formatoVideo() !== null && 'captureStream' in HTMLCanvasElement.prototype)
 
-const FUNDIDO = 0.25 // segundos que tarda en oscurecer (y en aclarar) entre una prenda y otra
-const CRUCE = 0.4 // segundos en que una foto de la misma prenda se funde con la siguiente
+const FPS = 30
+const FUNDIDO = 0.3 // segundos que tarda en oscurecer (y en aclarar) entre una prenda y otra
+const CRUCE = 0.6 // segundos en que una foto de la misma prenda se funde con la siguiente
+/** Arranca y termina suave (sin cambios bruscos de velocidad). */
+const suave = (x: number) => {
+  const v = Math.min(1, Math.max(0, x))
+  return v * v * (3 - 2 * v)
+}
 
 /**
  * Video vertical con la misma plantilla (un solo estado / historia). Cada grupo es una
  * prenda con sus fotos (frente, espalda, detalle): entre fotos de la misma prenda solo
  * cambia la foto; entre una prenda y otra hay un fundido breve a negro.
- * Se graba en tiempo real: tarda lo mismo que dura el video.
  */
 export async function crearVideoEstado(
   grupos: DatosEstado[][],
@@ -276,8 +282,7 @@ export async function crearVideoEstado(
   segundos: number,
   alAvanzar: (fraccion: number) => void,
 ): Promise<File> {
-  const tipo = formatoVideo()
-  if (!tipo) throw new Error('Este celular no puede crear videos. Prueba con Chrome o Safari actualizados.')
+  if (!puedeGrabarVideo()) throw new Error('Este celular no puede crear videos. Prueba con Chrome o Safari actualizados.')
   const cuadros: { lienzo: HTMLCanvasElement; grupo: number; inicioGrupo: number; finGrupo: number }[] = []
   for (const [g, fotos] of grupos.entries()) {
     const inicio = cuadros.length * segundos
@@ -290,6 +295,7 @@ export async function crearVideoEstado(
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
   const total = cuadros.length * segundos
 
   // El acercamiento corre por prenda (no por foto) para que los textos no se muevan al cambiar de foto.
@@ -308,22 +314,48 @@ export async function crearVideoEstado(
     ctx.fillStyle = NEGRO
     ctx.fillRect(0, 0, W, H)
     dibujar(i, t, 1)
-    if (sig && sig.grupo === cuadros[i].grupo && falta < CRUCE) dibujar(i + 1, t, 1 - falta / CRUCE)
-    const entra = i > 0 && cuadros[i - 1].grupo !== cuadros[i].grupo && local < FUNDIDO ? 1 - local / FUNDIDO : 0
-    const sale = sig && sig.grupo !== cuadros[i].grupo && falta < FUNDIDO ? 1 - falta / FUNDIDO : 0
+    if (sig && sig.grupo === cuadros[i].grupo && falta < CRUCE) dibujar(i + 1, t, suave(1 - falta / CRUCE))
+    const entra = i > 0 && cuadros[i - 1].grupo !== cuadros[i].grupo && local < FUNDIDO ? suave(1 - local / FUNDIDO) : 0
+    const sale = sig && sig.grupo !== cuadros[i].grupo && falta < FUNDIDO ? suave(1 - falta / FUNDIDO) : 0
     const oscuro = Math.max(entra, sale)
     ctx.globalAlpha = oscuro
     if (oscuro > 0) ctx.fillRect(0, 0, W, H)
     ctx.globalAlpha = 1
   }
 
+  // Preferido: armar el video cuadro por cuadro. Cada cuadro queda en su tiempo exacto,
+  // así las transiciones salen fluidas aunque el celular sea lento.
+  const mb = await import('mediabunny')
+  if (typeof VideoEncoder !== 'undefined' && (await mb.canEncodeVideo('avc', { width: W, height: H }))) {
+    const salida = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() })
+    const fuente = new mb.CanvasSource(canvas, { codec: 'avc', bitrate: mb.QUALITY_HIGH, keyFrameInterval: 2 })
+    salida.addVideoTrack(fuente, { frameRate: FPS })
+    await salida.start()
+    const n = Math.round(total * FPS)
+    for (let k = 0; k < n; k++) {
+      pintar(k / FPS)
+      await fuente.add(k / FPS, 1 / FPS)
+      if (k % 10 === 0) {
+        alAvanzar(k / n)
+        await new Promise((r) => setTimeout(r)) // deja que la pantalla muestre el avance
+      }
+    }
+    await salida.finalize()
+    alAvanzar(1)
+    return new File([salida.target.buffer!], 'estado-alma-fuerte.mp4', { type: 'video/mp4' })
+  }
+
+  // Respaldo (celulares sin WebCodecs): se graba en vivo, un cuadro por cada pintada.
+  const tipo = formatoVideo()!
   pintar(0)
-  const flujo = canvas.captureStream(30)
+  const flujo = canvas.captureStream(0)
+  const pista = flujo.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack
   const grabadora = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 8_000_000 })
   const partes: Blob[] = []
   grabadora.ondataavailable = (e) => e.data.size && partes.push(e.data)
   const listo = new Promise<void>((ok) => (grabadora.onstop = () => ok()))
   grabadora.start(250)
+  pista.requestFrame()
 
   await new Promise<void>((ok) => {
     const inicio = performance.now()
@@ -333,12 +365,14 @@ export async function crearVideoEstado(
       if (t >= total) {
         clearInterval(reloj)
         pintar(total - 0.001)
+        pista.requestFrame()
         ok()
         return
       }
       pintar(t)
+      pista.requestFrame()
       alAvanzar(t / total)
-    }, 1000 / 30)
+    }, 1000 / FPS)
   })
   // Un instante con el último cuadro para que el video no se corte en seco.
   await new Promise((r) => setTimeout(r, 300))
