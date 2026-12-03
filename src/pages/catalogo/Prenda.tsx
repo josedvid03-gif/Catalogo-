@@ -347,6 +347,7 @@ export function PrendaPublica() {
       <EstadoPrenda
         abierta={verCompartir}
         onCerrar={() => setVerCompartir(false)}
+        fotos={p.fotos}
         url={urlPrendaPublica(p.id)}
         pedidoInicial="whatsapp"
         datos={{

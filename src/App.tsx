@@ -23,6 +23,7 @@ import { Mensajes } from './pages/Mensajes'
 import { Promociones } from './pages/Promociones'
 import { Drop } from './pages/Drop'
 import { Clasificar } from './pages/Clasificar'
+import { EstadoVideo } from './pages/EstadoVideo'
 import { OpinionesEquipo } from './pages/OpinionesEquipo'
 import { Importar } from './pages/Importar'
 import { Costos } from './pages/Costos'
@@ -49,6 +50,7 @@ function AppPrivada() {
         <Route path="productos/promociones" element={<Promociones />} />
         <Route path="productos/drop" element={<Drop />} />
         <Route path="productos/genero" element={<Clasificar />} />
+        <Route path="productos/estado" element={<EstadoVideo />} />
         <Route path="productos/nuevo" element={<ProductoForm key="nuevo" />} />
         <Route path="productos/:id" element={<ProductoForm />} />
         <Route path="vender" element={<Vender />} />

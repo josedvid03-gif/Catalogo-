@@ -315,6 +315,7 @@ export function ProductoForm() {
         <EstadoPrenda
           abierta={verEstado}
           onCerrar={() => setVerEstado(false)}
+          fotos={fotos}
           url={urlPrendaPublica(cargado.producto.id)}
           pedidoInicial="interno"
           datos={{

@@ -184,6 +184,12 @@ async function logo(ctx: CanvasRenderingContext2D, x: number, y: number, tam: nu
 
 /** Imagen vertical 1080×1920 para estados de WhatsApp e historias de Instagram. */
 export async function crearEstado(d: DatosEstado, plantilla: Plantilla, pedido: Pedido): Promise<Blob> {
+  const canvas = await dibujarEstado(d, plantilla, pedido)
+  return new Promise((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo crear la imagen'))), 'image/jpeg', 0.92))
+}
+
+/** Dibuja el estado en un canvas nuevo (también lo usa el video con varias prendas). */
+export async function dibujarEstado(d: DatosEstado, plantilla: Plantilla, pedido: Pedido): Promise<HTMLCanvasElement> {
   await Promise.all(
     [`500 72px Oswald`, `600 26px Inter`, `400 38px Inter`, `500 30px Inter`].map((f) => document.fonts.load(f).catch(() => undefined)),
   )
@@ -243,5 +249,103 @@ export async function crearEstado(d: DatosEstado, plantilla: Plantilla, pedido: 
     pie(ctx, d, H - 92, pedido)
   }
 
-  return new Promise((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo crear la imagen'))), 'image/jpeg', 0.92))
+  return canvas
+}
+
+/** Formato de video que el celular sabe grabar (mp4 primero: lo aceptan WhatsApp e Instagram). */
+function formatoVideo(): string | null {
+  if (typeof MediaRecorder === 'undefined') return null
+  const opciones = ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+  return opciones.find((t) => MediaRecorder.isTypeSupported(t)) ?? null
+}
+export const puedeGrabarVideo = () => formatoVideo() !== null && 'captureStream' in HTMLCanvasElement.prototype
+
+const FUNDIDO = 0.25 // segundos que tarda en oscurecer (y en aclarar) entre una prenda y otra
+const CRUCE = 0.4 // segundos en que una foto de la misma prenda se funde con la siguiente
+
+/**
+ * Video vertical con la misma plantilla (un solo estado / historia). Cada grupo es una
+ * prenda con sus fotos (frente, espalda, detalle): entre fotos de la misma prenda solo
+ * cambia la foto; entre una prenda y otra hay un fundido breve a negro.
+ * Se graba en tiempo real: tarda lo mismo que dura el video.
+ */
+export async function crearVideoEstado(
+  grupos: DatosEstado[][],
+  plantilla: Plantilla,
+  pedido: Pedido,
+  segundos: number,
+  alAvanzar: (fraccion: number) => void,
+): Promise<File> {
+  const tipo = formatoVideo()
+  if (!tipo) throw new Error('Este celular no puede crear videos. Prueba con Chrome o Safari actualizados.')
+  const cuadros: { lienzo: HTMLCanvasElement; grupo: number; inicioGrupo: number; finGrupo: number }[] = []
+  for (const [g, fotos] of grupos.entries()) {
+    const inicio = cuadros.length * segundos
+    const fin = inicio + fotos.length * segundos
+    for (const d of fotos) cuadros.push({ lienzo: await dibujarEstado(d, plantilla, pedido), grupo: g, inicioGrupo: inicio, finGrupo: fin })
+  }
+  if (!cuadros.length) throw new Error('Elige al menos una prenda')
+
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')!
+  const total = cuadros.length * segundos
+
+  // El acercamiento corre por prenda (no por foto) para que los textos no se muevan al cambiar de foto.
+  const dibujar = (k: number, t: number, alfa: number) => {
+    const c = cuadros[k]
+    const z = 1 + 0.03 * Math.min(1, Math.max(0, (t - c.inicioGrupo) / (c.finGrupo - c.inicioGrupo)))
+    ctx.globalAlpha = alfa
+    ctx.drawImage(c.lienzo, (W - W * z) / 2, (H - H * z) / 2, W * z, H * z)
+  }
+  const pintar = (t: number) => {
+    const i = Math.min(cuadros.length - 1, Math.floor(t / segundos))
+    const local = t - i * segundos
+    const falta = segundos - local
+    const sig = cuadros[i + 1]
+    ctx.globalAlpha = 1
+    ctx.fillStyle = NEGRO
+    ctx.fillRect(0, 0, W, H)
+    dibujar(i, t, 1)
+    if (sig && sig.grupo === cuadros[i].grupo && falta < CRUCE) dibujar(i + 1, t, 1 - falta / CRUCE)
+    const entra = i > 0 && cuadros[i - 1].grupo !== cuadros[i].grupo && local < FUNDIDO ? 1 - local / FUNDIDO : 0
+    const sale = sig && sig.grupo !== cuadros[i].grupo && falta < FUNDIDO ? 1 - falta / FUNDIDO : 0
+    const oscuro = Math.max(entra, sale)
+    ctx.globalAlpha = oscuro
+    if (oscuro > 0) ctx.fillRect(0, 0, W, H)
+    ctx.globalAlpha = 1
+  }
+
+  pintar(0)
+  const flujo = canvas.captureStream(30)
+  const grabadora = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 8_000_000 })
+  const partes: Blob[] = []
+  grabadora.ondataavailable = (e) => e.data.size && partes.push(e.data)
+  const listo = new Promise<void>((ok) => (grabadora.onstop = () => ok()))
+  grabadora.start(250)
+
+  await new Promise<void>((ok) => {
+    const inicio = performance.now()
+    // setInterval y no requestAnimationFrame: sigue grabando aunque la pantalla se apague un momento.
+    const reloj = setInterval(() => {
+      const t = (performance.now() - inicio) / 1000
+      if (t >= total) {
+        clearInterval(reloj)
+        pintar(total - 0.001)
+        ok()
+        return
+      }
+      pintar(t)
+      alAvanzar(t / total)
+    }, 1000 / 30)
+  })
+  // Un instante con el último cuadro para que el video no se corte en seco.
+  await new Promise((r) => setTimeout(r, 300))
+  grabadora.stop()
+  flujo.getTracks().forEach((t) => t.stop())
+  await listo
+  alAvanzar(1)
+  const ext = tipo.startsWith('video/mp4') ? 'mp4' : 'webm'
+  return new File(partes, `estado-alma-fuerte.${ext}`, { type: tipo.split(';')[0] })
 }

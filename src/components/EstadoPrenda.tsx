@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react'
-import { crearEstado, PEDIDOS, PLANTILLAS, type DatosEstado, type Pedido, type Plantilla } from '../lib/estado'
+import { crearEstado, crearVideoEstado, PEDIDOS, PLANTILLAS, puedeGrabarVideo, type DatosEstado, type Pedido, type Plantilla } from '../lib/estado'
 import { useAvisar } from '../lib/aviso'
 import { Hoja } from './Comunes'
 import { Icono } from './Icono'
 
-/** Hoja para compartir una prenda: imagen para estados/historias y el enlace. */
+/** Hoja para compartir una prenda: imagen o video (con todas sus fotos) para estados/historias, y el enlace. */
 export function EstadoPrenda({
   datos,
+  fotos,
   url,
   pedidoInicial,
   abierta,
   onCerrar,
 }: {
   datos: DatosEstado
+  /** Todas las fotos de la prenda (frente, espalda, detalle) para el video. */
+  fotos: string[]
   url: string
   /** En la app: "interno" (tus redes); en el catálogo: "whatsapp" (lo comparte un cliente). */
   pedidoInicial: Pedido
@@ -25,8 +28,11 @@ export function EstadoPrenda({
   const [archivo, setArchivo] = useState<File | null>(null)
   const [vista, setVista] = useState<string | null>(null)
   const [error, setError] = useState(false)
+  const conVideo = fotos.length > 1 && puedeGrabarVideo()
+  const [modo, setModo] = useState<'imagen' | 'video'>('imagen')
+  const [avance, setAvance] = useState(0)
   const texto = `${datos.nombre} — $ ${Math.round(datos.precio).toLocaleString('es-CO')}`
-  const clave = JSON.stringify(datos)
+  const clave = JSON.stringify({ datos, fotos })
 
   useEffect(() => {
     if (!abierta) return
@@ -34,13 +40,19 @@ export function EstadoPrenda({
     let enlace: string | null = null
     setArchivo(null)
     setError(false)
-    crearEstado(JSON.parse(clave) as DatosEstado, plantilla, pedido)
-      .then((b) => {
+    setAvance(0)
+    const { datos: d, fotos: fs } = JSON.parse(clave) as { datos: DatosEstado; fotos: string[] }
+    const nombre = d.nombre.normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()
+    const crear: Promise<File> =
+      modo === 'video'
+        ? crearVideoEstado([fs.slice(0, 6).map((foto) => ({ ...d, foto }))], plantilla, pedido, 3, (p) => vivo && setAvance(p))
+        : crearEstado(d, plantilla, pedido).then((b) => new File([b], `${nombre}-estado.jpg`, { type: 'image/jpeg' }))
+    crear
+      .then((f) => {
         if (!vivo) return
-        enlace = URL.createObjectURL(b)
+        enlace = URL.createObjectURL(f)
         setVista(enlace)
-        const nombre = datos.nombre.normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()
-        setArchivo(new File([b], `${nombre}-estado.jpg`, { type: 'image/jpeg' }))
+        setArchivo(f)
       })
       .catch(() => vivo && setError(true))
     return () => {
@@ -48,7 +60,7 @@ export function EstadoPrenda({
       if (enlace) URL.revokeObjectURL(enlace)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abierta, plantilla, pedido, clave])
+  }, [abierta, plantilla, pedido, modo, clave])
 
   const descargar = () => {
     if (!archivo) return
@@ -66,7 +78,7 @@ export function EstadoPrenda({
         await navigator.share({ files: [archivo], text: `${texto}\nPídela aquí 👉 ${url}` })
       } else {
         descargar()
-        avisar('Imagen descargada: súbela a tu estado o historia')
+        avisar(`${modo === 'video' ? 'Video descargado' : 'Imagen descargada'}: súbelo a tu estado o historia`)
       }
     } catch {
       /* canceló */
@@ -97,6 +109,16 @@ export function EstadoPrenda({
   return (
     <Hoja titulo="Compartir" abierta={abierta} onCerrar={onCerrar}>
       <div className="estado">
+        {conVideo && (
+          <div className="chips">
+            <button className={`chip ${modo === 'imagen' ? 'chip-activo' : ''}`} onClick={() => setModo('imagen')}>
+              Imagen
+            </button>
+            <button className={`chip ${modo === 'video' ? 'chip-activo' : ''}`} onClick={() => setModo('video')}>
+              Video · {Math.min(fotos.length, 6)} fotos
+            </button>
+          </div>
+        )}
         <div className="chips">
           {(Object.keys(PLANTILLAS) as Plantilla[]).map((k) => (
             <button key={k} className={`chip ${plantilla === k ? 'chip-activo' : ''}`} onClick={() => setPlantilla(k)}>
@@ -117,7 +139,13 @@ export function EstadoPrenda({
           {error ? (
             <p className="sutil">No se pudo crear la imagen. Revisa tu conexión e intenta de nuevo.</p>
           ) : archivo && vista ? (
-            <img src={vista} alt={`Estado de ${datos.nombre}`} />
+            archivo.type.startsWith('video/') ? (
+              <video src={vista} autoPlay muted loop playsInline />
+            ) : (
+              <img src={vista} alt={`Estado de ${datos.nombre}`} />
+            )
+          ) : modo === 'video' ? (
+            <span className="estado-cargando">Creando video… {Math.round(avance * 100)}%</span>
           ) : (
             <span className="estado-cargando">Creando imagen…</span>
           )}

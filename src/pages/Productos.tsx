@@ -101,6 +101,9 @@ export function Productos() {
       <div className="titulo-pagina">
         <h1>Productos</h1>
         <div className="acciones">
+          <Link to="/productos/estado" className="btn">
+            <Icono nombre="camara" /> Estado
+          </Link>
           <Link to="/productos/drop" className="btn">
             <Icono nombre="reloj" /> Drop
           </Link>

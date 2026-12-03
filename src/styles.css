@@ -4477,3 +4477,46 @@ body.con-barra-compra .cat-wa-flotante {
   cursor: pointer;
   backdrop-filter: blur(6px);
 }
+.estado-vista video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #0d0c0a;
+}
+.barra-avance {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--superficie-2);
+}
+.barra-avance span {
+  display: block;
+  height: 100%;
+  background: var(--texto);
+  transition: width 0.2s linear;
+}
+.video-fila {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.video-orden {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--borde);
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.video-orden.activo {
+  border-color: var(--texto);
+  background: var(--texto);
+  color: var(--fondo, #fff);
+}
