@@ -4,31 +4,12 @@ import { urlFoto } from '../../lib/supabase'
 import { cop, enlaceWhatsapp, ordenTalla, varianteTexto } from '../../lib/format'
 import { useAvisar } from '../../lib/aviso'
 import { Cargando } from '../../components/Comunes'
+import { EstadoPrenda } from '../../components/EstadoPrenda'
 import { Icono } from '../../components/Icono'
 import { TarjetaPrenda } from './Catalogo'
-import { descuento, esNueva, esUnica, lineaMarca, urlPrendaPublica, useCatalogo, type PrendaCatalogo } from './datos'
+import { descuento, esNueva, esUnica, lineaMarca, urlPrendaPublica, useCatalogo } from './datos'
 import { Descripcion, FraseImpulso, GuiaTallas, InfoCompra, Sellos, tablasPara } from './Ayudas'
 import { OpinionesPrenda, PuntajePrenda } from './Opiniones'
-
-/** Descarga la foto principal para poder compartirla como imagen (WhatsApp, Instagram). */
-function useArchivoFoto(p: PrendaCatalogo | undefined) {
-  const [archivo, setArchivo] = useState<File | null>(null)
-  useEffect(() => {
-    setArchivo(null)
-    if (!p?.fotos[0]) return
-    let vivo = true
-    fetch(urlFoto(p.fotos[0]))
-      .then((r) => (r.ok ? r.blob() : Promise.reject()))
-      .then((b) => {
-        if (vivo) setArchivo(new File([b], `${p.nombre.replace(/[^\w]+/g, '-').toLowerCase()}.jpg`, { type: b.type || 'image/jpeg' }))
-      })
-      .catch(() => undefined)
-    return () => {
-      vivo = false
-    }
-  }, [p])
-  return archivo
-}
 
 export function PrendaPublica() {
   const { id } = useParams()
@@ -41,7 +22,7 @@ export function PrendaPublica() {
   const galeria = useRef<HTMLDivElement>(null)
   const botonCompra = useRef<HTMLButtonElement>(null)
   const [barraCompra, setBarraCompra] = useState(false)
-  const archivo = useArchivoFoto(p)
+  const [verCompartir, setVerCompartir] = useState(false)
 
   const variantes = useMemo(
     () =>
@@ -116,9 +97,6 @@ export function PrendaPublica() {
   const hayGuia = tablasPara(tienda?.guia_tallas, p.categoria).length > 0
   const elegida = variantes.find((v) => v.id === varianteId)
   const enPedido = pedido.find((l) => l.varianteId === varianteId)
-  const textoCompartir = `${p.nombre}${p.marca && !p.nombre.toLowerCase().includes(p.marca.toLowerCase()) ? ` (${p.marca})` : ''} — ${cop(p.precio)}${
-    d ? ` (antes ${cop(p.precio_antes!)})` : ''
-  }`
 
   const agregarABolsa = () => {
     if (!elegida) return
@@ -138,24 +116,6 @@ export function PrendaPublica() {
     `Hola 👋 ${pregunta}${pregunta.endsWith('?') ? '' : ':'}\n${p.nombre}${
       elegida ? ` — Talla ${varianteTexto(elegida.talla, elegida.color)}` : ''
     } — ${cop(p.precio)}\n${urlPrendaPublica(p.id)}`
-
-  const compartir = async () => {
-    const url = urlPrendaPublica(p.id)
-    try {
-      if (archivo && navigator.canShare?.({ files: [archivo] })) {
-        await navigator.share({ files: [archivo], title: p.nombre, text: `${textoCompartir}\n${url}` })
-        return
-      }
-      if (navigator.share) {
-        await navigator.share({ title: p.nombre, text: textoCompartir, url })
-        return
-      }
-      await navigator.clipboard.writeText(`${textoCompartir}\n${url}`)
-      avisar('Enlace copiado')
-    } catch {
-      /* el usuario canceló */
-    }
-  }
 
   const irAFoto = (i: number) => {
     setFoto(i)
@@ -208,6 +168,9 @@ export function PrendaPublica() {
             {esNueva(p) && <span className="cat-insignia">Nuevo</span>}
             {esUnica(p) && <span className="cat-insignia cat-insignia-unica">Pieza única</span>}
           </div>
+          <button className="cat-foto-compartir" onClick={() => setVerCompartir(true)} aria-label="Compartir">
+            <Icono nombre="compartir" tam={20} />
+          </button>
         </div>
 
         <div className="cat-detalle-info">
@@ -290,7 +253,7 @@ export function PrendaPublica() {
                 <Icono nombre="chat" tam={18} /> Preguntar
               </a>
             )}
-            <button className="cat-btn cat-btn-contorno-oscuro" onClick={compartir}>
+            <button className="cat-btn cat-btn-contorno-oscuro" onClick={() => setVerCompartir(true)}>
               <Icono nombre="compartir" tam={18} /> Compartir
             </button>
           </div>
@@ -381,6 +344,23 @@ export function PrendaPublica() {
           </div>
         </section>
       )}
+      <EstadoPrenda
+        abierta={verCompartir}
+        onCerrar={() => setVerCompartir(false)}
+        url={urlPrendaPublica(p.id)}
+        datos={{
+          nombre: p.nombre,
+          marca: p.marca,
+          genero: p.genero,
+          precio: p.precio,
+          precio_antes: p.precio_antes,
+          foto: p.fotos[0] ?? null,
+          unica: esUnica(p),
+          tienda: tienda?.nombre ?? '',
+          whatsapp: tienda?.whatsapp ?? null,
+          instagram: tienda?.instagram ?? null,
+        }}
+      />
     </main>
   )
 }

@@ -9,6 +9,9 @@ import { GENEROS, type Genero, type ItemInventario, type Producto } from '../lib
 import { BotonAccion, CajaError, CampoPesos, Cargando } from '../components/Comunes'
 import { Icono } from '../components/Icono'
 import { ClientesInteresados } from './Clientes'
+import { EstadoPrenda } from '../components/EstadoPrenda'
+import { useAjustes } from '../lib/sesion'
+import { urlPrendaPublica } from './catalogo/datos'
 
 interface FilaVariante {
   clave: string
@@ -56,6 +59,8 @@ const fechaLarga = (local: string) =>
 export function ProductoForm() {
   const { id: idParam } = useParams()
   const esNuevo = !idParam
+  const ajustes = useAjustes()
+  const [verEstado, setVerEstado] = useState(false)
   const navegar = useNavigate()
   const avisar = useAvisar()
   const id = useMemo(() => idParam ?? crypto.randomUUID(), [idParam])
@@ -300,7 +305,31 @@ export function ProductoForm() {
           <Icono nombre="atras" />
         </Link>
         <h1>{esNuevo ? 'Nuevo producto' : nombre || 'Producto'}</h1>
+        {!esNuevo && cargado && fotos.length > 0 && (
+          <button type="button" className="btn" onClick={() => setVerEstado(true)}>
+            <Icono nombre="compartir" /> Crear estado
+          </button>
+        )}
       </div>
+      {!esNuevo && cargado && (
+        <EstadoPrenda
+          abierta={verEstado}
+          onCerrar={() => setVerEstado(false)}
+          url={urlPrendaPublica(cargado.producto.id)}
+          datos={{
+            nombre,
+            marca: marca.trim() || null,
+            genero: genero || null,
+            precio,
+            precio_antes: precioAntes > precio ? precioAntes : null,
+            foto: fotos[0] ?? null,
+            unica: cargado.items.reduce((s, i) => s + i.disponible, 0) === 1,
+            tienda: ajustes.nombre_tienda,
+            whatsapp: ajustes.whatsapp,
+            instagram: ajustes.instagram,
+          }}
+        />
+      )}
 
       <section className="tarjeta">
         <h2>Fotos</h2>
