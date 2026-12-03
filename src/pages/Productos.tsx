@@ -70,6 +70,8 @@ export function Productos() {
   }, [carga.data, busqueda, categoria, marca, archivados, soloSinFoto])
 
   const sinCosto = (carga.data ?? []).filter((p) => p.activo && p.costo === 0).length
+  // Solo cuenta si la base de datos ya tiene la actualización 12 (la columna llega aunque esté vacía).
+  const sinGenero = (carga.data ?? []).filter((p) => p.activo && 'genero' in p && !p.genero).length
   const sinFoto = (carga.data ?? []).filter((p) => p.activo && p.fotos.length === 0).length
   // Prendas con foto y con unidades disponibles que todavía no se ven en el catálogo.
   const ocultasConFoto = (carga.data ?? []).filter(
@@ -168,6 +170,13 @@ export function Productos() {
         <Link to="/productos/fotos" className="alerta-linea alerta-info">
           <Icono nombre="camara" />
           {sinFoto} producto{sinFoto === 1 ? '' : 's'} sin foto · Fotos rápidas
+        </Link>
+      )}
+
+      {sinGenero > 0 && (
+        <Link to="/productos/genero" className="alerta-linea alerta-info">
+          <Icono nombre="etiqueta" />
+          {sinGenero} producto{sinGenero === 1 ? '' : 's'} sin Hombre / Mujer · Clasificarlos
         </Link>
       )}
 

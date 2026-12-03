@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { urlFoto } from '../../lib/supabase'
 import { cop } from '../../lib/format'
 import { Icono } from '../../components/Icono'
-import { descuento, esNueva, useCatalogo, type PrendaCatalogo } from './datos'
+import { descuento, esNueva, lineaMarca, useCatalogo, type PrendaCatalogo } from './datos'
 
 const DIA = 86_400_000
 
@@ -121,7 +121,7 @@ export function RecienLlegado({ prendas }: { prendas: PrendaCatalogo[] }) {
                 <span className="cat-nuevo-cuando">{llegada(p.created_at)}</span>
               </span>
               <span className="cat-nuevo-info">
-                {p.marca && <span className="cat-nuevo-marca">{p.marca}</span>}
+                {lineaMarca(p) && <span className="cat-nuevo-marca">{lineaMarca(p)}</span>}
                 <span className="cat-nuevo-nombre">{p.nombre}</span>
                 <span className="cat-nuevo-precio">
                   {cop(p.precio)}

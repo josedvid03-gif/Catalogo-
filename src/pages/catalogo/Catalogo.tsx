@@ -9,7 +9,9 @@ import {
   ProveedorCatalogo,
   descuento,
   esNueva,
+  esPara,
   esUnica,
+  lineaMarca,
   urlPrendaPublica,
   useCatalogo,
   type PrendaCatalogo,
@@ -17,6 +19,7 @@ import {
 import { GuiaTallas, InfoCompra, tablasPara } from './Ayudas'
 import { OpinionesInicio, PuntajePrenda } from './Opiniones'
 import { Campana } from './Campana'
+import { GENEROS, type Genero } from '../../lib/types'
 import { ProximoDrop, RecienLlegado } from './Drops'
 
 /** Videos de la marca que vienen con la página y tienen versión vertical para celular. */
@@ -60,7 +63,8 @@ function MarcoInterno() {
     [prendas],
   )
   const hayRebajas = prendas.some((p) => descuento(p) > 0)
-  const enInicio = pathname === '/catalogo' && !params.get('c') && !params.has('rebajas')
+  const generos = (['hombre', 'mujer'] as const).filter((g) => prendas.some((p) => esPara(p, g)))
+  const enInicio = pathname === '/catalogo' && !params.get('c') && !params.has('rebajas') && !params.get('g')
   const buscar = (q: string) =>
     navigate(q.trim() ? `/catalogo?q=${encodeURIComponent(q)}` : '/catalogo', { replace: pathname === '/catalogo' })
   const enlacesSecciones = (alTocar?: () => void) => (
@@ -75,8 +79,23 @@ function MarcoInterno() {
       >
         Inicio
       </Link>
+      {generos.map((g) => (
+        <Link
+          key={g}
+          to={`/catalogo?g=${g}`}
+          className={`cat-nav-genero ${params.get('g') === g ? 'activo' : ''}`}
+          onClick={alTocar}
+        >
+          {GENEROS[g]}
+        </Link>
+      ))}
       {categorias.map((c) => (
-        <Link key={c} to={`/catalogo?c=${encodeURIComponent(c)}`} className={params.get('c') === c ? 'activo' : ''} onClick={alTocar}>
+        <Link
+          key={c}
+          to={`/catalogo?c=${encodeURIComponent(c)}`}
+          className={params.get('c') === c && !params.get('g') ? 'activo' : ''}
+          onClick={alTocar}
+        >
           {c}
         </Link>
       ))}
@@ -539,6 +558,9 @@ export function Catalogo() {
   // para que la barra de arriba y los enlaces compartidos lleven directo a ellas.
   const [params, setParams] = useSearchParams()
   const categoria = params.get('c') ?? ''
+  // Sección Hombre o Mujer (?g=hombre): se puede combinar con una categoría.
+  const g = params.get('g')
+  const genero: Genero | '' = g === 'hombre' || g === 'mujer' ? g : ''
   const soloRebajas = params.has('rebajas')
   const busqueda = params.get('q') ?? ''
   const cambiar = (cambios: Record<string, string | null>) => {
@@ -570,14 +592,23 @@ export function Catalogo() {
   // Al elegir una categoría, las rebajas o buscar (también desde la barra de arriba) se baja a las prendas.
   const buscandoAlgo = Boolean(busqueda)
   useEffect(() => {
-    if (categoria || soloRebajas || buscandoAlgo) document.querySelector('.cat-filtros')?.scrollIntoView({ behavior: 'smooth' })
-  }, [categoria, soloRebajas, buscandoAlgo])
+    if (categoria || soloRebajas || buscandoAlgo || genero)
+      document.querySelector('.cat-filtros')?.scrollIntoView({ behavior: 'smooth' })
+  }, [categoria, soloRebajas, buscandoAlgo, genero])
+  const categoriasGenero = useMemo(
+    () =>
+      genero
+        ? [...new Set(prendas.filter((p) => esPara(p, genero)).map((p) => p.categoria).filter(Boolean) as string[])].sort()
+        : [],
+    [prendas, genero],
+  )
 
   const visibles = useMemo(() => {
     const q = normalizar(busqueda.trim())
     const lista = prendas.filter(
       (p) =>
         (!soloRebajas || descuento(p) > 0) &&
+        (!genero || esPara(p, genero)) &&
         (!categoria || p.categoria === categoria) &&
         (!marca || p.marca === marca) &&
         (!talla || p.variantes.some((v) => v.talla === talla)) &&
@@ -588,9 +619,9 @@ export function Catalogo() {
     if (orden === 'mayor') ordenada.sort((a, b) => b.precio - a.precio)
     if (orden === 'rebajas') ordenada.sort((a, b) => descuento(b) - descuento(a))
     return ordenada
-  }, [prendas, busqueda, categoria, marca, talla, orden, soloRebajas])
+  }, [prendas, busqueda, categoria, marca, talla, orden, soloRebajas, genero])
 
-  const filtrando = Boolean(busqueda || categoria || marca || talla || soloRebajas)
+  const filtrando = Boolean(busqueda || categoria || marca || talla || soloRebajas || genero)
 
   return (
     <>
@@ -663,8 +694,22 @@ export function Catalogo() {
               aria-label="Buscar"
             />
           </div>
-          {(categoria || soloRebajas) && (
-            <h2 className="cat-titulo-lista">{soloRebajas ? 'Rebajas' : categoria}</h2>
+          {(categoria || soloRebajas || genero) && (
+            <h2 className="cat-titulo-lista">
+              {soloRebajas ? 'Rebajas' : genero ? `${GENEROS[genero]}${categoria ? ` · ${categoria}` : ''}` : categoria}
+            </h2>
+          )}
+          {genero && categoriasGenero.length > 1 && (
+            <div className="cat-chips-genero">
+              <button className={!categoria ? 'activo' : ''} onClick={() => cambiar({ c: null })}>
+                Todo
+              </button>
+              {categoriasGenero.map((c) => (
+                <button key={c} className={categoria === c ? 'activo' : ''} onClick={() => cambiar({ c })}>
+                  {c}
+                </button>
+              ))}
+            </div>
           )}
           <div className="cat-selects">
             {tallas.length > 0 && (
@@ -704,7 +749,7 @@ export function Catalogo() {
                 <button
                   className="enlace"
                   onClick={() => {
-                    cambiar({ q: null, c: null, rebajas: null })
+                    cambiar({ q: null, c: null, rebajas: null, g: null })
                     setMarca('')
                     setTalla('')
                   }}
@@ -762,7 +807,7 @@ export function TarjetaPrenda({ prenda: p }: { prenda: PrendaCatalogo }) {
         </div>
       </div>
       <div className="cat-tarjeta-info">
-        {p.marca && <span className="cat-marca">{p.marca}</span>}
+        {lineaMarca(p) && <span className="cat-marca">{lineaMarca(p)}</span>}
         <span className="cat-nombre">{p.nombre}</span>
         <span className="cat-precio">
           <span className={d ? 'cat-precio-rebaja' : ''}>{cop(p.precio)}</span>

@@ -8,6 +8,10 @@ export const METODOS: { id: MetodoPago; nombre: string }[] = [
   { id: 'otro', nombre: 'Otro' },
 ]
 
+/** Para quién es la prenda (unisex sale en las dos secciones). Requiere la actualización 12. */
+export type Genero = 'hombre' | 'mujer' | 'unisex'
+export const GENEROS: Record<Genero, string> = { hombre: 'Hombre', mujer: 'Mujer', unisex: 'Unisex' }
+
 export interface Producto {
   id: string
   nombre: string
@@ -23,6 +27,7 @@ export interface Producto {
   precio_antes: number | null
   /** Fecha y hora en que sale en el catálogo (drop); null = ya. Requiere la actualización 11. */
   lanzamiento?: string | null
+  genero?: Genero | null
 }
 
 export interface Variante {

@@ -5,7 +5,7 @@ import { borrarFotos, subirFoto } from '../lib/imagenes'
 import { useCarga } from '../lib/hooks'
 import { useAvisar } from '../lib/aviso'
 import { cop, fechaHora, margen, ordenTalla, porcentajeRebaja, varianteTexto } from '../lib/format'
-import type { ItemInventario, Producto } from '../lib/types'
+import { GENEROS, type Genero, type ItemInventario, type Producto } from '../lib/types'
 import { BotonAccion, CajaError, CampoPesos, Cargando } from '../components/Comunes'
 import { Icono } from '../components/Icono'
 import { ClientesInteresados } from './Clientes'
@@ -68,6 +68,7 @@ export function ProductoForm() {
   const [precioAntes, setPrecioAntes] = useState(0)
   const [marca, setMarca] = useState('')
   const [publicado, setPublicado] = useState(true)
+  const [genero, setGenero] = useState<Genero | ''>('')
   const [lanzamiento, setLanzamiento] = useState('') // "aaaa-mm-ddThh:mm" en la hora del celular
   const [activo, setActivo] = useState(true)
   const [fotos, setFotos] = useState<string[]>([])
@@ -121,6 +122,7 @@ export function ProductoForm() {
     setPrecioAntes(p.precio_antes ?? 0)
     setMarca(p.marca ?? '')
     setPublicado(p.publicado)
+    setGenero(p.genero ?? '')
     setLanzamiento(p.lanzamiento ? horaLocal(p.lanzamiento) : '')
     setActivo(p.activo)
     setFotos(p.fotos)
@@ -222,9 +224,14 @@ export function ProductoForm() {
       if (lanzamiento || (cargado && 'lanzamiento' in cargado.producto)) {
         Object.assign(fila, { lanzamiento: lanzamiento ? new Date(lanzamiento).toISOString() : null })
       }
+      // Igual con la actualización 12 (hombre / mujer).
+      if (genero || (cargado && 'genero' in cargado.producto)) Object.assign(fila, { genero: genero || null })
       const guardarFila = (f: Record<string, unknown>) =>
         esNuevo ? supabase.from('productos').insert(f) : supabase.from('productos').update(f).eq('id', id)
       let r = await guardarFila(fila)
+      if (r.error?.code === 'PGRST204' && r.error.message.includes('genero')) {
+        return setError('Para elegir hombre o mujer falta la actualización 12 de la base de datos (ver README).')
+      }
       if (r.error?.code === 'PGRST204' && r.error.message.includes('lanzamiento')) {
         return setError('Para programar drops falta la actualización 11 de la base de datos (ver README).')
       }
@@ -353,6 +360,22 @@ export function ProductoForm() {
             ))}
           </datalist>
         </label>
+        <div className="campo">
+          <span>¿Para quién?</span>
+          <div className="chips">
+            {(Object.keys(GENEROS) as Genero[]).map((g) => (
+              <button
+                key={g}
+                type="button"
+                className={`chip ${genero === g ? 'chip-activo' : ''}`}
+                onClick={() => setGenero(genero === g ? '' : g)}
+              >
+                {GENEROS[g]}
+              </button>
+            ))}
+          </div>
+          <small className="sutil">Unisex sale en Hombre y en Mujer.</small>
+        </div>
         <label className="campo">
           <span>Marca</span>
           <input

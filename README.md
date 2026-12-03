@@ -170,6 +170,7 @@ en Supabase abre **SQL Editor → New query**, pega el archivo indicado y presio
 | [`supabase/actualizaciones/09-medicion.sql`](supabase/actualizaciones/09-medicion.sql) | Medición del catálogo (lo más visto) |
 | [`supabase/actualizaciones/10-notificaciones.sql`](supabase/actualizaciones/10-notificaciones.sql) | Notificaciones al celular (ventas y pedidos) |
 | [`supabase/actualizaciones/11-drops.sql`](supabase/actualizaciones/11-drops.sql) | Drops: prendas que salen solas en una fecha (con cuenta regresiva) |
+| [`supabase/actualizaciones/12-hombre-mujer.sql`](supabase/actualizaciones/12-hombre-mujer.sql) | Ropa de hombre y de mujer (secciones en el catálogo) |
 
 Si instalas desde cero, basta con `supabase/schema.sql` (ya incluye todo).
 

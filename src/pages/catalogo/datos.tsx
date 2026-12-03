@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { supabase, datos } from '../../lib/supabase'
 import { useCarga } from '../../lib/hooks'
 import { porcentajeRebaja } from '../../lib/format'
-import type { FotoCampana, TablaTallas } from '../../lib/types'
+import { GENEROS, type FotoCampana, type Genero, type TablaTallas } from '../../lib/types'
 
 export interface VarianteCatalogo {
   id: string
@@ -20,6 +20,8 @@ export interface PrendaCatalogo {
   precio: number
   precio_antes: number | null
   fotos: string[]
+  /** Sin la actualización 12 no llega. */
+  genero?: Genero | null
   created_at: string
   variantes: VarianteCatalogo[]
 }
@@ -297,6 +299,12 @@ export function useCatalogo(): Ctx {
 }
 
 export const esNueva = (p: PrendaCatalogo) => Date.now() - new Date(p.created_at).getTime() < 14 * 86_400_000
+
+/** La prenda sale en la sección Hombre o Mujer (las unisex, en las dos). */
+export const esPara = (p: PrendaCatalogo, g: string) => p.genero === g || (p.genero === 'unisex' && (g === 'hombre' || g === 'mujer'))
+
+/** "DICKIES · MUJER": marca y para quién, sobre el nombre de la prenda. */
+export const lineaMarca = (p: PrendaCatalogo) => [p.marca, p.genero && GENEROS[p.genero]].filter(Boolean).join(' · ')
 
 /** Solo queda una unidad de la prenda (sumando todas sus tallas y colores). */
 export const esUnica = (p: PrendaCatalogo) => p.variantes.reduce((s, v) => s + v.disponible, 0) === 1

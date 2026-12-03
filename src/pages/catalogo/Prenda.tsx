@@ -6,7 +6,7 @@ import { useAvisar } from '../../lib/aviso'
 import { Cargando } from '../../components/Comunes'
 import { Icono } from '../../components/Icono'
 import { TarjetaPrenda } from './Catalogo'
-import { descuento, esNueva, esUnica, urlPrendaPublica, useCatalogo, type PrendaCatalogo } from './datos'
+import { descuento, esNueva, esUnica, lineaMarca, urlPrendaPublica, useCatalogo, type PrendaCatalogo } from './datos'
 import { Descripcion, FraseImpulso, GuiaTallas, InfoCompra, Sellos, tablasPara } from './Ayudas'
 import { OpinionesPrenda, PuntajePrenda } from './Opiniones'
 
@@ -211,7 +211,7 @@ export function PrendaPublica() {
         </div>
 
         <div className="cat-detalle-info">
-          {p.marca && <span className="cat-marca">{p.marca}</span>}
+          {lineaMarca(p) && <span className="cat-marca">{lineaMarca(p)}</span>}
           <h1 className="cat-detalle-nombre">{p.nombre}</h1>
           <PuntajePrenda productoId={p.id} />
           <p className="cat-precio cat-precio-grande">

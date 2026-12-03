@@ -4364,3 +4364,64 @@ body.con-barra-compra .cat-wa-flotante {
     display: none;
   }
 }
+
+/* ---------------------------------------------------------------------
+   Hombre / Mujer
+   --------------------------------------------------------------------- */
+.cat-nav a.cat-nav-genero {
+  color: #fff;
+  font-weight: 600;
+}
+.cat-nav a.cat-nav-genero.activo {
+  border-bottom-color: #e0241b;
+}
+/* Una línea separa Hombre/Mujer de las categorías. */
+.cat-nav a.cat-nav-genero + a:not(.cat-nav-genero) {
+  position: relative;
+}
+.cat-nav a.cat-nav-genero + a:not(.cat-nav-genero)::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 8px;
+  left: -12px;
+  width: 1px;
+  background: rgb(239 228 203 / 0.3);
+}
+.cat-menu a.cat-nav-genero {
+  font-weight: 700;
+}
+.cat-chips-genero {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: 0 -16px;
+  padding: 2px 16px 4px;
+  scrollbar-width: none;
+}
+.cat-chips-genero::-webkit-scrollbar {
+  display: none;
+}
+.cat-chips-genero button {
+  flex: none;
+  padding: 7px 14px;
+  border: 1px solid var(--cat-linea, #d8ccb4);
+  background: transparent;
+  color: inherit;
+  font-family: var(--fuente-titulos);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.cat-chips-genero button.activo {
+  border-color: var(--cat-negro);
+  background: var(--cat-negro);
+  color: #fff;
+}
+.genero-opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}

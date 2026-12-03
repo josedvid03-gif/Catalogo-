@@ -856,6 +856,10 @@ alter table public.productos add column if not exists lanzamiento timestamptz;
 -- Nunca expone costos ni datos de clientes.
 -- Las prendas con lanzamiento futuro no salen todavía: solo se anuncia el
 -- próximo drop (fecha, cuántas prendas y unas fotos para el adelanto).
+-- Para quién es la prenda: hombre, mujer o unisex (sale en las dos secciones).
+alter table public.productos add column if not exists genero text
+  check (genero in ('hombre', 'mujer', 'unisex'));
+
 create or replace function public.catalogo_publico()
 returns json
 language sql stable security definer
@@ -881,7 +885,7 @@ as $$
       from (
         -- created_at es la fecha en que la prenda salió al catálogo (su drop, si tiene).
         select p.id, p.nombre, p.descripcion, p.categoria, p.marca, p.precio, p.precio_antes,
-               p.fotos, coalesce(p.lanzamiento, p.created_at) as created_at,
+               p.fotos, p.genero, coalesce(p.lanzamiento, p.created_at) as created_at,
                (
                  select json_agg(json_build_object('id', i.id, 'talla', i.talla, 'color', i.color,
                                                    'disponible', i.disponible)
