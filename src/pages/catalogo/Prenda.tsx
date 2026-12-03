@@ -348,6 +348,7 @@ export function PrendaPublica() {
         abierta={verCompartir}
         onCerrar={() => setVerCompartir(false)}
         url={urlPrendaPublica(p.id)}
+        pedidoInicial="whatsapp"
         datos={{
           nombre: p.nombre,
           marca: p.marca,

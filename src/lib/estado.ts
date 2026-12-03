@@ -15,8 +15,12 @@ export interface DatosEstado {
   instagram: string | null
 }
 
-export type Plantilla = 'estudio' | 'portada'
-export const PLANTILLAS: Record<Plantilla, string> = { estudio: 'Estudio', portada: 'Foto completa' }
+export type Plantilla = 'portada' | 'estudio'
+export const PLANTILLAS: Record<Plantilla, string> = { portada: 'Foto completa', estudio: 'Estudio' }
+
+/** Qué dice abajo: "Compra por interno" (en tus redes) o el WhatsApp (cuando la comparte un cliente). */
+export type Pedido = 'interno' | 'whatsapp'
+export const PEDIDOS: Record<Pedido, string> = { interno: 'Compra por interno', whatsapp: 'WhatsApp' }
 
 const W = 1080
 const H = 1920
@@ -141,18 +145,22 @@ function textos(ctx: CanvasRenderingContext2D, d: DatosEstado, x: number, y: num
 }
 
 /** Pie: cómo pedirla (WhatsApp) e Instagram. */
-function pie(ctx: CanvasRenderingContext2D, d: DatosEstado, y: number) {
+function pie(ctx: CanvasRenderingContext2D, d: DatosEstado, y: number, pedido: Pedido) {
   ctx.fillStyle = 'rgba(255,255,255,0.14)'
   ctx.fillRect(80, y - 70, W - 160, 2)
   ctx.fillStyle = ROJO
   ctx.fillRect(80, y - 34, 6, 74)
+  const tel = (d.whatsapp ?? '').replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '')
+  const [arriba, grande] =
+    pedido === 'interno' || tel.length !== 10
+      ? ['ESCRÍBENOS', 'COMPRA POR INTERNO']
+      : ['PÍDELA POR WHATSAPP', `${tel.slice(0, 3)} ${tel.slice(3, 6)} ${tel.slice(6)}`]
   ctx.font = `500 26px ${TITULOS}`
   ctx.fillStyle = 'rgba(255,255,255,0.65)'
-  espaciado(ctx, d.whatsapp ? 'PÍDELA POR WHATSAPP' : 'PÍDELA EN EL CATÁLOGO', 108, y - 6, 6)
+  espaciado(ctx, arriba, 108, y - 6, 6)
   ctx.font = `500 44px ${TITULOS}`
   ctx.fillStyle = '#fff'
-  const tel = (d.whatsapp ?? '').replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '')
-  espaciado(ctx, tel.length === 10 ? `${tel.slice(0, 3)} ${tel.slice(3, 6)} ${tel.slice(6)}` : d.tienda.toUpperCase(), 108, y + 40, 3)
+  espaciado(ctx, grande, 108, y + 40, 3)
   if (d.instagram) {
     ctx.font = `500 30px ${TEXTO}`
     ctx.fillStyle = CREMA
@@ -175,7 +183,7 @@ async function logo(ctx: CanvasRenderingContext2D, x: number, y: number, tam: nu
 }
 
 /** Imagen vertical 1080×1920 para estados de WhatsApp e historias de Instagram. */
-export async function crearEstado(d: DatosEstado, plantilla: Plantilla): Promise<Blob> {
+export async function crearEstado(d: DatosEstado, plantilla: Plantilla, pedido: Pedido): Promise<Blob> {
   await Promise.all(
     [`500 72px Oswald`, `600 26px Inter`, `400 38px Inter`, `500 30px Inter`].map((f) => document.fonts.load(f).catch(() => undefined)),
   )
@@ -210,7 +218,7 @@ export async function crearEstado(d: DatosEstado, plantilla: Plantilla): Promise
     insignias(ctx, d, fx + 28, fy + 28)
 
     textos(ctx, d, 80, fy + fh + 76, 64)
-    pie(ctx, d, H - 92)
+    pie(ctx, d, H - 92, pedido)
   } else {
     if (foto) cubrir(ctx, foto, 0, 0, W, H)
     const arriba = ctx.createLinearGradient(0, 0, 0, 360)
@@ -232,7 +240,7 @@ export async function crearEstado(d: DatosEstado, plantilla: Plantilla): Promise
     insignias(ctx, d, 72, 210)
 
     textos(ctx, d, 80, 1350, 84)
-    pie(ctx, d, H - 92)
+    pie(ctx, d, H - 92, pedido)
   }
 
   return new Promise((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo crear la imagen'))), 'image/jpeg', 0.92))

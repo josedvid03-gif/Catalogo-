@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { crearEstado, PLANTILLAS, type DatosEstado, type Plantilla } from '../lib/estado'
+import { crearEstado, PEDIDOS, PLANTILLAS, type DatosEstado, type Pedido, type Plantilla } from '../lib/estado'
 import { useAvisar } from '../lib/aviso'
 import { Hoja } from './Comunes'
 import { Icono } from './Icono'
@@ -8,16 +8,20 @@ import { Icono } from './Icono'
 export function EstadoPrenda({
   datos,
   url,
+  pedidoInicial,
   abierta,
   onCerrar,
 }: {
   datos: DatosEstado
   url: string
+  /** En la app: "interno" (tus redes); en el catálogo: "whatsapp" (lo comparte un cliente). */
+  pedidoInicial: Pedido
   abierta: boolean
   onCerrar: () => void
 }) {
   const avisar = useAvisar()
-  const [plantilla, setPlantilla] = useState<Plantilla>('estudio')
+  const [plantilla, setPlantilla] = useState<Plantilla>('portada')
+  const [pedido, setPedido] = useState<Pedido>(pedidoInicial)
   const [archivo, setArchivo] = useState<File | null>(null)
   const [vista, setVista] = useState<string | null>(null)
   const [error, setError] = useState(false)
@@ -30,7 +34,7 @@ export function EstadoPrenda({
     let enlace: string | null = null
     setArchivo(null)
     setError(false)
-    crearEstado(JSON.parse(clave) as DatosEstado, plantilla)
+    crearEstado(JSON.parse(clave) as DatosEstado, plantilla, pedido)
       .then((b) => {
         if (!vivo) return
         enlace = URL.createObjectURL(b)
@@ -44,7 +48,7 @@ export function EstadoPrenda({
       if (enlace) URL.revokeObjectURL(enlace)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abierta, plantilla, clave])
+  }, [abierta, plantilla, pedido, clave])
 
   const descargar = () => {
     if (!archivo) return
@@ -100,6 +104,15 @@ export function EstadoPrenda({
             </button>
           ))}
         </div>
+        {datos.whatsapp && (
+          <div className="chips">
+            {(Object.keys(PEDIDOS) as Pedido[]).map((k) => (
+              <button key={k} className={`chip ${pedido === k ? 'chip-activo' : ''}`} onClick={() => setPedido(k)}>
+                {PEDIDOS[k]}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="estado-vista">
           {error ? (
             <p className="sutil">No se pudo crear la imagen. Revisa tu conexión e intenta de nuevo.</p>

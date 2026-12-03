@@ -316,6 +316,7 @@ export function ProductoForm() {
           abierta={verEstado}
           onCerrar={() => setVerEstado(false)}
           url={urlPrendaPublica(cargado.producto.id)}
+          pedidoInicial="interno"
           datos={{
             nombre,
             marca: marca.trim() || null,
