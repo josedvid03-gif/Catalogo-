@@ -21,6 +21,7 @@ import { OpinionesInicio, PuntajePrenda } from './Opiniones'
 import { Campana } from './Campana'
 import { GENEROS, type Genero } from '../../lib/types'
 import { ProximoDrop, RecienLlegado } from './Drops'
+import { claveCategoria, menuCategorias, nombresCategorias, plural, type GrupoMenu } from './categorias'
 
 /** Videos de la marca que vienen con la página y tienen versión vertical para celular. */
 const VIDEO_VERTICAL: Record<string, string> = { '/video/portada.mp4': '/video/portada-vertical.mp4' }
@@ -54,58 +55,58 @@ export function MarcoCatalogo() {
 function MarcoInterno() {
   const { tienda, pedido, setPedidoAbierto, prendas, registrar } = useCatalogo()
   const [params] = useSearchParams()
-  const { pathname } = useLocation()
+  const { pathname, key: claveRuta } = useLocation()
   const navigate = useNavigate()
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [buscando, setBuscando] = useState(false)
-  const categorias = useMemo(
-    () => [...new Set(prendas.map((p) => p.categoria).filter(Boolean) as string[])].sort(),
-    [prendas],
-  )
+  const grupos = useMemo(() => menuCategorias(prendas), [prendas])
   const hayRebajas = prendas.some((p) => descuento(p) > 0)
+  const hayNovedades = prendas.some(esNueva)
   const generos = (['hombre', 'mujer'] as const).filter((g) => prendas.some((p) => esPara(p, g)))
   const enInicio = pathname === '/catalogo' && !params.get('c') && !params.has('rebajas') && !params.get('g')
+  // Panel desplegable de la barra: Hombre, Mujer o todas las categorías.
+  const [panel, setPanel] = useState<'hombre' | 'mujer' | 'todo' | null>(null)
+  const conMouse = typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  useEffect(() => setPanel(null), [claveRuta])
+  useEffect(() => {
+    if (!panel) return
+    const alTeclear = (e: KeyboardEvent) => e.key === 'Escape' && setPanel(null)
+    window.addEventListener('keydown', alTeclear)
+    return () => window.removeEventListener('keydown', alTeclear)
+  }, [panel])
   const buscar = (q: string) =>
     navigate(q.trim() ? `/catalogo?q=${encodeURIComponent(q)}` : '/catalogo', { replace: pathname === '/catalogo' })
-  const enlacesSecciones = (alTocar?: () => void) => (
-    <>
-      <Link
-        to="/catalogo"
-        className={enInicio ? 'activo' : ''}
-        onClick={() => {
-          alTocar?.()
-          window.scrollTo({ top: 0, behavior: 'smooth' })
-        }}
-      >
-        Inicio
-      </Link>
-      {generos.map((g) => (
-        <Link
-          key={g}
-          to={`/catalogo?g=${g}`}
-          className={`cat-nav-genero ${params.get('g') === g ? 'activo' : ''}`}
-          onClick={alTocar}
-        >
-          {GENEROS[g]}
-        </Link>
-      ))}
-      {categorias.map((c) => (
-        <Link
-          key={c}
-          to={`/catalogo?c=${encodeURIComponent(c)}`}
-          className={params.get('c') === c && !params.get('g') ? 'activo' : ''}
-          onClick={alTocar}
-        >
-          {c}
-        </Link>
-      ))}
-      {hayRebajas && (
-        <Link to="/catalogo?rebajas" className={`cat-nav-rebajas ${params.has('rebajas') ? 'activo' : ''}`} onClick={alTocar}>
-          Rebajas
-        </Link>
-      )}
-    </>
+  const irNovedades = (alTocar?: () => void) => {
+    alTocar?.()
+    navigate('/catalogo')
+    setTimeout(() => document.querySelector('.cat-nuevos')?.scrollIntoView({ behavior: 'smooth' }), 150)
+  }
+  const irInicio = (alTocar?: () => void) => {
+    alTocar?.()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const enlaceCategoria = (c: string, g?: string) =>
+    `/catalogo?${g ? `g=${g}&` : ''}c=${encodeURIComponent(c)}`
+  /** Botón de la barra que abre un panel (con mouse: se abre al pasar y al hacer clic lleva a la sección). */
+  const botonPanel = (id: 'hombre' | 'mujer' | 'todo', texto: string, activo: boolean, destino?: string) => (
+    <button
+      key={id}
+      className={`cat-nav-abre ${id !== 'todo' ? 'cat-nav-genero' : ''} ${id === (generos[0] ?? 'todo') ? 'cat-nav-sep' : ''} ${activo ? 'activo' : ''} ${panel === id ? 'abierto' : ''}`}
+      aria-expanded={panel === id}
+      onMouseEnter={() => conMouse && setPanel(id)}
+      onClick={() => {
+        if (conMouse && destino) navigate(destino)
+        else setPanel(panel === id ? null : id)
+      }}
+    >
+      {texto}
+      <Icono nombre="abajo" tam={12} />
+    </button>
   )
+  const nuevaDe = (g: 'hombre' | 'mujer' | 'todo') =>
+    [...prendas]
+      .filter((p) => p.fotos.length > 0 && (g === 'todo' || esPara(p, g)))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   const enPrenda = useMatch('/catalogo/p/:id')
   const prendaActual = enPrenda ? prendas.find((p) => p.id === enPrenda.params.id) : undefined
   const mensajeFlotante = prendaActual
@@ -177,16 +178,93 @@ function MarcoInterno() {
             </button>
           </div>
         )}
-        {(categorias.length > 0 || hayRebajas) && (
-          <nav className="cat-nav" aria-label="Secciones">
-            {enlacesSecciones()}
-          </nav>
+        {(grupos.length > 0 || hayRebajas) && (
+          <div className="cat-nav-zona" onMouseLeave={() => conMouse && setPanel(null)}>
+            <nav className="cat-nav" aria-label="Secciones">
+              <Link
+                to="/catalogo"
+                className={`cat-nav-opcional ${enInicio ? 'activo' : ''}`}
+                onClick={() => irInicio()}
+                onMouseEnter={() => setPanel(null)}
+              >
+                Inicio
+              </Link>
+              {hayNovedades && (
+                <button className="cat-nav-opcional" onClick={() => irNovedades()} onMouseEnter={() => setPanel(null)}>
+                  Novedades
+                </button>
+              )}
+              {generos.map((g) => botonPanel(g, GENEROS[g], params.get('g') === g, `/catalogo?g=${g}`))}
+              {grupos.length > 0 && botonPanel('todo', 'Categorías', Boolean(params.get('c')) && !params.get('g'))}
+              {hayRebajas && (
+                <Link
+                  to="/catalogo?rebajas"
+                  className={`cat-nav-rebajas ${params.has('rebajas') ? 'activo' : ''}`}
+                  onMouseEnter={() => setPanel(null)}
+                >
+                  Rebajas
+                </Link>
+              )}
+            </nav>
+            {panel && (
+              <PanelMenu
+                titulo={panel === 'todo' ? 'Todo' : GENEROS[panel]}
+                grupos={panel === 'todo' ? grupos : menuCategorias(prendas, panel)}
+                enlace={(c) => enlaceCategoria(c, panel === 'todo' ? undefined : panel)}
+                verTodo={panel === 'todo' ? undefined : `/catalogo?g=${panel}`}
+                nueva={nuevaDe(panel)}
+              />
+            )}
+          </div>
         )}
       </header>
+      {panel && <div className="cat-nav-velo" onClick={() => setPanel(null)} onMouseEnter={() => conMouse && setPanel(null)} />}
 
       <Hoja titulo="Menú" abierta={menuAbierto} onCerrar={() => setMenuAbierto(false)}>
         <nav className="cat-menu" aria-label="Menú">
-          {enlacesSecciones(() => setMenuAbierto(false))}
+          <Link to="/catalogo" className={enInicio ? 'activo' : ''} onClick={() => irInicio(() => setMenuAbierto(false))}>
+            Inicio
+          </Link>
+          {hayNovedades && (
+            <button className="cat-menu-enlace" onClick={() => irNovedades(() => setMenuAbierto(false))}>
+              Novedades
+            </button>
+          )}
+          {generos.map((g) => (
+            <Link
+              key={g}
+              to={`/catalogo?g=${g}`}
+              className={`cat-nav-genero ${params.get('g') === g ? 'activo' : ''}`}
+              onClick={() => setMenuAbierto(false)}
+            >
+              {GENEROS[g]}
+            </Link>
+          ))}
+          {hayRebajas && (
+            <Link
+              to="/catalogo?rebajas"
+              className={`cat-nav-rebajas ${params.has('rebajas') ? 'activo' : ''}`}
+              onClick={() => setMenuAbierto(false)}
+            >
+              Rebajas
+            </Link>
+          )}
+          {grupos.map((gr) => (
+            <div key={gr.familia} className="cat-menu-grupo">
+              <span className="cat-menu-titulo">{gr.titulo}</span>
+              {gr.items.map((it) => (
+                <Link
+                  key={it.nombre}
+                  to={enlaceCategoria(it.nombre)}
+                  className={params.get('c') && claveCategoria(params.get('c')!) === claveCategoria(it.nombre) && !params.get('g') ? 'activo' : ''}
+                  onClick={() => setMenuAbierto(false)}
+                >
+                  {it.plural}
+                  <small>{it.cantidad}</small>
+                </Link>
+              ))}
+            </div>
+          ))}
           {(tienda?.envios || tienda?.cambios) && (
             <Link
               to="/catalogo"
@@ -247,6 +325,53 @@ function MarcoInterno() {
         </a>
       )}
       <Pedido />
+    </div>
+  )
+}
+
+/** Panel que se despliega bajo la barra: categorías agrupadas, con cantidades y la prenda más nueva. */
+function PanelMenu({
+  titulo,
+  grupos,
+  enlace,
+  verTodo,
+  nueva,
+}: {
+  titulo: string
+  grupos: GrupoMenu[]
+  enlace: (categoria: string) => string
+  verTodo?: string
+  nueva?: PrendaCatalogo
+}) {
+  return (
+    <div className="cat-panel" role="region" aria-label={`Menú ${titulo}`}>
+      <div className="cat-panel-columnas">
+        {grupos.map((g) => (
+          <div key={g.familia} className="cat-panel-grupo">
+            <span className="cat-panel-titulo">{g.titulo}</span>
+            {g.items.map((it) => (
+              <Link key={it.nombre} to={enlace(it.nombre)}>
+                {it.plural}
+                <small>{it.cantidad}</small>
+              </Link>
+            ))}
+          </div>
+        ))}
+        {verTodo && (
+          <Link to={verTodo} className="cat-panel-todo">
+            Ver todo {titulo} <Icono nombre="adelante" tam={14} />
+          </Link>
+        )}
+      </div>
+      {nueva && (
+        <Link to={`/catalogo/p/${nueva.id}`} className="cat-panel-foto">
+          <img src={urlFoto(nueva.fotos[0])} alt="" loading="lazy" />
+          <span>
+            <small>Lo más nuevo</small>
+            {nueva.nombre}
+          </span>
+        </Link>
+      )}
     </div>
   )
 }
@@ -598,7 +723,7 @@ export function Catalogo() {
   const categoriasGenero = useMemo(
     () =>
       genero
-        ? [...new Set(prendas.filter((p) => esPara(p, genero)).map((p) => p.categoria).filter(Boolean) as string[])].sort()
+        ? menuCategorias(prendas, genero).flatMap((gr) => gr.items.map((it) => it.nombre))
         : [],
     [prendas, genero],
   )
@@ -609,7 +734,7 @@ export function Catalogo() {
       (p) =>
         (!soloRebajas || descuento(p) > 0) &&
         (!genero || esPara(p, genero)) &&
-        (!categoria || p.categoria === categoria) &&
+        (!categoria || (p.categoria !== null && claveCategoria(p.categoria) === claveCategoria(categoria))) &&
         (!marca || p.marca === marca) &&
         (!talla || p.variantes.some((v) => v.talla === talla)) &&
         (!q || normalizar(`${p.nombre} ${p.marca ?? ''} ${p.categoria ?? ''}`).includes(q)),
@@ -622,6 +747,9 @@ export function Catalogo() {
   }, [prendas, busqueda, categoria, marca, talla, orden, soloRebajas, genero])
 
   const filtrando = Boolean(busqueda || categoria || marca || talla || soloRebajas || genero)
+  // "pantalon" o "Pantalón" en la dirección se muestran igual.
+  const nombreCategoria = categoria ? (nombresCategorias(prendas).get(claveCategoria(categoria)) ?? categoria) : ''
+  const esCategoria = (c: string) => Boolean(categoria) && claveCategoria(c) === claveCategoria(categoria)
 
   return (
     <>
@@ -696,7 +824,7 @@ export function Catalogo() {
           </div>
           {(categoria || soloRebajas || genero) && (
             <h2 className="cat-titulo-lista">
-              {soloRebajas ? 'Rebajas' : genero ? `${GENEROS[genero]}${categoria ? ` · ${categoria}` : ''}` : categoria}
+              {soloRebajas ? 'Rebajas' : genero ? `${GENEROS[genero]}${categoria ? ` · ${plural(nombreCategoria)}` : ''}` : plural(nombreCategoria)}
             </h2>
           )}
           {genero && categoriasGenero.length > 1 && (
@@ -705,8 +833,8 @@ export function Catalogo() {
                 Todo
               </button>
               {categoriasGenero.map((c) => (
-                <button key={c} className={categoria === c ? 'activo' : ''} onClick={() => cambiar({ c })}>
-                  {c}
+                <button key={c} className={esCategoria(c) ? 'activo' : ''} onClick={() => cambiar({ c })}>
+                  {plural(c)}
                 </button>
               ))}
             </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { urlFoto } from '../../lib/supabase'
+import { claveCategoria } from './categorias'
 import { cop, enlaceWhatsapp, ordenTalla, varianteTexto } from '../../lib/format'
 import { useAvisar } from '../../lib/aviso'
 import { Cargando } from '../../components/Comunes'
@@ -75,7 +76,7 @@ export function PrendaPublica() {
   const relacionadas = useMemo(() => {
     if (!p) return []
     return prendas
-      .filter((x) => x.id !== p.id && (x.categoria === p.categoria || (p.marca && x.marca === p.marca)))
+      .filter((x) => x.id !== p.id && ((x.categoria && p.categoria ? claveCategoria(x.categoria) === claveCategoria(p.categoria) : x.categoria === p.categoria) || (p.marca && x.marca === p.marca)))
       .slice(0, 4)
   }, [p, prendas])
 

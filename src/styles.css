@@ -4520,3 +4520,260 @@ body.con-barra-compra .cat-wa-flotante {
   background: var(--texto);
   color: var(--fondo, #fff);
 }
+
+/* ---------------------------------------------------------------------
+   Menú del catálogo con paneles desplegables (Hombre, Mujer, Categorías)
+   --------------------------------------------------------------------- */
+.cat-nav button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: rgb(239 228 203 / 0.78);
+  font-family: var(--fuente-titulos);
+  font-size: 0.9rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cat-nav button.cat-nav-genero {
+  color: #fff;
+  font-weight: 600;
+}
+.cat-nav button.activo {
+  color: var(--cat-crema);
+  border-bottom-color: #e0241b;
+}
+.cat-nav button svg {
+  opacity: 0.7;
+  transition: transform 0.2s;
+}
+.cat-nav button.abierto svg {
+  transform: rotate(180deg);
+}
+.cat-nav button.abierto {
+  color: #fff;
+}
+/* Rayita entre Inicio/Novedades, Hombre/Mujer/Categorías y Rebajas. */
+.cat-nav > .cat-nav-sep,
+.cat-nav > .cat-nav-rebajas {
+  position: relative;
+}
+.cat-nav > .cat-nav-sep::before,
+.cat-nav > .cat-nav-rebajas::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  bottom: 9px;
+  left: -13px;
+  width: 1px;
+  background: rgb(239 228 203 / 0.3);
+}
+.cat-nav a.cat-nav-genero + a:not(.cat-nav-genero)::before {
+  display: none;
+}
+
+.cat-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 56px;
+  max-height: calc(100dvh - 130px);
+  overflow-y: auto;
+  padding: 26px 32px 30px;
+  background: #14130f;
+  border-bottom: 1px solid rgb(239 228 203 / 0.14);
+  box-shadow: 0 24px 40px rgb(0 0 0 / 0.45);
+  color: var(--cat-crema);
+  animation: cat-panel-entra 0.18s ease-out;
+}
+@keyframes cat-panel-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.cat-panel-columnas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 200px));
+  gap: 22px 48px;
+  align-content: start;
+  flex: 0 1 760px;
+}
+.cat-panel-grupo {
+  display: flex;
+  flex-direction: column;
+}
+.cat-panel-titulo,
+.cat-menu-titulo {
+  margin-bottom: 8px;
+  font-family: var(--fuente-titulos);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgb(239 228 203 / 0.5);
+}
+.cat-panel-grupo a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  color: var(--cat-crema);
+  font-family: var(--fuente-titulos);
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.cat-panel-grupo a:hover {
+  color: #fff;
+}
+.cat-panel-grupo a small,
+.cat-menu-grupo a small {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  color: rgb(239 228 203 / 0.45);
+}
+.cat-menu-grupo a small {
+  color: var(--texto);
+  opacity: 0.5;
+}
+.cat-panel-todo {
+  align-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ff6b5e;
+  font-family: var(--fuente-titulos);
+  font-size: 0.82rem;
+  letter-spacing: 0.16em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.cat-panel-foto {
+  position: relative;
+  flex: none;
+  width: 230px;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: #222;
+  color: #fff;
+  text-decoration: none;
+}
+.cat-panel-foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s;
+}
+.cat-panel-foto:hover img {
+  transform: scale(1.04);
+}
+.cat-panel-foto span {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 40px 14px 12px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.8));
+  font-family: var(--fuente-titulos);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.cat-panel-foto small {
+  color: #ff6b5e;
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+}
+.cat-nav-velo {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: rgb(0 0 0 / 0.5);
+}
+@media (max-width: 720px) {
+  .cat-panel {
+    padding: 18px 20px 22px;
+  }
+  .cat-panel-columnas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 24px;
+    flex: 1;
+  }
+  .cat-panel-foto {
+    display: none;
+  }
+}
+
+/* Menú lateral (celular) agrupado */
+.cat-menu button.cat-menu-enlace {
+  display: flex;
+  align-items: center;
+  padding: 14px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--borde);
+  border-radius: 0;
+  background: none;
+  color: var(--texto);
+  font-family: var(--fuente-titulos);
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.cat-menu-grupo {
+  display: flex;
+  flex-direction: column;
+  padding-top: 18px;
+}
+.cat-menu-titulo {
+  color: var(--texto);
+  opacity: 0.55;
+  padding: 0 4px;
+}
+.cat-menu .cat-menu-grupo a {
+  justify-content: space-between;
+  padding: 10px 4px;
+  font-size: 1rem;
+}
+.cat-nuevos {
+  scroll-margin-top: 120px;
+}
+
+/* En celular el logo ya lleva al inicio y Novedades está en el menú: la fila queda corta y cabe. */
+@media (max-width: 600px) {
+  .cat-nav > .cat-nav-opcional {
+    display: none;
+  }
+  .cat-nav {
+    gap: 20px;
+  }
+  .cat-nav > .cat-nav-sep::before {
+    display: none;
+  }
+  .cat-nav > .cat-nav-rebajas::before {
+    left: -11px;
+  }
+  .cat .cat-nav a,
+  .cat-nav button {
+    font-size: 0.82rem;
+    letter-spacing: 0.12em;
+  }
+  .cat-nav > :nth-child(3) {
+    margin-left: auto;
+  }
+}
