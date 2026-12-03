@@ -899,6 +899,33 @@ as $$
           and exists (select 1 from public.inventario i where i.producto_id = p.id and i.disponible > 0)
       ) x
     ), '[]'::json),
+    -- "Ya se fue": piezas agotadas que se vendieron en los últimos 7 días, o que
+    -- están separadas (apartado activo). Solo datos públicos: nombre, foto y precio.
+    'vendidas', coalesce((
+      select json_agg(x order by x.fecha desc)
+      from (
+        select p.id, p.nombre, p.categoria, p.marca, p.precio, p.genero, p.fotos[1:1] as fotos,
+               case when s.fecha > now() - interval '7 days' then s.fecha else a.fecha end as fecha,
+               case when s.fecha > now() - interval '7 days' then 'vendida' else 'separada' end as estado
+        from public.productos p
+        left join lateral (
+          select max(v.fecha) as fecha
+          from public.venta_items vi join public.ventas v on v.id = vi.venta_id
+          where vi.producto_id = p.id and not v.anulada
+        ) s on true
+        left join lateral (
+          select max(ap.fecha) as fecha
+          from public.apartado_items ai join public.apartados ap on ap.id = ai.apartado_id
+          where ai.producto_id = p.id and ap.estado = 'activo'
+        ) a on true
+        where p.activo and p.publicado
+          and (p.lanzamiento is null or p.lanzamiento <= now())
+          and not exists (select 1 from public.inventario i where i.producto_id = p.id and i.disponible > 0)
+          and (s.fecha > now() - interval '7 days' or a.fecha is not null)
+        order by 8 desc
+        limit 12
+      ) x
+    ), '[]'::json),
     'proximo_drop', (
       select json_build_object(
                'fecha', min(p.lanzamiento),

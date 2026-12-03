@@ -11,11 +11,12 @@ import { TarjetaPrenda } from './Catalogo'
 import { descuento, esNueva, esUnica, lineaMarca, urlPrendaPublica, useCatalogo } from './datos'
 import { Descripcion, FraseImpulso, GuiaTallas, InfoCompra, Sellos, tablasPara } from './Ayudas'
 import { OpinionesPrenda, PuntajePrenda } from './Opiniones'
+import { BotonParecida } from './Drops'
 
 export function PrendaPublica() {
   const { id } = useParams()
   const avisar = useAvisar()
-  const { prendas, tienda, cargando, agregar, setPedidoAbierto, pedido, registrar, medir } = useCatalogo()
+  const { prendas, vendidas, tienda, cargando, agregar, setPedidoAbierto, pedido, registrar, medir } = useCatalogo()
   const p = prendas.find((x) => x.id === id)
   const [varianteId, setVarianteId] = useState<string | null>(null)
   const [foto, setFoto] = useState(0)
@@ -82,6 +83,48 @@ export function PrendaPublica() {
 
   if (!p) {
     if (cargando) return <Cargando />
+    // Enlace a una pieza que ya se vendió (p. ej. desde un estado viejo): se muestra en gris y se ofrece algo parecido.
+    const vendida = vendidas.find((x) => x.id === id)
+    if (vendida) {
+      const parecidas = prendas
+        .filter((x) => vendida.categoria && x.categoria && claveCategoria(x.categoria) === claveCategoria(vendida.categoria))
+        .slice(0, 4)
+      return (
+        <main className="cat-cuerpo">
+          <div className="cat-prenda-vendida">
+            <div className="cat-vendida cat-prenda-vendida-foto">
+              <span className="cat-nuevo-foto">
+                {vendida.fotos[0] && <img src={urlFoto(vendida.fotos[0])} alt={vendida.nombre} />}
+                <span className="cat-vendida-sello">{vendida.estado === 'vendida' ? 'Vendida' : 'Separada'}</span>
+              </span>
+            </div>
+            <div className="cat-prenda-vendida-info">
+              {vendida.marca && <span className="cat-prenda-vendida-marca">{vendida.marca}</span>}
+              <h1>{vendida.nombre}</h1>
+              <p>
+                {vendida.estado === 'vendida'
+                  ? 'Esta pieza ya se vendió. Era única, pero te podemos conseguir algo parecido.'
+                  : 'Esta pieza está separada por otro cliente. Si no la recoge, vuelve a estar disponible.'}
+              </p>
+              <BotonParecida prenda={vendida} className="cat-btn cat-btn-oscuro" />
+              <Link to="/catalogo" className="cat-btn cat-btn-contorno-oscuro">
+                Ver el catálogo
+              </Link>
+            </div>
+          </div>
+          {parecidas.length > 0 && (
+            <section className="cat-relacionadas">
+              <h2>También te puede gustar</h2>
+              <div className="cat-rejilla">
+                {parecidas.map((x) => (
+                  <TarjetaPrenda key={x.id} prenda={x} />
+                ))}
+              </div>
+            </section>
+          )}
+        </main>
+      )
+    }
     return (
       <main className="cat-cuerpo">
         <div className="vacio">

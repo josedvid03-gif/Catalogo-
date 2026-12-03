@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { urlFoto } from '../../lib/supabase'
-import { cop } from '../../lib/format'
+import { cop, enlaceWhatsapp } from '../../lib/format'
 import { Icono } from '../../components/Icono'
-import { descuento, esNueva, lineaMarca, useCatalogo, type PrendaCatalogo } from './datos'
+import { descuento, esNueva, lineaMarca, useCatalogo, type PrendaCatalogo, type PrendaVendida } from './datos'
 
 const DIA = 86_400_000
 
@@ -131,6 +131,80 @@ export function RecienLlegado({ prendas }: { prendas: PrendaCatalogo[] }) {
             </Link>
           )
         })}
+      </div>
+    </section>
+  )
+}
+
+/** "Se fue hoy", "Se fue ayer", "Hace 3 días". */
+function salida(fecha: string): string {
+  const dia = (d: Date) => Math.floor((d.getTime() - 5 * 3_600_000) / DIA)
+  const dias = dia(new Date()) - dia(new Date(fecha))
+  if (dias <= 0) return 'Se fue hoy'
+  if (dias === 1) return 'Se fue ayer'
+  return `Hace ${dias} días`
+}
+
+/** Mensaje de WhatsApp para pedir algo parecido a una pieza vendida (o avisar si la separada se libera). */
+export function mensajeParecida(tienda: string, p: PrendaVendida): string {
+  return p.estado === 'separada'
+    ? `Hola ${tienda} 👋 Vi que ${p.nombre} (${cop(p.precio)}) está separada. ¿Me avisan si se libera?`
+    : `Hola ${tienda} 👋 Vi que ya se fue ${p.nombre} (${cop(p.precio)}). ¿Tienen algo parecido?`
+}
+
+/** Botón "Quiero algo parecido" / "Avísame si se libera" que abre WhatsApp. */
+export function BotonParecida({ prenda: p, className = '' }: { prenda: PrendaVendida; className?: string }) {
+  const { tienda, registrar } = useCatalogo()
+  if (!tienda?.whatsapp) return null
+  const mensaje = mensajeParecida(tienda.nombre, p)
+  return (
+    <a
+      className={`cat-vendida-btn ${className}`}
+      href={enlaceWhatsapp(tienda.whatsapp, mensaje)}
+      target="_blank"
+      rel="noreferrer"
+      onClick={() => registrar({ tipo: 'pregunta', mensaje, producto_id: p.id, producto_nombre: p.nombre })}
+    >
+      <Icono nombre="chat" tam={16} /> {p.estado === 'separada' ? 'Avísame si se libera' : 'Quiero algo parecido'}
+    </a>
+  )
+}
+
+/** "Ya se fue": piezas únicas que se vendieron esta semana (o están separadas), en gris. */
+export function YaSeFue() {
+  const { vendidas } = useCatalogo()
+  if (!vendidas.length) return null
+  const n = vendidas.filter((p) => p.estado === 'vendida').length
+  return (
+    <section className="cat-nuevos cat-vendidas" aria-label="Ya se fue">
+      <div className="cat-nuevos-cabeza">
+        <h2>Ya se fue</h2>
+        {vendidas.length > 1 && <span>Desliza →</span>}
+      </div>
+      <p className="cat-vendidas-sub">
+        {n > 0 ? `${n} pieza${n === 1 ? '' : 's'} vendida${n === 1 ? '' : 's'} esta semana. ` : ''}Son únicas: cuando se van, no
+        vuelven.
+      </p>
+      <div className="cat-nuevos-fila">
+        {vendidas.map((p) => (
+          <div key={p.id} className={`cat-nuevo cat-vendida ${p.estado}`}>
+            <span className="cat-nuevo-foto">
+              {p.fotos[0] ? (
+                <img src={urlFoto(p.fotos[0])} alt={p.nombre} loading="lazy" />
+              ) : (
+                <img src="/logo-128.png" alt="" className="cat-nuevo-logo" />
+              )}
+              <span className="cat-vendida-sello">{p.estado === 'vendida' ? 'Vendida' : 'Separada'}</span>
+              <span className="cat-nuevo-cuando">{p.estado === 'vendida' ? salida(p.fecha) : 'Puede liberarse'}</span>
+            </span>
+            <span className="cat-nuevo-info">
+              {p.marca && <span className="cat-nuevo-marca">{p.marca}</span>}
+              <span className="cat-nuevo-nombre">{p.nombre}</span>
+              <span className="cat-nuevo-precio">{cop(p.precio)}</span>
+            </span>
+            <BotonParecida prenda={p} />
+          </div>
+        ))}
       </div>
     </section>
   )

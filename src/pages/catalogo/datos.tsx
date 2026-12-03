@@ -26,6 +26,19 @@ export interface PrendaCatalogo {
   variantes: VarianteCatalogo[]
 }
 
+/** Pieza agotada esta semana (vendida) o separada: sale en "Ya se fue". */
+export interface PrendaVendida {
+  id: string
+  nombre: string
+  categoria: string | null
+  marca: string | null
+  precio: number
+  genero?: Genero | null
+  fotos: string[]
+  fecha: string
+  estado: 'vendida' | 'separada'
+}
+
 export interface TiendaCatalogo {
   nombre: string
   whatsapp: string | null
@@ -97,6 +110,7 @@ interface Ctx {
   tienda: TiendaCatalogo | null
   prendas: PrendaCatalogo[]
   proximoDrop: ProximoDrop | null
+  vendidas: PrendaVendida[]
   opiniones: Opinion[]
   cargando: boolean
   error: string | null
@@ -169,6 +183,7 @@ export function ProveedorCatalogo({ children }: { children: ReactNode }) {
       productos: PrendaCatalogo[]
       asesores?: Asesor[]
       proximo_drop?: ProximoDrop | null
+      vendidas?: PrendaVendida[]
     }
     // Sin la actualización 07 simplemente no hay opiniones.
     const opiniones = ops.error ? [] : ((ops.data ?? []) as Opinion[])
@@ -178,6 +193,8 @@ export function ProveedorCatalogo({ children }: { children: ReactNode }) {
       opiniones,
       // Sin la actualización 11 no hay drops programados.
       proximoDrop: r.proximo_drop ?? null,
+      // Sin la actualización 13 no llega la lista de piezas vendidas.
+      vendidas: r.vendidas ?? [],
       // Todos los botones de WhatsApp del catálogo usan el número del asesor asignado.
       tienda: { ...r.tienda, whatsapp: asesor?.whatsapp ?? r.tienda.whatsapp },
       prendas: r.productos.map((p) => ({
@@ -272,6 +289,7 @@ export function ProveedorCatalogo({ children }: { children: ReactNode }) {
     tienda: carga.data?.tienda ?? null,
     prendas: carga.data?.prendas ?? [],
     proximoDrop: carga.data?.proximoDrop ?? null,
+    vendidas: carga.data?.vendidas ?? [],
     opiniones: carga.data?.opiniones ?? [],
     cargando: carga.cargando,
     error: carga.error,

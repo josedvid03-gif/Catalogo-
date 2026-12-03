@@ -4777,3 +4777,127 @@ body.con-barra-compra .cat-wa-flotante {
     margin-left: auto;
   }
 }
+
+/* ---------------------------------------------------------------------
+   "Ya se fue": piezas vendidas o separadas, en gris
+   --------------------------------------------------------------------- */
+.cat-cuerpo.cat-cuerpo-lista {
+  padding-bottom: 32px;
+}
+.cat-cuerpo.cat-cuerpo-fin {
+  padding-top: 8px;
+}
+.cat-vendidas-sub {
+  max-width: 1180px;
+  margin: -6px auto 16px;
+  padding: 0 16px;
+  color: #ffffffa6;
+  font-size: 0.85rem;
+}
+.cat-vendida .cat-nuevo-foto img {
+  filter: grayscale(1) brightness(0.62);
+}
+.cat-vendida:hover .cat-nuevo-foto img {
+  transform: none;
+}
+.cat-vendida .cat-nuevo-nombre,
+.cat-vendida .cat-nuevo-precio {
+  color: #ffffffa6;
+}
+.cat-vendida .cat-nuevo-precio {
+  text-decoration: line-through;
+  text-decoration-color: #e0241b;
+}
+.cat-vendida.separada .cat-nuevo-precio {
+  text-decoration: none;
+}
+.cat-vendida-sello {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 6px 16px;
+  border: 2px solid #e0241b;
+  background: rgb(13 12 10 / 0.55);
+  color: #fff;
+  font-family: var(--fuente-titulos);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  white-space: nowrap;
+}
+.cat-vendida.separada .cat-vendida-sello {
+  border-color: #efe4cb;
+}
+.cat-vendida-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  color: #fff;
+  font-family: var(--fuente-titulos);
+  font-size: 0.82rem;
+  letter-spacing: 0.12em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.cat-vendida-btn:hover {
+  border-color: #fff;
+}
+
+/* Página de una pieza vendida (enlace viejo) */
+.cat-prenda-vendida {
+  display: grid;
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 32px;
+}
+.cat-prenda-vendida-foto {
+  max-width: 420px;
+}
+.cat-prenda-vendida-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cat-prenda-vendida-info h1 {
+  margin: 0;
+  font-family: var(--fuente-titulos);
+  font-size: 1.8rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cat-prenda-vendida-info p {
+  margin: 0;
+  color: var(--texto);
+  opacity: 0.75;
+}
+.cat-prenda-vendida-marca {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.cat-prenda-vendida-info .cat-vendida-btn.cat-btn {
+  border: 0;
+  border-radius: 4px;
+  min-height: 48px;
+  font-size: 1rem;
+  background: var(--texto);
+  color: var(--fondo);
+}
+@media (min-width: 760px) {
+  .cat-prenda-vendida {
+    grid-template-columns: 420px minmax(0, 420px);
+    justify-content: center;
+    gap: 40px;
+  }
+}
+.cat-vendida .cat-vendida-btn {
+  margin-top: auto;
+}

@@ -20,7 +20,7 @@ import { GuiaTallas, InfoCompra, tablasPara } from './Ayudas'
 import { OpinionesInicio, PuntajePrenda } from './Opiniones'
 import { Campana } from './Campana'
 import { GENEROS, type Genero } from '../../lib/types'
-import { ProximoDrop, RecienLlegado } from './Drops'
+import { ProximoDrop, RecienLlegado, YaSeFue } from './Drops'
 import { claveCategoria, menuCategorias, nombresCategorias, plural, type GrupoMenu } from './categorias'
 
 /** Videos de la marca que vienen con la página y tienen versión vertical para celular. */
@@ -79,7 +79,7 @@ function MarcoInterno() {
   const irNovedades = (alTocar?: () => void) => {
     alTocar?.()
     navigate('/catalogo')
-    setTimeout(() => document.querySelector('.cat-nuevos')?.scrollIntoView({ behavior: 'smooth' }), 150)
+    setTimeout(() => document.querySelector('.cat-nuevos:not(.cat-vendidas)')?.scrollIntoView({ behavior: 'smooth' }), 150)
   }
   const irInicio = (alTocar?: () => void) => {
     alTocar?.()
@@ -810,7 +810,7 @@ export function Catalogo() {
       {!filtrando && <RecienLlegado prendas={prendas} />}
       {!filtrando && <Campana />}
 
-      <main className="cat-cuerpo">
+      <main className="cat-cuerpo cat-cuerpo-lista">
         <div className="cat-filtros">
           <div className="buscador">
             <Icono nombre="buscar" />
@@ -903,11 +903,16 @@ export function Catalogo() {
             <TarjetaPrenda key={p.id} prenda={p} />
           ))}
         </div>
+      </main>
+
+      {!filtrando && <YaSeFue />}
+
+      <div className="cat-cuerpo cat-cuerpo-fin">
 
         {!filtrando && <OpinionesInicio />}
         <InfoCompra />
         <GuiaTallas categoria={categoria || null} abierta={verGuia} onCerrar={() => setVerGuia(false)} />
-      </main>
+      </div>
     </>
   )
 }
