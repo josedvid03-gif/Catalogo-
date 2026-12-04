@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
-import { urlFoto } from '../../lib/supabase'
+import { supabase, urlFoto } from '../../lib/supabase'
 import { cop, enlaceWhatsapp, ocultarNombre, ordenTalla } from '../../lib/format'
 import { CajaError, Cantidad, Cargando, Hoja } from '../../components/Comunes'
 import { Icono } from '../../components/Icono'
@@ -747,6 +747,28 @@ export function Catalogo() {
   }, [prendas, busqueda, categoria, marca, talla, orden, soloRebajas, genero])
 
   const filtrando = Boolean(busqueda || categoria || marca || talla || soloRebajas || genero)
+  // Búsqueda sin resultados (solo buscando, sin otros filtros): se cuenta para la Guía de compras.
+  // Se espera a que deje de escribir y se cuenta una vez por búsqueda en la visita.
+  const sinResultados = Boolean(busqueda.trim()) && visibles.length === 0 && prendas.length > 0 &&
+    !categoria && !marca && !talla && !soloRebajas && !genero
+  useEffect(() => {
+    const q = normalizar(busqueda.trim())
+    if (!sinResultados || q.length < 3) return
+    const t = setTimeout(() => {
+      try {
+        if (sessionStorage.getItem(`buscado-${q}`)) return
+        sessionStorage.setItem(`buscado-${q}`, '1')
+      } catch {
+        /* sin almacenamiento: se cuenta igual */
+      }
+      // Si falta la actualización 14 simplemente no se cuenta.
+      void supabase.rpc('registrar_demanda', { p_tipo: 'busqueda_sin', p_valor: q }).then(
+        () => undefined,
+        () => undefined,
+      )
+    }, 2500)
+    return () => clearTimeout(t)
+  }, [sinResultados, busqueda])
   // "pantalon" o "Pantalón" en la dirección se muestran igual.
   const nombreCategoria = categoria ? (nombresCategorias(prendas).get(claveCategoria(categoria)) ?? categoria) : ''
   const esCategoria = (c: string) => Boolean(categoria) && claveCategoria(c) === claveCategoria(categoria)

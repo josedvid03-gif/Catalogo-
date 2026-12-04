@@ -10,6 +10,7 @@ import { SelectorMetodo } from '../components/MetodoPago'
 import { Icono } from '../components/Icono'
 import { SelectorCliente, clienteVacio } from '../components/SelectorCliente'
 import { vincularCliente } from '../lib/clientes'
+import { MePidieron } from '../components/MePidieron'
 
 export function Vender() {
   const avisar = useAvisar()
@@ -20,6 +21,7 @@ export function Vender() {
   const [error, setError] = useState<string | null>(null)
   const [reinicio, setReinicio] = useState(0)
   const [ultima, setUltima] = useState<{ total: number; numero: number } | null>(null)
+  const [mePidieron, setMePidieron] = useState(false)
 
   const total = totalCarrito(lineas)
   const ganancia = lineas.reduce((s, l) => s + l.cantidad * (l.precio - l.item.costo), 0)
@@ -64,11 +66,15 @@ export function Vender() {
       <div className="titulo-pagina">
         <h1>Vender</h1>
         <div className="acciones">
+          <button className="btn" onClick={() => setMePidieron(true)} title="Anotar algo que te pidieron y no tenías">
+            <Icono nombre="mas" /> Me pidieron
+          </button>
           <Link to="/apartados/nuevo" className="btn">
             <Icono nombre="apartados" /> Apartar
           </Link>
         </div>
       </div>
+      <MePidieron abierta={mePidieron} onCerrar={() => setMePidieron(false)} />
 
       {ultima && lineas.length === 0 && (
         <div className="exito">

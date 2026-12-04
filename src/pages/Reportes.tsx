@@ -5,6 +5,8 @@ import { cop, mesActual, moverMes, nombreMes, num } from '../lib/format'
 import { fechaColombia } from '../lib/inversiones'
 import { CajaError, Cargando, Dato, Vacio } from '../components/Comunes'
 import { LoMasVisto } from '../components/LoMasVisto'
+import { Link } from 'react-router-dom'
+import { Icono } from '../components/Icono'
 
 interface VentaR {
   id: string
@@ -150,6 +152,11 @@ export function Reportes() {
     <div className="pagina">
       <div className="titulo-pagina">
         <h1>Reportes</h1>
+        <div className="acciones">
+          <Link to="/reportes/compras" className="btn btn-primario">
+            <Icono nombre="bolsa" /> Guía de compras
+          </Link>
+        </div>
       </div>
 
       <LoMasVisto />

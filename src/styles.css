@@ -4901,3 +4901,152 @@ body.con-barra-compra .cat-wa-flotante {
 .cat-vendida .cat-vendida-btn {
   margin-top: auto;
 }
+
+/* ---------------------------------------------------------------------
+   Guía de compras y "Me pidieron"
+   --------------------------------------------------------------------- */
+.me-pidieron {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.me-pidieron .campo .chips {
+  margin-bottom: 6px;
+}
+.guia-consejos h2 {
+  margin-bottom: 8px;
+}
+.guia-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guia-lista li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  line-height: 1.4;
+}
+.guia-lista li svg {
+  flex: none;
+  margin-top: 2px;
+}
+.guia-traer {
+  background: color-mix(in srgb, var(--bien, #2e7d32) 12%, transparent);
+}
+.guia-traer svg {
+  color: var(--bien, #2e7d32);
+}
+.guia-parar {
+  background: color-mix(in srgb, var(--mal, #c62828) 10%, transparent);
+}
+.guia-parar svg {
+  color: var(--mal, #c62828);
+}
+.guia-subtitulo {
+  margin: 16px 0 8px;
+  font-size: 0.95rem;
+}
+.guia-resumen {
+  margin: 12px 0 0;
+}
+.guia-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-bottom: 12px;
+  font-size: 0.8rem;
+}
+.guia-punto {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: -8px;
+  border-radius: 3px;
+}
+.guia-tallas {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guia-tallas li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.guia-barras {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.guia-barra {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 12px;
+}
+.guia-barra span {
+  height: 100%;
+  min-width: 2px;
+  border-radius: 3px;
+}
+.guia-barra em {
+  font-size: 0.72rem;
+  font-style: normal;
+  opacity: 0.75;
+}
+.guia-punto.vendidas,
+.guia-barra.vendidas span {
+  background: #2e7d32;
+}
+.guia-punto.pedidas,
+.guia-barra.pedidas span {
+  background: #e0241b;
+}
+.guia-punto.stock,
+.guia-barra.stock span {
+  background: color-mix(in srgb, var(--texto) 35%, transparent);
+}
+.guia-tabla td,
+.guia-tabla th {
+  white-space: nowrap;
+}
+.guia-pedidos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guia-pedidos li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.guia-veces {
+  flex: none;
+  min-width: 34px;
+  font-weight: 700;
+  color: #e0241b;
+}
+.guia-notas {
+  display: block;
+  font-size: 0.82rem;
+}
+.guia-busquedas .chip strong {
+  margin-left: 4px;
+}
+.guia-quietas {
+  margin: 14px 0 0;
+}

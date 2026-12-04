@@ -18,6 +18,7 @@ import { PrendaPublica } from './pages/catalogo/Prenda'
 import { OpinarPagina } from './pages/catalogo/Opiniones'
 import { Clientes, ClienteDetalle } from './pages/Clientes'
 import { Reportes } from './pages/Reportes'
+import { GuiaCompras } from './pages/GuiaCompras'
 import { Exportar } from './pages/Exportar'
 import { Mensajes } from './pages/Mensajes'
 import { Promociones } from './pages/Promociones'
@@ -65,6 +66,7 @@ function AppPrivada() {
         <Route path="clientes" element={<Clientes />} />
         <Route path="clientes/:id" element={<ClienteDetalle />} />
         <Route path="reportes" element={<Reportes />} />
+        <Route path="reportes/compras" element={<GuiaCompras />} />
         <Route path="exportar" element={<Exportar />} />
         <Route path="mas" element={<Mas />} />
         <Route path="mensajes" element={<Mensajes />} />
