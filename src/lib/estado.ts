@@ -261,6 +261,30 @@ function formatoVideo(): string | null {
 export const puedeGrabarVideo = () =>
   typeof VideoEncoder !== 'undefined' || (formatoVideo() !== null && 'captureStream' in HTMLCanvasElement.prototype)
 
+/**
+ * Nombre del archivo con las prendas: "Nautica Blanca - estado.mp4" o, con varias,
+ * "Nautica Blanca + Nike Club Varsity + 2 mas - estado.mp4". Sin tildes ni signos que
+ * algunos celulares o computadores no aceptan en nombres de archivo.
+ */
+export function nombreArchivo(nombres: string[], ext: string): string {
+  const limpio = (n: string) => {
+    const t = n
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[’‘`]/g, "'")
+      .replace(/[^\w\s.'-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+    // Nombres largos: se cortan en una palabra completa.
+    return t.length <= 40 ? t : t.slice(0, 41).replace(/\s+\S*$/, '').replace(/[\s.,'-]+$/, '')
+  }
+  const unicos = [...new Set(nombres.map(limpio).filter(Boolean))]
+  const vistos = unicos.slice(0, 2)
+  const resto = unicos.length - vistos.length
+  const base = vistos.length ? `${vistos.join(' + ')}${resto > 0 ? ` + ${resto} mas` : ''}` : 'Prenda'
+  return `${base} - estado.${ext}`
+}
+
 const FPS = 30
 const FUNDIDO = 0.3 // segundos que tarda en oscurecer (y en aclarar) entre una prenda y otra
 const CRUCE = 0.6 // segundos en que una foto de la misma prenda se funde con la siguiente
@@ -342,7 +366,7 @@ export async function crearVideoEstado(
     }
     await salida.finalize()
     alAvanzar(1)
-    return new File([salida.target.buffer!], 'estado-alma-fuerte.mp4', { type: 'video/mp4' })
+    return new File([salida.target.buffer!], nombreArchivo(grupos.map((g) => g[0]?.nombre ?? ''), 'mp4'), { type: 'video/mp4' })
   }
 
   // Respaldo (celulares sin WebCodecs): se graba en vivo, un cuadro por cada pintada.
@@ -381,5 +405,5 @@ export async function crearVideoEstado(
   await listo
   alAvanzar(1)
   const ext = tipo.startsWith('video/mp4') ? 'mp4' : 'webm'
-  return new File(partes, `estado-alma-fuerte.${ext}`, { type: tipo.split(';')[0] })
+  return new File(partes, nombreArchivo(grupos.map((g) => g[0]?.nombre ?? ''), ext), { type: tipo.split(';')[0] })
 }

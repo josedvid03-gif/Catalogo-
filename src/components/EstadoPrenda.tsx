@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { crearEstado, crearVideoEstado, PEDIDOS, PLANTILLAS, puedeGrabarVideo, type DatosEstado, type Pedido, type Plantilla } from '../lib/estado'
+import { crearEstado, crearVideoEstado, nombreArchivo, PEDIDOS, PLANTILLAS, puedeGrabarVideo, type DatosEstado, type Pedido, type Plantilla } from '../lib/estado'
 import { useAvisar } from '../lib/aviso'
 import { Hoja } from './Comunes'
 import { Icono } from './Icono'
@@ -42,11 +42,10 @@ export function EstadoPrenda({
     setError(false)
     setAvance(0)
     const { datos: d, fotos: fs } = JSON.parse(clave) as { datos: DatosEstado; fotos: string[] }
-    const nombre = d.nombre.normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()
     const crear: Promise<File> =
       modo === 'video'
         ? crearVideoEstado([fs.slice(0, 6).map((foto) => ({ ...d, foto }))], plantilla, pedido, 3, (p) => vivo && setAvance(p))
-        : crearEstado(d, plantilla, pedido).then((b) => new File([b], `${nombre}-estado.jpg`, { type: 'image/jpeg' }))
+        : crearEstado(d, plantilla, pedido).then((b) => new File([b], nombreArchivo([d.nombre], 'jpg'), { type: 'image/jpeg' }))
     crear
       .then((f) => {
         if (!vivo) return
