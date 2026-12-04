@@ -28,6 +28,7 @@ export const SECCIONES_MAS: (Seccion & { detalle: string })[] = [
   { a: '/caja', nombre: 'Caja y gastos', icono: 'billetera', detalle: 'Cierre del día y gastos' },
   { a: '/clientes', nombre: 'Clientes', icono: 'clientes', detalle: 'Historial y avisos por talla' },
   { a: '/inversores', nombre: 'Inversores', icono: 'inversores', detalle: 'Pagos, plazos y rentabilidad' },
+  { a: '/reportes/compras', nombre: 'Guía de compras', icono: 'bolsa', detalle: 'Qué tallas y prendas traer' },
   { a: '/reportes', nombre: 'Reportes', icono: 'grafica', detalle: 'Ventas por mes y marcas' },
   { a: '/exportar', nombre: 'Exportar a Excel', icono: 'descargar', detalle: 'Copia de seguridad' },
   { a: '/ajustes', nombre: 'Ajustes', icono: 'ajustes', detalle: 'Tienda, catálogo y equipo' },
