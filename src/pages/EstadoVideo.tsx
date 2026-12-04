@@ -5,7 +5,8 @@ import { useCarga } from '../lib/hooks'
 import { useAvisar } from '../lib/aviso'
 import { useAjustes } from '../lib/sesion'
 import { cop } from '../lib/format'
-import { crearVideoEstado, PEDIDOS, PLANTILLAS, puedeGrabarVideo, type Pedido, type Plantilla } from '../lib/estado'
+import { crearVideoEstado, PEDIDOS, PLANTILLAS, puedeGrabarVideo, type DatosEstado, type Pedido, type Plantilla } from '../lib/estado'
+import { encolarVideos, limpiarTerminados, quitarVideo, useColaVideos, type TrabajoVideo } from '../lib/colaVideos'
 import type { Producto } from '../lib/types'
 import { CajaError, Cargando, Foto, Vacio } from '../components/Comunes'
 import { Icono } from '../components/Icono'
@@ -15,6 +16,8 @@ type Fila = Pick<Producto, 'id' | 'nombre' | 'marca' | 'genero' | 'precio' | 'pr
 const SEGUNDOS = [2, 3, 4]
 /** WhatsApp e Instagram cortan los estados/historias de más de 60 segundos. */
 const MAX_SEGUNDOS = 60
+/** Videos individuales que se pueden pedir de una vez. */
+const MAX_INDIVIDUALES = 30
 
 /** Video para estados: va pasando varias prendas con la misma plantilla. */
 export function EstadoVideo() {
@@ -29,6 +32,9 @@ export function EstadoVideo() {
   const [avance, setAvance] = useState<number | null>(null)
   const [video, setVideo] = useState<File | null>(null)
   const [vista, setVista] = useState<string | null>(null)
+  // "uno": un solo video con todas las prendas; "varios": un video por prenda (se crean en fila).
+  const cola = useColaVideos()
+  const [modo, setModo] = useState<'uno' | 'varios'>(() => (cola.length > 0 ? 'varios' : 'uno'))
 
   const carga = useCarga(async () => {
     const [ps, inv] = await Promise.all([
@@ -62,6 +68,13 @@ export function EstadoVideo() {
     setVideo(null)
     setElegidas((s) => {
       if (s.includes(id)) return s.filter((x) => x !== id)
+      if (modo === 'varios') {
+        if (s.length >= MAX_INDIVIDUALES) {
+          avisar(`Máximo ${MAX_INDIVIDUALES} videos a la vez`, 'error')
+          return s
+        }
+        return [...s, id]
+      }
       if (duracion([...s, id]) > MAX_SEGUNDOS) {
         avisar('Los estados duran hasta 60 segundos: quita alguna prenda o baja los segundos por foto', 'error')
         return s
@@ -70,26 +83,38 @@ export function EstadoVideo() {
     })
   }
 
+  const datosDe = (p: Fila): DatosEstado[] =>
+    fotosDe(p).map((foto) => ({
+      nombre: p.nombre,
+      marca: p.marca,
+      genero: p.genero,
+      precio: p.precio,
+      precio_antes: p.precio_antes,
+      foto,
+      unica: p.disponible === 1,
+      tienda: ajustes.nombre_tienda,
+      whatsapp: ajustes.whatsapp,
+      instagram: ajustes.instagram,
+    }))
+
+  const crearVarios = () => {
+    const sel = elegidas.map((id) => todas.find((p) => p.id === id)!).filter(Boolean)
+    encolarVideos(
+      sel.map((p) => ({ nombre: p.nombre, foto: p.fotos[0] ?? null, fotos: datosDe(p), plantilla, pedido, segundos })),
+    )
+    setElegidas([])
+    avisar(`${sel.length} video${sel.length === 1 ? '' : 's'} en fila. Puedes seguir trabajando en la app.`)
+    setTimeout(() => document.querySelector('.fila-videos')?.scrollIntoView({ behavior: 'smooth' }), 100)
+  }
+
   const crear = async () => {
+    if (modo === 'varios') return crearVarios()
     const sel = elegidas.map((id) => todas.find((p) => p.id === id)!).filter(Boolean)
     setVideo(null)
     setAvance(0)
     try {
       const archivo = await crearVideoEstado(
-        sel.map((p) =>
-          fotosDe(p).map((foto) => ({
-            nombre: p.nombre,
-            marca: p.marca,
-            genero: p.genero,
-            precio: p.precio,
-            precio_antes: p.precio_antes,
-            foto,
-            unica: p.disponible === 1,
-            tienda: ajustes.nombre_tienda,
-            whatsapp: ajustes.whatsapp,
-            instagram: ajustes.instagram,
-          })),
-        ),
+        sel.map(datosDe),
         plantilla,
         pedido,
         segundos,
@@ -103,14 +128,28 @@ export function EstadoVideo() {
     }
   }
 
-  const descargar = () => {
-    if (!video) return
+  const bajar = (f: File) => {
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(video)
-    a.download = video.name
+    a.href = URL.createObjectURL(f)
+    a.download = f.name
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
+  const descargar = () => video && bajar(video)
+  const listos = cola.filter((t): t is TrabajoVideo & { archivo: File } => t.estado === 'listo' && Boolean(t.archivo))
+  const pendientes = cola.filter((t) => t.estado === 'espera' || t.estado === 'creando').length
+  const compartirArchivos = async (fs: File[]) => {
+    try {
+      if (navigator.canShare?.({ files: fs })) await navigator.share({ files: fs })
+      else {
+        for (const [i, f] of fs.entries()) setTimeout(() => bajar(f), i * 400)
+        avisar(fs.length === 1 ? 'Video descargado' : `${fs.length} videos descargados`)
+      }
+    } catch {
+      /* canceló */
+    }
+  }
+  const descargarTodos = () => listos.forEach((t, i) => setTimeout(() => bajar(t.archivo), i * 400))
 
   const compartir = async () => {
     if (!video) return
@@ -151,6 +190,98 @@ export function EstadoVideo() {
 
       {carga.data && (
         <>
+          <section className="tarjeta">
+            <h2>Tipo de video</h2>
+            <div className="chips">
+              <button
+                className={`chip ${modo === 'uno' ? 'chip-activo' : ''}`}
+                onClick={() => cambiarOpcion(() => setModo('uno'))}
+              >
+                Un video con todas
+              </button>
+              <button
+                className={`chip ${modo === 'varios' ? 'chip-activo' : ''}`}
+                onClick={() => cambiarOpcion(() => setModo('varios'))}
+              >
+                Un video por prenda
+              </button>
+            </div>
+            <p className="sutil">
+              {modo === 'uno'
+                ? 'Todas las prendas que elijas pasan en un solo estado (hasta 60 s).'
+                : 'Se crea un video para cada prenda, uno tras otro, mientras sigues usando la app.'}
+            </p>
+          </section>
+
+          {cola.length > 0 && (
+            <section className="tarjeta fila-videos">
+              <div className="tarjeta-cabeza">
+                <h2>
+                  {pendientes ? `Creando videos · ${listos.length} de ${cola.length} listos` : `${listos.length} videos listos`}
+                </h2>
+                {!pendientes && (
+                  <button className="btn btn-sm" onClick={limpiarTerminados}>
+                    Limpiar
+                  </button>
+                )}
+              </div>
+              {pendientes > 0 && (
+                <p className="sutil">
+                  Puedes ir a vender, apartar o cualquier otra pantalla: los videos se siguen creando. No cierres ni recargues
+                  la app hasta descargarlos.
+                </p>
+              )}
+              <ul className="lista-videos">
+                {cola.map((t) => (
+                  <li key={t.id}>
+                    <Foto ruta={t.foto} alt={t.nombre} className="foto-sm" />
+                    <span className="costo-info">
+                      <span className="costo-nombre">{t.nombre}</span>
+                      {t.estado === 'creando' ? (
+                        <span className="barra-avance barra-avance-sm">
+                          <span style={{ width: `${Math.round(t.avance * 100)}%` }} />
+                        </span>
+                      ) : (
+                        <span className={`sutil ${t.estado === 'error' ? 'tono-mal' : ''}`}>
+                          {t.estado === 'espera' ? 'En espera' : t.estado === 'listo' ? 'Listo' : t.error}
+                        </span>
+                      )}
+                    </span>
+                    {t.estado === 'listo' && t.archivo ? (
+                      <span className="lista-videos-acciones">
+                        <button className="btn-icono" aria-label="Compartir" onClick={() => void compartirArchivos([t.archivo!])}>
+                          <Icono nombre="compartir" />
+                        </button>
+                        <button className="btn-icono" aria-label="Descargar" onClick={() => bajar(t.archivo!)}>
+                          <Icono nombre="descargar" />
+                        </button>
+                      </span>
+                    ) : (
+                      t.estado !== 'creando' && (
+                        <button className="btn-icono" aria-label="Quitar" onClick={() => quitarVideo(t.id)}>
+                          <Icono nombre="cerrar" />
+                        </button>
+                      )
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {listos.length > 1 && (
+                <div className="lista-videos-todos">
+                  <button
+                    className="btn btn-primario btn-bloque"
+                    onClick={() => void compartirArchivos(listos.map((t) => t.archivo))}
+                  >
+                    <Icono nombre="compartir" /> Compartir los {listos.length}
+                  </button>
+                  <button className="btn btn-bloque" onClick={descargarTodos}>
+                    <Icono nombre="descargar" /> Descargar los {listos.length}
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
           <section className="tarjeta">
             <h2>Diseño</h2>
             <div className="chips">
@@ -233,7 +364,9 @@ export function EstadoVideo() {
           <section className="tarjeta">
             <div className="tarjeta-cabeza">
               <h2>
-                Prendas ({elegidas.length}) · {duracion(elegidas)} de 60 s
+                {modo === 'uno'
+                  ? `Prendas (${elegidas.length}) · ${duracion(elegidas)} de 60 s`
+                  : `Prendas (${elegidas.length}) · un video por cada una`}
               </h2>
               {elegidas.length > 0 && (
                 <button className="btn btn-sm" onClick={() => cambiarOpcion(() => setElegidas([]))}>
@@ -279,14 +412,21 @@ export function EstadoVideo() {
           <div className="barra-guardar">
             <button
               className="btn btn-primario btn-bloque"
-              disabled={elegidas.length === 0 || avance !== null || !puedeGrabarVideo() || duracion(elegidas) > MAX_SEGUNDOS}
+              disabled={
+                elegidas.length === 0 ||
+                avance !== null ||
+                !puedeGrabarVideo() ||
+                (modo === 'uno' && duracion(elegidas) > MAX_SEGUNDOS)
+              }
               onClick={() => void crear()}
             >
               {elegidas.length === 0
                 ? 'Elige las prendas'
-                : duracion(elegidas) > MAX_SEGUNDOS
-                  ? 'Pasa de 60 s: quita prendas o fotos'
-                  : `Crear video · ${elegidas.length} prenda${elegidas.length === 1 ? '' : 's'} · ${duracion(elegidas)} s`}
+                : modo === 'varios'
+                  ? `Crear ${elegidas.length} video${elegidas.length === 1 ? '' : 's'} · uno por prenda`
+                  : duracion(elegidas) > MAX_SEGUNDOS
+                    ? 'Pasa de 60 s: quita prendas o fotos'
+                    : `Crear video · ${elegidas.length} prenda${elegidas.length === 1 ? '' : 's'} · ${duracion(elegidas)} s`}
             </button>
           </div>
         </>

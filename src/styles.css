@@ -5050,3 +5050,89 @@ body.con-barra-compra .cat-wa-flotante {
 .guia-quietas {
   margin: 14px 0 0;
 }
+
+/* Aviso flotante: videos creándose mientras se usa la app */
+.aviso-videos {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--alto-nav) + 12px + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--texto);
+  color: var(--fondo);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.aviso-videos.listo {
+  background: var(--bien);
+  color: #fff;
+}
+.aviso-videos-barra {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fondo) 30%, transparent);
+}
+.aviso-videos-barra span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--fondo);
+  transition: width 0.3s;
+}
+@media (min-width: 900px) {
+  .aviso-videos {
+    bottom: 24px;
+  }
+}
+
+/* Fila de videos individuales */
+.lista-videos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.lista-videos li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lista-videos .costo-info {
+  flex: 1;
+  min-width: 0;
+}
+.lista-videos .costo-nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lista-videos-acciones {
+  display: flex;
+  gap: 2px;
+}
+.barra-avance.barra-avance-sm {
+  height: 6px;
+  margin-top: 6px;
+}
+.lista-videos-todos {
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 640px) {
+  .lista-videos-todos {
+    grid-template-columns: 1fr 1fr;
+  }
+}

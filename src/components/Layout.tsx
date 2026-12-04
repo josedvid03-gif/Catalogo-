@@ -1,4 +1,6 @@
-import { NavLink, Outlet, Link, useLocation } from 'react-router-dom'
+import { useEffect } from 'react'
+import { NavLink, Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
+import { useColaVideos } from '../lib/colaVideos'
 import { useAjustes } from '../lib/sesion'
 import { useCarga } from '../lib/hooks'
 import { contarMensajesNuevos } from '../pages/Mensajes'
@@ -49,6 +51,34 @@ export function Layout() {
   // "Más" queda marcado también cuando se está en una de sus secciones.
   const enMas = SECCIONES_MAS.some((s) => pathname.startsWith(s.a))
   const nuevos = useCarga(contarMensajesNuevos, [pathname]).data ?? 0
+  const navigate = useNavigate()
+  const cola = useColaVideos()
+  const pendientes = cola.filter((t) => t.estado === 'espera' || t.estado === 'creando').length
+  const listos = cola.filter((t) => t.estado === 'listo').length
+
+  // Al tocar la notificación de "videos listos" se cambia de pantalla sin recargar.
+  useEffect(() => {
+    const sw = navigator.serviceWorker
+    if (!sw) return
+    const alRecibir = (e: MessageEvent) => {
+      const url = (e.data as { tipo?: string; url?: unknown } | null)?.url
+      if ((e.data as { tipo?: string } | null)?.tipo === 'ir' && typeof url === 'string' && url.startsWith('/')) navigate(url)
+    }
+    sw.addEventListener('message', alRecibir)
+    return () => sw.removeEventListener('message', alRecibir)
+  }, [navigate])
+
+  // Los videos viven en la memoria de la app: avisar antes de cerrarla o recargarla.
+  useEffect(() => {
+    if (!pendientes && !listos) return
+    const alSalir = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', alSalir)
+    return () => window.removeEventListener('beforeunload', alSalir)
+  }, [pendientes, listos])
+
   return (
     <div className="app">
       <header className="cabecera">
@@ -83,6 +113,27 @@ export function Layout() {
       <main className="contenido">
         <Outlet />
       </main>
+      {cola.length > 0 && pathname !== '/productos/estado' && (
+        <Link to="/productos/estado" className={`aviso-videos ${pendientes ? '' : 'listo'}`}>
+          <Icono nombre={pendientes ? 'camara' : 'check'} tam={16} />
+          {pendientes ? (
+            <span>
+              Creando videos · {cola.length - pendientes + 1} de {cola.length}
+              <span className="aviso-videos-barra">
+                <span
+                  style={{
+                    width: `${Math.round(((cola.length - pendientes + (cola.find((t) => t.estado === 'creando')?.avance ?? 0)) / cola.length) * 100)}%`,
+                  }}
+                />
+              </span>
+            </span>
+          ) : (
+            <span>
+              {listos} video{listos === 1 ? '' : 's'} listo{listos === 1 ? '' : 's'} · Ver
+            </span>
+          )}
+        </Link>
+      )}
       <nav className="nav-inferior" aria-label="Secciones">
         {INFERIOR.map((s) => (
           <NavLink

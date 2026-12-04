@@ -285,6 +285,22 @@ export function nombreArchivo(nombres: string[], ext: string): string {
   return `${base} - estado.${ext}`
 }
 
+/**
+ * Cede el turno un instante para que la pantalla se actualice. Usa un mensaje (no un
+ * temporizador) porque el navegador frena los temporizadores cuando la pestaña no está
+ * a la vista, y así el video se sigue armando mientras trabajas en otra cosa.
+ */
+function ceder(): Promise<void> {
+  return new Promise((ok) => {
+    const canal = new MessageChannel()
+    canal.port1.onmessage = () => {
+      canal.port1.close()
+      ok()
+    }
+    canal.port2.postMessage(null)
+  })
+}
+
 const FPS = 30
 const FUNDIDO = 0.3 // segundos que tarda en oscurecer (y en aclarar) entre una prenda y otra
 const CRUCE = 0.6 // segundos en que una foto de la misma prenda se funde con la siguiente
@@ -361,7 +377,7 @@ export async function crearVideoEstado(
       await fuente.add(k / FPS, 1 / FPS)
       if (k % 10 === 0) {
         alAvanzar(k / n)
-        await new Promise((r) => setTimeout(r)) // deja que la pantalla muestre el avance
+        await ceder() // deja que la pantalla muestre el avance
       }
     }
     await salida.finalize()

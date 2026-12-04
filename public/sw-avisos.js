@@ -27,6 +27,12 @@ self.addEventListener('notificationclick', (evento) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
       for (const v of ventanas) {
         if (new URL(v.url).origin === self.location.origin && 'focus' in v) {
+          // Videos listos: la app sigue abierta con los videos en memoria; se cambia de
+          // pantalla sin recargar para no perderlos.
+          if (evento.notification.data?.sinRecargar) {
+            v.postMessage({ tipo: 'ir', url: evento.notification.data.url })
+            return v.focus()
+          }
           v.navigate(destino)
           return v.focus()
         }
