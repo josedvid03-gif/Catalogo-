@@ -1,4 +1,5 @@
 import { supabase, datos } from './supabase'
+import { origenPublico } from './dominio'
 import type { Cliente } from './types'
 
 const soloDigitos = (t: string) => t.replace(/\D/g, '')
@@ -65,5 +66,5 @@ export async function vincularCliente(datosCliente: {
 }
 
 export function urlPrenda(id: string) {
-  return `${window.location.origin}/catalogo/p/${id}`
+  return `${origenPublico()}/catalogo/p/${id}`
 }

@@ -1,4 +1,28 @@
 {
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.almafuerte.co"
+        }
+      ],
+      "destination": "/catalogo",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "almafuerte.co"
+        }
+      ],
+      "destination": "/catalogo",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/catalogo/p/:id",

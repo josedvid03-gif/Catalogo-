@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { origenPublico } from '../../lib/dominio'
 import { supabase, datos } from '../../lib/supabase'
 import { useCarga } from '../../lib/hooks'
 import { porcentajeRebaja } from '../../lib/format'
@@ -330,4 +331,4 @@ export const esUnica = (p: PrendaCatalogo) => p.variantes.reduce((s, v) => s + v
 export const descuento = (p: Pick<PrendaCatalogo, 'precio' | 'precio_antes'>) =>
   p.precio_antes && p.precio_antes > p.precio ? porcentajeRebaja(p.precio, p.precio_antes) : 0
 
-export const urlPrendaPublica = (id: string) => `${window.location.origin}/catalogo/p/${id}`
+export const urlPrendaPublica = (id: string) => `${origenPublico()}/catalogo/p/${id}`

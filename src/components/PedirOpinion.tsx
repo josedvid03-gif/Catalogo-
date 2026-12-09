@@ -1,4 +1,5 @@
 import { supabase, datos, mensajeError } from '../lib/supabase'
+import { origenPublico } from '../lib/dominio'
 import { useAvisar } from '../lib/aviso'
 import { useAjustes } from '../lib/sesion'
 import { enlaceWhatsapp } from '../lib/format'
@@ -20,7 +21,7 @@ export function PedirOpinion({ venta }: { venta: { id: string; cliente: string |
       const { token } = datos(
         await supabase.from('invitaciones_resena').insert({ venta_id: venta.id, nombre: venta.cliente }).select('token').single(),
       ) as { token: string }
-      const url = `${window.location.origin}/catalogo/opinar/${token}`
+      const url = `${origenPublico()}/catalogo/opinar/${token}`
       const nombre = venta.cliente?.trim().split(/\s+/)[0]
       const texto = `Hola${nombre ? ` ${nombre}` : ''} 👋 Gracias por tu compra en ${ajustes.nombre_tienda} 🙌\n¿Nos regalas tu opinión? Toma menos de un minuto y nos ayuda muchísimo:\n${url}`
       let telefono: string | null = null

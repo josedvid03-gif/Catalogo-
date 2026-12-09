@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { origenPublico } from '../lib/dominio'
 import { supabase, datos, mensajeError, urlFoto } from '../lib/supabase'
 import { borrarFotos, subirFoto, subirVideo } from '../lib/imagenes'
 import { useCarga } from '../lib/hooks'
@@ -29,7 +30,7 @@ export function Ajustes() {
       }[],
   )
 
-  const urlCatalogo = `${window.location.origin}/catalogo`
+  const urlCatalogo = `${origenPublico()}/catalogo`
 
   const guardar = async () => {
     const basicos = {
