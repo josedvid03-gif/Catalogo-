@@ -33,7 +33,8 @@ export interface PrendaVendida {
   nombre: string
   categoria: string | null
   marca: string | null
-  precio: number
+  /** Solo de las separadas: el de las vendidas no se publica. */
+  precio: number | null
   genero?: Genero | null
   fotos: string[]
   fecha: string

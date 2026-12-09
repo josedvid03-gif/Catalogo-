@@ -4811,6 +4811,13 @@ body.con-barra-compra .cat-wa-flotante {
 .cat-vendida.separada .cat-nuevo-precio {
   text-decoration: none;
 }
+.cat-vendida .cat-precio-oculto {
+  color: #ffffffd9;
+  filter: blur(4.5px);
+  text-decoration: none;
+  user-select: none;
+  pointer-events: none;
+}
 .cat-vendida-sello {
   position: absolute;
   top: 50%;

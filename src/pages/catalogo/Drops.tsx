@@ -147,9 +147,10 @@ function salida(fecha: string): string {
 
 /** Mensaje de WhatsApp para pedir algo parecido a una pieza vendida (o avisar si la separada se libera). */
 export function mensajeParecida(tienda: string, p: PrendaVendida): string {
+  const precio = p.precio != null ? ` (${cop(p.precio)})` : ''
   return p.estado === 'separada'
-    ? `Hola ${tienda} 👋 Vi que ${p.nombre} (${cop(p.precio)}) está separada. ¿Me avisan si se libera?`
-    : `Hola ${tienda} 👋 Vi que ya se fue ${p.nombre} (${cop(p.precio)}). ¿Tienen algo parecido?`
+    ? `Hola ${tienda} 👋 Vi que ${p.nombre}${precio} está separada. ¿Me avisan si se libera?`
+    : `Hola ${tienda} 👋 Vi que ya se fue ${p.nombre}. ¿Tienen algo parecido?`
 }
 
 /** Botón "Quiero algo parecido" / "Avísame si se libera" que abre WhatsApp. */
@@ -182,7 +183,7 @@ export function YaSeFue() {
         {vendidas.length > 1 && <span>Desliza →</span>}
       </div>
       <p className="cat-vendidas-sub">
-        {n > 0 ? `${n} pieza${n === 1 ? '' : 's'} vendida${n === 1 ? '' : 's'} esta semana. ` : ''}Son únicas: cuando se van, no
+        {n > 0 ? `${n} pieza${n === 1 ? '' : 's'} vendida${n === 1 ? '' : 's'} en el último mes. ` : ''}Son únicas: cuando se van, no
         vuelven.
       </p>
       <div className="cat-nuevos-fila">
@@ -200,7 +201,14 @@ export function YaSeFue() {
             <span className="cat-nuevo-info">
               {p.marca && <span className="cat-nuevo-marca">{p.marca}</span>}
               <span className="cat-nuevo-nombre">{p.nombre}</span>
-              <span className="cat-nuevo-precio">{cop(p.precio)}</span>
+              {p.estado === 'vendida' || p.precio == null ? (
+                // Precio de adorno: el real de lo vendido no llega al catálogo.
+                <span className="cat-nuevo-precio cat-precio-oculto" aria-label="Precio reservado">
+                  $000.000
+                </span>
+              ) : (
+                <span className="cat-nuevo-precio">{cop(p.precio)}</span>
+              )}
             </span>
             <BotonParecida prenda={p} />
           </div>
