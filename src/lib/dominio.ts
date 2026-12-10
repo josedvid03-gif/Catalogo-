@@ -1,6 +1,6 @@
 /** Dirección propia de la tienda. */
 const DOMINIO = 'almafuerte.co'
-const PUBLICO = `https://www.${DOMINIO}`
+export const PUBLICO = `https://www.${DOMINIO}`
 
 /** Si la app se abre desde el dominio propio (www. o app.), los enlaces que se comparten
  * con clientes usan siempre la dirección pública; en cualquier otra (vercel.app, local)
@@ -19,4 +19,15 @@ export function ponerCanonica(ruta: string) {
     document.head.appendChild(l)
   }
   l.href = PUBLICO + ruta
+}
+
+/** Datos de la página para Google (precio, marca, fotos…). `null` los quita. */
+export function ponerDatosGoogle(datos: object | null) {
+  document.getElementById('datos-google')?.remove()
+  if (!datos) return
+  const s = document.createElement('script')
+  s.id = 'datos-google'
+  s.type = 'application/ld+json'
+  s.textContent = JSON.stringify(datos)
+  document.head.appendChild(s)
 }

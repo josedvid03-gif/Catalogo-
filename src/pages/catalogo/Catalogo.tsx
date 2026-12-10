@@ -116,10 +116,14 @@ function MarcoInterno() {
   const total = pedido.reduce((s, l) => s + l.cantidad * l.precio, 0)
 
   useEffect(() => {
-    document.title = `${tienda?.nombre?.replace(/_/g, ' ') || 'Alma Fuerte'} · Ropa original en Bogotá`
     document.body.classList.add('modo-catalogo')
     return () => document.body.classList.remove('modo-catalogo')
-  }, [tienda?.nombre])
+  }, [])
+  // En la página de una prenda el título lo pone la prenda (su nombre).
+  const tituloPropio = !!enPrenda
+  useEffect(() => {
+    if (!tituloPropio) document.title = `${tienda?.nombre?.replace(/_/g, ' ') || 'Alma Fuerte'} · Ropa original en Bogotá`
+  }, [tienda?.nombre, tituloPropio])
 
   return (
     <div className="cat">

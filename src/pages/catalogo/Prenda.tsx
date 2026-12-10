@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { urlFoto } from '../../lib/supabase'
-import { ponerCanonica } from '../../lib/dominio'
+import { PUBLICO, ponerCanonica, ponerDatosGoogle } from '../../lib/dominio'
 import { claveCategoria } from './categorias'
 import { cop, enlaceWhatsapp, ordenTalla, varianteTexto } from '../../lib/format'
 import { useAvisar } from '../../lib/aviso'
@@ -51,6 +51,31 @@ export function PrendaPublica() {
     ponerCanonica(`/catalogo/p/${id}`)
     return () => ponerCanonica('/catalogo')
   }, [id])
+  // Datos de producto para Google: así puede mostrar la prenda con foto, precio y disponibilidad.
+  useEffect(() => {
+    if (!p) return
+    const enlace = `${PUBLICO}/catalogo/p/${p.id}`
+    ponerDatosGoogle({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: p.nombre,
+      description: p.descripcion || [p.marca, p.categoria].filter(Boolean).join(' · ') || p.nombre,
+      image: p.fotos.map(urlFoto),
+      url: enlace,
+      sku: p.id,
+      category: p.categoria || undefined,
+      brand: p.marca ? { '@type': 'Brand', name: p.marca } : undefined,
+      offers: {
+        '@type': 'Offer',
+        url: enlace,
+        priceCurrency: 'COP',
+        price: p.precio,
+        availability: 'https://schema.org/InStock',
+        seller: { '@type': 'Organization', name: 'Alma Fuerte' },
+      },
+    })
+    return () => ponerDatosGoogle(null)
+  }, [p])
   const idVista = p?.id
   useEffect(() => {
     if (idVista) medir('vista', idVista)
