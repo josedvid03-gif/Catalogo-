@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { urlFoto } from '../../lib/supabase'
 import { cop, enlaceWhatsapp } from '../../lib/format'
@@ -6,6 +6,46 @@ import { Icono } from '../../components/Icono'
 import { descuento, esNueva, lineaMarca, useCatalogo, type PrendaCatalogo, type PrendaVendida } from './datos'
 
 const DIA = 86_400_000
+
+/** Fila que se desliza de lado: en computador (donde con el mouse no se puede deslizar)
+ * muestra flechas en la cabecera, solo cuando hay más tarjetas a ese lado. */
+function useFila(cantidad: number) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [lados, setLados] = useState({ izq: false, der: false })
+  const medir = useCallback(() => {
+    const f = ref.current
+    if (!f) return
+    setLados({ izq: f.scrollLeft > 4, der: f.scrollLeft + f.clientWidth < f.scrollWidth - 4 })
+  }, [])
+  useEffect(() => {
+    const f = ref.current
+    if (!f) return
+    medir()
+    f.addEventListener('scroll', medir, { passive: true })
+    const obs = new ResizeObserver(medir)
+    obs.observe(f)
+    return () => {
+      f.removeEventListener('scroll', medir)
+      obs.disconnect()
+    }
+  }, [medir, cantidad])
+  const mover = (dir: 1 | -1) => {
+    const f = ref.current
+    if (f) f.scrollBy({ left: dir * f.clientWidth * 0.8, behavior: 'smooth' })
+  }
+  const flechas =
+    lados.izq || lados.der ? (
+      <span className="cat-fila-flechas">
+        <button type="button" onClick={() => mover(-1)} disabled={!lados.izq} aria-label="Ver anteriores">
+          <Icono nombre="atras" tam={18} />
+        </button>
+        <button type="button" onClick={() => mover(1)} disabled={!lados.der} aria-label="Ver más">
+          <Icono nombre="adelante" tam={18} />
+        </button>
+      </span>
+    ) : null
+  return { ref, flechas }
+}
 
 /** "Llegó hoy", "Llegó ayer", "Hace 3 días" (contando días de calendario en Colombia). */
 function llegada(fecha: string): string {
@@ -100,14 +140,16 @@ export function ProximoDrop() {
 /** Novedades: prendas que llegaron en los últimos 14 días, en tarjetas grandes que se deslizan. */
 export function RecienLlegado({ prendas }: { prendas: PrendaCatalogo[] }) {
   const nuevas = prendas.filter(esNueva).slice(0, 12)
+  const fila = useFila(nuevas.length)
   if (!nuevas.length) return null
   return (
     <section className="cat-nuevos" aria-label="Novedades">
       <div className="cat-nuevos-cabeza">
         <h2>Novedades</h2>
         {nuevas.length > 1 && <span>Desliza →</span>}
+        {fila.flechas}
       </div>
-      <div className="cat-nuevos-fila">
+      <div className="cat-nuevos-fila" ref={fila.ref}>
         {nuevas.map((p) => {
           const d = descuento(p)
           return (
@@ -146,7 +188,7 @@ function salida(fecha: string): string {
 }
 
 /** "Se vendió en 3 días" (días de Colombia entre que salió al catálogo y se vendió).
- * Solo si fue en menos de un mes: más que eso no ayuda a vender. */
+ * Solo si fue en menos de un mes (más que eso no ayuda a vender); si no, se muestra otro texto. */
 function duracion(p: PrendaVendida): string | null {
   if (!p.publicada) return null
   const dia = (d: Date) => Math.floor((d.getTime() - 5 * 3_600_000) / DIA)
@@ -185,6 +227,7 @@ export function BotonParecida({ prenda: p, className = '' }: { prenda: PrendaVen
 /** "Ya se fue": piezas únicas que se vendieron esta semana (o están separadas), en gris. */
 export function YaSeFue() {
   const { vendidas } = useCatalogo()
+  const fila = useFila(vendidas.length)
   if (!vendidas.length) return null
   const n = vendidas.filter((p) => p.estado === 'vendida').length
   return (
@@ -192,12 +235,13 @@ export function YaSeFue() {
       <div className="cat-nuevos-cabeza">
         <h2>Ya se fue</h2>
         {vendidas.length > 1 && <span>Desliza →</span>}
+        {fila.flechas}
       </div>
       <p className="cat-vendidas-sub">
         {n > 0 ? `${n} pieza${n === 1 ? '' : 's'} vendida${n === 1 ? '' : 's'} en el último mes. ` : ''}Son únicas: cuando se van, no
         vuelven.
       </p>
-      <div className="cat-nuevos-fila">
+      <div className="cat-nuevos-fila" ref={fila.ref}>
         {vendidas.map((p) => (
           <div key={p.id} className={`cat-nuevo cat-vendida ${p.estado}`}>
             <span className="cat-nuevo-foto">
@@ -216,11 +260,9 @@ export function YaSeFue() {
                 <span className="cat-nuevo-precio">{cop(p.precio)}</span>
               ) : (
                 // De lo vendido no se muestra el precio (ni llega al catálogo), sino qué tan rápido se fue.
-                duracion(p) && (
-                  <span className="cat-vendida-dias">
-                    <i aria-hidden="true" /> {duracion(p)}
-                  </span>
-                )
+                <span className="cat-vendida-dias">
+                  <i aria-hidden="true" /> {duracion(p) ?? 'Pieza única vendida'}
+                </span>
               )}
             </span>
             <BotonParecida prenda={p} />

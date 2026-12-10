@@ -4363,6 +4363,35 @@ body.con-barra-compra .cat-wa-flotante {
   .cat-nuevos-cabeza span {
     display: none;
   }
+  .cat-nuevos-cabeza .cat-fila-flechas {
+    display: flex;
+  }
+}
+.cat-fila-flechas {
+  display: none;
+  gap: 8px;
+  align-self: center;
+}
+.cat-fila-flechas button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid #ffffff59;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.cat-fila-flechas button:hover:not(:disabled) {
+  border-color: #fff;
+  background: #ffffff1a;
+}
+.cat-fila-flechas button:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 /* ---------------------------------------------------------------------
