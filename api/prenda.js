@@ -1,10 +1,13 @@
-// Vista previa de una prenda al compartir su enlace (WhatsApp, Instagram, Facebook…).
-// vercel.json manda aquí solo a los "robots" de esas apps: devuelve la página normal
-// con la foto, el nombre y el precio de la prenda en las etiquetas og:.
+// Vista previa de una prenda al compartir su enlace (WhatsApp, Instagram, Facebook…) y
+// para Google. vercel.json manda aquí solo a los "robots": devuelve la página normal con
+// la foto, el nombre y el precio de la prenda en las etiquetas og:, su dirección oficial
+// y sus datos de producto (para que Google pueda mostrar precio y disponibilidad).
 export const config = { runtime: 'edge' }
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL
 const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY
+/** Dirección pública de la tienda (la que Google debe mostrar). */
+const PUBLICO = 'https://www.almafuerte.co'
 
 const escapar = (s) =>
   String(s ?? '')
@@ -32,7 +35,7 @@ async function buscarPrenda(id) {
   if (!r.ok) return null
   const d = await r.json()
   const p = (d.productos ?? []).find((x) => x.id === id)
-  return p ? { p, tienda: d.tienda?.nombre ?? '' } : null
+  return p ? { p, tienda: (d.tienda?.nombre ?? '').replace(/_/g, ' ') } : null
 }
 
 export default async function handler(req) {
@@ -45,7 +48,7 @@ export default async function handler(req) {
     const r = await buscarPrenda(id)
     if (r) {
       const { p, tienda } = r
-      const enlace = `${url.origin}/catalogo/p/${p.id}`
+      const enlace = `${PUBLICO}/catalogo/p/${p.id}`
       const rebaja = p.precio_antes && p.precio_antes > p.precio ? ` (antes ${pesos(p.precio_antes)})` : ''
       const tallas = [...new Set((p.variantes ?? []).map((v) => v.talla).filter(Boolean))]
       const titulo = `${p.nombre} — ${pesos(p.precio)}${rebaja}`
@@ -58,10 +61,34 @@ export default async function handler(req) {
       html = poner(html, 'property', 'og:title', titulo)
       html = poner(html, 'property', 'og:description', descripcion)
       html = poner(html, 'property', 'og:url', enlace)
-      if (p.fotos?.[0]) {
-        html = poner(html, 'property', 'og:image', `${SUPABASE_URL}/storage/v1/object/public/productos/${p.fotos[0]}`)
+      const fotos = (p.fotos ?? []).map((f) => `${SUPABASE_URL}/storage/v1/object/public/productos/${f}`)
+      if (fotos[0]) {
+        html = poner(html, 'property', 'og:image', fotos[0])
         html = poner(html, 'name', 'twitter:card', 'summary_large_image')
       }
+      html = html.replace(/<link rel="canonical"[^>]*>/i, `<link rel="canonical" href="${escapar(enlace)}" />`)
+      const producto = {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name: p.nombre,
+        description: p.descripcion || descripcion,
+        image: fotos,
+        url: enlace,
+        sku: p.id,
+        category: p.categoria || undefined,
+        brand: p.marca ? { '@type': 'Brand', name: p.marca } : undefined,
+        offers: {
+          '@type': 'Offer',
+          url: enlace,
+          priceCurrency: 'COP',
+          price: p.precio,
+          availability: 'https://schema.org/InStock',
+          seller: { '@type': 'Organization', name: 'Alma Fuerte' },
+        },
+      }
+      // "<" escapado para que el texto de la prenda no pueda cerrar la etiqueta.
+      const ld = JSON.stringify(producto).replace(/</g, '\\u003c')
+      html = html.replace('</head>', `    <script type="application/ld+json">${ld}</script>\n  </head>`)
     }
   } catch {
     // Si algo falla, se devuelve la página normal (con el logo).

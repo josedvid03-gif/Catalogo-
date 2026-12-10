@@ -4,9 +4,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 declare const process: { env: Record<string, string | undefined> }
 
-// Dirección pública para la vista previa al compartir (Vercel la define al compilar).
-const dominio = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || ''
-const urlSitio = dominio ? `https://${dominio}` : ''
+// Dirección pública de la tienda: la que se ve al compartir y la que Google debe mostrar.
+const urlSitio = 'https://www.almafuerte.co'
 
 export default defineConfig({
   build: { chunkSizeWarningLimit: 800 },

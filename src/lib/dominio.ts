@@ -9,3 +9,14 @@ export function origenPublico(): string {
   const h = window.location.hostname
   return h === DOMINIO || h.endsWith(`.${DOMINIO}`) ? PUBLICO : window.location.origin
 }
+
+/** Dirección oficial de la página para Google (evita que vea copias en www., app. y vercel.app). */
+export function ponerCanonica(ruta: string) {
+  let l = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+  if (!l) {
+    l = document.createElement('link')
+    l.rel = 'canonical'
+    document.head.appendChild(l)
+  }
+  l.href = PUBLICO + ruta
+}

@@ -116,7 +116,7 @@ function MarcoInterno() {
   const total = pedido.reduce((s, l) => s + l.cantidad * l.precio, 0)
 
   useEffect(() => {
-    document.title = tienda?.nombre ? `${tienda.nombre} · Catálogo` : 'Catálogo'
+    document.title = `${tienda?.nombre?.replace(/_/g, ' ') || 'Alma Fuerte'} · Ropa original en Bogotá`
     document.body.classList.add('modo-catalogo')
     return () => document.body.classList.remove('modo-catalogo')
   }, [tienda?.nombre])

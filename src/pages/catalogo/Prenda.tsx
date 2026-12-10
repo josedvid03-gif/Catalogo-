@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { urlFoto } from '../../lib/supabase'
+import { ponerCanonica } from '../../lib/dominio'
 import { claveCategoria } from './categorias'
 import { cop, enlaceWhatsapp, ordenTalla, varianteTexto } from '../../lib/format'
 import { useAvisar } from '../../lib/aviso'
@@ -43,8 +44,13 @@ export function PrendaPublica() {
     if (variantes.length === 1) setVarianteId(variantes[0].id)
   }, [variantes])
   useEffect(() => {
-    if (p && tienda) document.title = `${p.nombre} · ${tienda.nombre}`
+    if (p && tienda) document.title = `${p.nombre} · ${tienda.nombre.replace(/_/g, ' ')}`
   }, [p, tienda])
+  useEffect(() => {
+    if (!id) return
+    ponerCanonica(`/catalogo/p/${id}`)
+    return () => ponerCanonica('/catalogo')
+  }, [id])
   const idVista = p?.id
   useEffect(() => {
     if (idVista) medir('vista', idVista)
