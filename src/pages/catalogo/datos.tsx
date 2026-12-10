@@ -41,6 +41,9 @@ export interface PrendaVendida {
   estado: 'vendida' | 'separada'
   /** Cuándo salió al catálogo (para "Se vendió en 3 días"). */
   publicada?: string
+  /** Si sigue a la venta en otra talla: las tallas que se fueron y las que quedan. */
+  tallas_vendidas?: string[] | null
+  quedan?: string[] | null
 }
 
 export interface TiendaCatalogo {

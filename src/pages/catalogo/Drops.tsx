@@ -290,6 +290,12 @@ export function BotonParecida({ prenda: p, className = '' }: { prenda: PrendaVen
   )
 }
 
+/** ["L", "XL", "XXL"] → "L, XL y XXL". */
+const lista = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}` : (xs[0] ?? ''))
+/** Sello de una prenda que sigue a la venta en otra talla: "Se fue la L". */
+const seFue = (tallas: string[]) =>
+  !tallas.length ? 'Se fue una talla' : tallas.length === 1 ? `Se fue la ${tallas[0]}` : `Se fueron ${lista(tallas)}`
+
 /** "Ya se fue": piezas únicas que se vendieron esta semana (o están separadas), en gris. */
 export function YaSeFue() {
   const { vendidas } = useCatalogo()
@@ -322,7 +328,9 @@ export function YaSeFue() {
               ) : (
                 <img src="/logo-128.png" alt="" className="cat-nuevo-logo" />
               )}
-              <span className="cat-vendida-sello">{p.estado === 'vendida' ? 'Vendida' : 'Separada'}</span>
+              <span className={`cat-vendida-sello${p.quedan?.length ? ' cat-vendida-sello-talla' : ''}`}>
+                {p.quedan?.length ? seFue(p.tallas_vendidas ?? []) : p.estado === 'vendida' ? 'Vendida' : 'Separada'}
+              </span>
               <span className="cat-nuevo-cuando">{p.estado === 'vendida' ? salida(p.fecha) : 'Puede liberarse'}</span>
             </span>
             <span className="cat-nuevo-info">
@@ -337,7 +345,14 @@ export function YaSeFue() {
                 </span>
               )}
             </span>
-            <BotonParecida prenda={p} />
+            {p.quedan?.length ? (
+              // Sigue a la venta en otra talla: se lleva a la prenda en vez de pedir algo parecido.
+              <Link to={`/catalogo/p/${p.id}`} className="cat-vendida-btn">
+                {p.quedan.length === 1 ? `Queda talla ${p.quedan[0]}` : `Quedan tallas ${lista(p.quedan)}`} →
+              </Link>
+            ) : (
+              <BotonParecida prenda={p} />
+            )}
           </div>
         ))}
       </div>

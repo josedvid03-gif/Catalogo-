@@ -174,6 +174,7 @@ en Supabase abre **SQL Editor → New query**, pega el archivo indicado y presio
 | [`supabase/actualizaciones/13-ya-se-fue.sql`](supabase/actualizaciones/13-ya-se-fue.sql) | "Ya se fue": piezas vendidas o separadas en el catálogo |
 | [`supabase/actualizaciones/14-guia-compras.sql`](supabase/actualizaciones/14-guia-compras.sql) | Guía de compras: "Me pidieron" y búsquedas sin resultado |
 | [`supabase/actualizaciones/15-vendidas-mes.sql`](supabase/actualizaciones/15-vendidas-mes.sql) | "Ya se fue": lo vendido en el último mes, sin mostrar el precio de venta |
+| [`supabase/actualizaciones/16-ya-se-fue-tallas.sql`](supabase/actualizaciones/16-ya-se-fue-tallas.sql) | "Ya se fue": también las tallas vendidas de prendas que siguen a la venta en otra talla |
 
 Si instalas desde cero, basta con `supabase/schema.sql` (ya incluye todo).
 

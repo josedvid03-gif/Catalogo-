@@ -911,7 +911,10 @@ as $$
                case when s.fecha > now() - interval '30 days' then s.fecha else a.fecha end as fecha,
                case when s.fecha > now() - interval '30 days' then 'vendida' else 'separada' end as estado,
                -- Cuándo salió al catálogo: para mostrar en cuántos días se vendió.
-               coalesce(p.lanzamiento, p.created_at) as publicada
+               coalesce(p.lanzamiento, p.created_at) as publicada,
+               -- Si quedan otras tallas: cuáles se agotaron vendiéndose y cuáles siguen.
+               case when q.tallas <> '{}' then t.tallas end as tallas_vendidas,
+               case when q.tallas <> '{}' then q.tallas end as quedan
         from public.productos p
         left join lateral (
           select max(v.fecha) as fecha
@@ -923,10 +926,35 @@ as $$
           from public.apartado_items ai join public.apartados ap on ap.id = ai.apartado_id
           where ai.producto_id = p.id and ap.estado = 'activo'
         ) a on true
+        -- Tallas (y color, si tiene) que se vendieron este mes y ya no tienen unidades.
+        left join lateral (
+          select array(
+            select distinct trim(i.talla || case when i.color <> '' then ' ' || i.color else '' end)
+            from public.venta_items vi
+            join public.ventas v on v.id = vi.venta_id
+            join public.inventario i on i.id = vi.variante_id
+            where vi.producto_id = p.id and not v.anulada
+              and v.fecha > now() - interval '30 days' and i.disponible <= 0
+            order by 1
+          ) as tallas
+        ) t on true
+        -- Tallas que siguen disponibles.
+        left join lateral (
+          select array(
+            select distinct trim(i.talla || case when i.color <> '' then ' ' || i.color else '' end)
+            from public.inventario i
+            where i.producto_id = p.id and i.disponible > 0
+            order by 1
+          ) as tallas
+        ) q on true
         where p.activo and p.publicado
           and (p.lanzamiento is null or p.lanzamiento <= now())
-          and not exists (select 1 from public.inventario i where i.producto_id = p.id and i.disponible > 0)
-          and (s.fecha > now() - interval '30 days' or a.fecha is not null)
+          and (
+            -- Agotada: vendida este mes o separada.
+            (q.tallas = '{}' and (s.fecha > now() - interval '30 days' or a.fecha is not null))
+            -- Sigue a la venta en otra talla, pero una talla se fue este mes.
+            or (q.tallas <> '{}' and t.tallas <> '{}')
+          )
         order by 8 desc
         limit 24
       ) x

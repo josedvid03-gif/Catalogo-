@@ -4927,6 +4927,11 @@ body.con-barra-compra .cat-wa-flotante {
   transform: translate(-50%, -50%) rotate(-8deg);
   white-space: nowrap;
 }
+.cat-vendida-sello.cat-vendida-sello-talla {
+  padding: 5px 12px;
+  font-size: 0.95rem;
+  letter-spacing: 0.16em;
+}
 .cat-vendida.separada .cat-vendida-sello {
   border-color: #efe4cb;
 }
