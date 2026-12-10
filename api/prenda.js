@@ -24,10 +24,11 @@ const ENVIO_Y_CAMBIOS = {
         transitTime: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 5, unitCode: 'DAY' },
       },
     },
-    // Resto de Colombia: el precio cambia según la ciudad (se confirma por WhatsApp).
+    // Resto de Colombia: cambia según la ciudad; se publica el máximo (igual que en Merchant Center).
     {
       '@type': 'OfferShippingDetails',
       shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'CO' },
+      shippingRate: { '@type': 'MonetaryAmount', value: 20000, currency: 'COP' },
       deliveryTime: {
         '@type': 'ShippingDeliveryTime',
         handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
