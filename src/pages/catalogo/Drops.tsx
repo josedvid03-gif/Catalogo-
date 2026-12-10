@@ -145,6 +145,17 @@ function salida(fecha: string): string {
   return `Hace ${dias} días`
 }
 
+/** "Se vendió en 3 días" (días de Colombia entre que salió al catálogo y se vendió).
+ * Solo si fue en menos de un mes: más que eso no ayuda a vender. */
+function duracion(p: PrendaVendida): string | null {
+  if (!p.publicada) return null
+  const dia = (d: Date) => Math.floor((d.getTime() - 5 * 3_600_000) / DIA)
+  const dias = Math.max(0, dia(new Date(p.fecha)) - dia(new Date(p.publicada)))
+  if (dias > 30) return null
+  if (dias === 0) return 'Se vendió el mismo día'
+  return `Se vendió en ${dias} día${dias === 1 ? '' : 's'}`
+}
+
 /** Mensaje de WhatsApp para pedir algo parecido a una pieza vendida (o avisar si la separada se libera). */
 export function mensajeParecida(tienda: string, p: PrendaVendida): string {
   const precio = p.precio != null ? ` (${cop(p.precio)})` : ''
@@ -201,13 +212,15 @@ export function YaSeFue() {
             <span className="cat-nuevo-info">
               {p.marca && <span className="cat-nuevo-marca">{p.marca}</span>}
               <span className="cat-nuevo-nombre">{p.nombre}</span>
-              {p.estado === 'vendida' || p.precio == null ? (
-                // Precio de adorno: el real de lo vendido no llega al catálogo.
-                <span className="cat-nuevo-precio cat-precio-oculto" aria-label="Precio reservado">
-                  $000.000
-                </span>
-              ) : (
+              {p.estado === 'separada' && p.precio != null ? (
                 <span className="cat-nuevo-precio">{cop(p.precio)}</span>
+              ) : (
+                // De lo vendido no se muestra el precio (ni llega al catálogo), sino qué tan rápido se fue.
+                duracion(p) && (
+                  <span className="cat-vendida-dias">
+                    <i aria-hidden="true" /> {duracion(p)}
+                  </span>
+                )
               )}
             </span>
             <BotonParecida prenda={p} />

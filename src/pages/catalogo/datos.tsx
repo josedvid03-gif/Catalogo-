@@ -39,6 +39,8 @@ export interface PrendaVendida {
   fotos: string[]
   fecha: string
   estado: 'vendida' | 'separada'
+  /** Cuándo salió al catálogo (para "Se vendió en 3 días"). */
+  publicada?: string
 }
 
 export interface TiendaCatalogo {

@@ -900,8 +900,8 @@ as $$
       ) x
     ), '[]'::json),
     -- "Ya se fue": piezas agotadas que se vendieron en los últimos 30 días, o que
-    -- están separadas (apartado activo). Solo nombre y foto; el precio solo de las
-    -- separadas (pueden liberarse), nunca de las vendidas.
+    -- están separadas (apartado activo). Solo nombre, foto y en cuántos días se fue;
+    -- el precio solo de las separadas (pueden liberarse), nunca de las vendidas.
     'vendidas', coalesce((
       select json_agg(x order by x.fecha desc)
       from (
@@ -909,7 +909,9 @@ as $$
                case when s.fecha > now() - interval '30 days' then null else p.precio end as precio,
                p.genero, p.fotos[1:1] as fotos,
                case when s.fecha > now() - interval '30 days' then s.fecha else a.fecha end as fecha,
-               case when s.fecha > now() - interval '30 days' then 'vendida' else 'separada' end as estado
+               case when s.fecha > now() - interval '30 days' then 'vendida' else 'separada' end as estado,
+               -- Cuándo salió al catálogo: para mostrar en cuántos días se vendió.
+               coalesce(p.lanzamiento, p.created_at) as publicada
         from public.productos p
         left join lateral (
           select max(v.fecha) as fecha
