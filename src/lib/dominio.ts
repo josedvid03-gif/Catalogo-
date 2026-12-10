@@ -2,6 +2,9 @@
 const DOMINIO = 'almafuerte.co'
 export const PUBLICO = `https://www.${DOMINIO}`
 
+/** Enlace para dejar una reseña en el Perfil de Empresa de Google. */
+export const RESENA_GOOGLE = 'https://g.page/r/CYimaoqr5uBjEBM/review'
+
 /** Si la app se abre desde el dominio propio (www. o app.), los enlaces que se comparten
  * con clientes usan siempre la dirección pública; en cualquier otra (vercel.app, local)
  * se usa la misma desde la que se abrió. */

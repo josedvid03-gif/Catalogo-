@@ -4,6 +4,7 @@ import { supabase, urlFoto } from '../../lib/supabase'
 import { subirFoto } from '../../lib/imagenes'
 import { Cargando } from '../../components/Comunes'
 import { Icono } from '../../components/Icono'
+import { RESENA_GOOGLE } from '../../lib/dominio'
 import { useCatalogo, type Opinion } from './datos'
 
 /* ------------------------------------------------------------------ */
@@ -230,7 +231,25 @@ export function OpinarPagina() {
           <Icono nombre="check" tam={40} />
           <h1>¡Gracias{nombre ? `, ${nombre.split(' ')[0]}` : ''}! 🙌</h1>
           <p>Tu opinión nos ayuda muchísimo. Aparecerá en el catálogo en cuanto la revisemos.</p>
-          <Link to="/catalogo" className="cat-btn cat-btn-oscuro cat-btn-bloque">
+          <div className="cat-opinar-google">
+            <strong>¿Nos ayudas también en Google?</strong>
+            <p className="sutil">
+              Así más personas encuentran la tienda.
+              {texto.trim() && ' Al tocar el botón copiamos tu comentario para que solo lo pegues.'}
+            </p>
+            <a
+              href={RESENA_GOOGLE}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="cat-btn cat-btn-oscuro cat-btn-bloque"
+              onClick={() => {
+                if (texto.trim()) void navigator.clipboard?.writeText(texto.trim()).catch(() => {})
+              }}
+            >
+              <Icono nombre="estrella" tam={16} /> Dejar reseña en Google
+            </a>
+          </div>
+          <Link to="/catalogo" className="cat-btn cat-btn-contorno-oscuro cat-btn-bloque">
             Ver el catálogo
           </Link>
         </div>
