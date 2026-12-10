@@ -86,9 +86,10 @@ export default async function handler(req) {
           seller: { '@type': 'Organization', name: 'Alma Fuerte' },
         },
       }
-      // "<" escapado para que el texto de la prenda no pueda cerrar la etiqueta.
+      // "<" escapado para que el texto de la prenda no pueda cerrar la etiqueta. Con el mismo id
+      // que usa la página: al cargar, la página lo reemplaza y Google no ve la prenda dos veces.
       const ld = JSON.stringify(producto).replace(/</g, '\\u003c')
-      html = html.replace('</head>', `    <script type="application/ld+json">${ld}</script>\n  </head>`)
+      html = html.replace('</head>', `    <script id="datos-google" type="application/ld+json">${ld}</script>\n  </head>`)
     }
   } catch {
     // Si algo falla, se devuelve la página normal (con el logo).
