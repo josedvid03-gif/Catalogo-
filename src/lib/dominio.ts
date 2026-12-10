@@ -21,6 +21,30 @@ export function ponerCanonica(ruta: string) {
   l.href = PUBLICO + ruta
 }
 
+/** Envío y cambios, como aparecen en Ajustes del catálogo (para Google): despacho
+ * el mismo día o al siguiente, llega en 2 a 5 días hábiles; cambios de talla en 5 días con el
+ * envío de vuelta por cuenta de la tienda. */
+export const ENVIO_Y_CAMBIOS = {
+  shippingDetails: {
+    '@type': 'OfferShippingDetails',
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'CO' },
+    deliveryTime: {
+      '@type': 'ShippingDeliveryTime',
+      handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
+      transitTime: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 5, unitCode: 'DAY' },
+    },
+  },
+  hasMerchantReturnPolicy: {
+    '@type': 'MerchantReturnPolicy',
+    applicableCountry: 'CO',
+    returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+    merchantReturnDays: 5,
+    returnMethod: 'https://schema.org/ReturnByMail',
+    returnFees: 'https://schema.org/FreeReturn',
+    refundType: 'https://schema.org/ExchangeRefund',
+  },
+}
+
 /** Datos de la página para Google (precio, marca, fotos…). `null` los quita. */
 export function ponerDatosGoogle(datos: object | null) {
   document.getElementById('datos-google')?.remove()

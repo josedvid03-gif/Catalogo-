@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { urlFoto } from '../../lib/supabase'
-import { PUBLICO, ponerCanonica, ponerDatosGoogle } from '../../lib/dominio'
+import { ENVIO_Y_CAMBIOS, PUBLICO, ponerCanonica, ponerDatosGoogle } from '../../lib/dominio'
 import { claveCategoria } from './categorias'
 import { cop, enlaceWhatsapp, ordenTalla, varianteTexto } from '../../lib/format'
 import { useAvisar } from '../../lib/aviso'
@@ -72,6 +72,7 @@ export function PrendaPublica() {
         price: p.precio,
         availability: 'https://schema.org/InStock',
         seller: { '@type': 'Organization', name: 'Alma Fuerte' },
+        ...ENVIO_Y_CAMBIOS,
       },
     })
     return () => ponerDatosGoogle(null)

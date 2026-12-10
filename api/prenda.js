@@ -9,6 +9,29 @@ const SUPABASE_KEY = process.env.VITE_SUPABASE_ANON_KEY
 /** Dirección pública de la tienda (la que Google debe mostrar). */
 const PUBLICO = 'https://www.almafuerte.co'
 
+/** Envío y cambios, como aparecen en Ajustes del catálogo (para Google). Igual que en
+ * src/lib/dominio.ts. */
+const ENVIO_Y_CAMBIOS = {
+  shippingDetails: {
+    '@type': 'OfferShippingDetails',
+    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'CO' },
+    deliveryTime: {
+      '@type': 'ShippingDeliveryTime',
+      handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
+      transitTime: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 5, unitCode: 'DAY' },
+    },
+  },
+  hasMerchantReturnPolicy: {
+    '@type': 'MerchantReturnPolicy',
+    applicableCountry: 'CO',
+    returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+    merchantReturnDays: 5,
+    returnMethod: 'https://schema.org/ReturnByMail',
+    returnFees: 'https://schema.org/FreeReturn',
+    refundType: 'https://schema.org/ExchangeRefund',
+  },
+}
+
 const escapar = (s) =>
   String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -84,6 +107,7 @@ export default async function handler(req) {
           price: p.precio,
           availability: 'https://schema.org/InStock',
           seller: { '@type': 'Organization', name: 'Alma Fuerte' },
+          ...ENVIO_Y_CAMBIOS,
         },
       }
       // "<" escapado para que el texto de la prenda no pueda cerrar la etiqueta. Con el mismo id
