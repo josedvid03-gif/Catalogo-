@@ -15,6 +15,45 @@ export function urlFoto(ruta: string): string {
   return supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl
 }
 
+/** Anchos que Vercel tiene permitidos para achicar fotos (iguales a "images.sizes" en vercel.json). */
+const ANCHOS = [256, 384, 640, 1080, 1600] as const
+type Ancho = (typeof ANCHOS)[number]
+/** Solo en la página publicada (Vercel); en el computador de pruebas no existe el servicio. */
+const optimizar =
+  typeof location !== 'undefined' && /(^|\.)almafuerte\.co$|\.vercel\.app$/.test(location.hostname)
+const ORIGEN_FOTOS = url ? `${url.replace(/\/$/, '')}/storage/v1/object/public/` : null
+
+/** La foto en un ancho dado y en formato liviano (WebP/AVIF), servida por Vercel. */
+export function urlFotoAncho(ruta: string, ancho: Ancho): string {
+  const original = urlFoto(ruta)
+  if (!optimizar || !ORIGEN_FOTOS || !original.startsWith(ORIGEN_FOTOS)) return original
+  return `/_vercel/image?url=${encodeURIComponent(original)}&w=${ancho}&q=75`
+}
+
+/** src + srcSet + sizes para un <img>: el navegador baja solo el tamaño que necesita. */
+export function fotoResponsive(ruta: string, sizes: string, anchos: readonly Ancho[] = [384, 640, 1080]) {
+  const src = urlFotoAncho(ruta, anchos[Math.min(1, anchos.length - 1)])
+  if (src === urlFoto(ruta)) return { src }
+  return { src, srcSet: anchos.map((a) => `${urlFotoAncho(ruta, a)} ${a}w`).join(', '), sizes }
+}
+
+/** Si Vercel no pudiera entregar una foto achicada, se carga la original. */
+export function respaldoFotos() {
+  document.addEventListener(
+    'error',
+    (e) => {
+      const img = e.target
+      if (!(img instanceof HTMLImageElement) || !img.currentSrc.includes('/_vercel/image')) return
+      const original = new URL(img.currentSrc, location.href).searchParams.get('url')
+      if (!original) return
+      img.removeAttribute('srcset')
+      img.removeAttribute('sizes')
+      img.src = original
+    },
+    true,
+  )
+}
+
 /** Convierte errores de Supabase/Postgres en un mensaje legible. */
 export function mensajeError(e: unknown): string {
   if (!e) return 'Error desconocido'

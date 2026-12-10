@@ -65,15 +65,43 @@ function poner(html, atributo, clave, valor) {
 
 async function buscarPrenda(id) {
   if (!SUPABASE_URL || !SUPABASE_KEY || !/^[0-9a-f-]{36}$/.test(id)) return null
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/catalogo_publico`, {
-    method: 'POST',
-    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
-    body: '{}',
-  })
+  const pedir = (rpc) =>
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/${rpc}`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+      body: '{}',
+    })
+  const [r, ro] = await Promise.all([pedir('catalogo_publico'), pedir('opiniones_publicas').catch(() => null)])
   if (!r.ok) return null
   const d = await r.json()
   const p = (d.productos ?? []).find((x) => x.id === id)
-  return p ? { p, tienda: (d.tienda?.nombre ?? '').replace(/_/g, ' ') } : null
+  if (!p) return null
+  // Sin opiniones (o si fallan) la prenda sale igual, solo que sin estrellas.
+  const opiniones = ro?.ok ? ((await ro.json().catch(() => [])) ?? []).filter((o) => o.producto_id === id) : []
+  return { p, opiniones, tienda: (d.tienda?.nombre ?? '').replace(/_/g, ' ') }
+}
+
+/** Opiniones de la prenda en el formato de Google (estrellas en los resultados). Igual que
+ * opinionesGoogle en src/lib/dominio.ts. */
+function opinionesGoogle(ops) {
+  if (!ops.length) return {}
+  const promedio = ops.reduce((s, o) => s + o.estrellas, 0) / ops.length
+  return {
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: Number(promedio.toFixed(1)),
+      reviewCount: ops.length,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    review: ops.slice(0, 5).map((o) => ({
+      '@type': 'Review',
+      author: { '@type': 'Person', name: o.nombre },
+      datePublished: String(o.fecha).slice(0, 10),
+      ...(o.texto?.trim() ? { reviewBody: o.texto.trim() } : {}),
+      reviewRating: { '@type': 'Rating', ratingValue: o.estrellas, bestRating: 5, worstRating: 1 },
+    })),
+  }
 }
 
 export default async function handler(req) {
@@ -85,7 +113,7 @@ export default async function handler(req) {
   try {
     const r = await buscarPrenda(id)
     if (r) {
-      const { p, tienda } = r
+      const { p, opiniones, tienda } = r
       const enlace = `${PUBLICO}/catalogo/p/${p.id}`
       const rebaja = p.precio_antes && p.precio_antes > p.precio ? ` (antes ${pesos(p.precio_antes)})` : ''
       const tallas = [...new Set((p.variantes ?? []).map((v) => v.talla).filter(Boolean))]
@@ -115,6 +143,7 @@ export default async function handler(req) {
         sku: p.id,
         category: p.categoria || undefined,
         brand: p.marca ? { '@type': 'Brand', name: p.marca } : undefined,
+        ...opinionesGoogle(opiniones),
         offers: {
           '@type': 'Offer',
           url: enlace,

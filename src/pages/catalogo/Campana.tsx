@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { urlFoto } from '../../lib/supabase'
+import { fotoResponsive } from '../../lib/supabase'
 import { Icono } from '../../components/Icono'
 import { useCatalogo } from './datos'
 
@@ -18,7 +18,11 @@ export function Campana() {
         {fotos.map((f, i) => {
           const contenido = (
             <>
-              <img src={urlFoto(f.foto)} alt={f.titulo || `Campaña ${i + 1}`} loading={i ? 'lazy' : 'eager'} />
+              <img
+                {...fotoResponsive(f.foto, '(min-width: 760px) 40vw, 80vw', [640, 1080, 1600])}
+                alt={f.titulo || `Campaña ${i + 1}`}
+                loading={i ? 'lazy' : 'eager'}
+              />
               {(f.titulo || f.enlace) && (
                 <span className="cat-campana-pie">
                   <span>{f.titulo}</span>

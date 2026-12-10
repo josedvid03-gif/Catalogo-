@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { urlFoto } from '../lib/supabase'
+import { fotoResponsive, urlFotoAncho } from '../lib/supabase'
 import { cop, num } from '../lib/format'
 import { Icono } from './Icono'
 
@@ -43,7 +43,11 @@ export function Foto({ ruta, alt, className = '' }: { ruta?: string | null; alt:
       </div>
     )
   }
-  return <img className={`foto ${className}`} src={urlFoto(ruta)} alt={alt} loading="lazy" />
+  // Las miniaturas pequeñas bajan en 256 px; las de tarjeta, según el ancho de la pantalla.
+  const imagen = /foto-sm/.test(className)
+    ? { src: urlFotoAncho(ruta, 256) }
+    : fotoResponsive(ruta, '(min-width: 760px) 220px, 45vw', [256, 384, 640])
+  return <img className={`foto ${className}`} {...imagen} alt={alt} loading="lazy" />
 }
 
 /** Campo de dinero: muestra "65.000" mientras se escribe y entrega un número. */

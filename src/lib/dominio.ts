@@ -81,3 +81,26 @@ export function ponerDatosGoogle(datos: object | null) {
   s.textContent = JSON.stringify(datos)
   document.head.appendChild(s)
 }
+
+/** Opiniones de una prenda en el formato de Google (estrellas en los resultados de búsqueda).
+ * Solo las de esa prenda, que son las que su página muestra. Igual que en api/prenda.js. */
+export function opinionesGoogle(ops: { nombre: string; estrellas: number; texto: string | null; fecha: string }[]) {
+  if (!ops.length) return {}
+  const promedio = ops.reduce((s, o) => s + o.estrellas, 0) / ops.length
+  return {
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: Number(promedio.toFixed(1)),
+      reviewCount: ops.length,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    review: ops.slice(0, 5).map((o) => ({
+      '@type': 'Review',
+      author: { '@type': 'Person', name: o.nombre },
+      datePublished: o.fecha.slice(0, 10),
+      ...(o.texto?.trim() ? { reviewBody: o.texto.trim() } : {}),
+      reviewRating: { '@type': 'Rating', ratingValue: o.estrellas, bestRating: 5, worstRating: 1 },
+    })),
+  }
+}

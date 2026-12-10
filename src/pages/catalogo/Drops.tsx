@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { urlFoto } from '../../lib/supabase'
+import { fotoResponsive } from '../../lib/supabase'
+
+/** Cuánto ocupa la foto en las filas que se deslizan (Novedades, Ya se fue). */
+const TAM_FILA = '(min-width: 760px) 280px, 68vw'
 import { cop, enlaceWhatsapp } from '../../lib/format'
 import { Icono } from '../../components/Icono'
 import { descuento, esNueva, lineaMarca, useCatalogo, type PrendaCatalogo, type PrendaVendida } from './datos'
@@ -194,7 +197,7 @@ export function ProximoDrop() {
         <div className="cat-drop-fotos" aria-hidden="true">
           {drop.fotos.map((f) => (
             <span key={f}>
-              <img src={urlFoto(f)} alt="" loading="lazy" />
+              <img {...fotoResponsive(f, '(min-width: 760px) 200px, 30vw', [256, 384, 640])} alt="" loading="lazy" />
             </span>
           ))}
         </div>
@@ -222,7 +225,7 @@ export function RecienLlegado({ prendas }: { prendas: PrendaCatalogo[] }) {
             <Link key={p.id} to={`/catalogo/p/${p.id}`} className="cat-nuevo">
               <span className="cat-nuevo-foto">
                 {p.fotos[0] ? (
-                  <img src={urlFoto(p.fotos[0])} alt={p.nombre} loading="lazy" />
+                  <img {...fotoResponsive(p.fotos[0], TAM_FILA)} alt={p.nombre} loading="lazy" />
                 ) : (
                   <img src="/logo-128.png" alt="" className="cat-nuevo-logo" />
                 )}
@@ -324,7 +327,7 @@ export function YaSeFue() {
           >
             <span className="cat-nuevo-foto">
               {p.fotos[0] ? (
-                <img src={urlFoto(p.fotos[0])} alt={p.nombre} loading="lazy" />
+                <img {...fotoResponsive(p.fotos[0], TAM_FILA)} alt={p.nombre} loading="lazy" />
               ) : (
                 <img src="/logo-128.png" alt="" className="cat-nuevo-logo" />
               )}

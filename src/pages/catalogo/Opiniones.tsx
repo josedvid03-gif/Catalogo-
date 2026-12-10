@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { supabase, urlFoto } from '../../lib/supabase'
+import { supabase, urlFoto, urlFotoAncho } from '../../lib/supabase'
 import { subirFoto } from '../../lib/imagenes'
 import { Cargando } from '../../components/Comunes'
 import { Icono } from '../../components/Icono'
@@ -75,7 +75,7 @@ function TarjetaOpinion({ o, prenda }: { o: Opinion; prenda?: { id: string; nomb
         <div className="cat-opinion-fotos">
           {o.fotos.map((f) => (
             <a key={f} href={urlFoto(f)} target="_blank" rel="noreferrer">
-              <img src={urlFoto(f)} alt={`Foto de ${o.nombre}`} loading="lazy" />
+              <img src={urlFotoAncho(f, 384)} alt={`Foto de ${o.nombre}`} loading="lazy" />
             </a>
           ))}
         </div>
@@ -270,7 +270,7 @@ export function OpinarPagina() {
                     onClick={() => setPrenda(prenda === p.id ? null : p.id)}
                     aria-pressed={prenda === p.id}
                   >
-                    {p.foto ? <img src={urlFoto(p.foto)} alt="" /> : <Icono nombre="prendas" />}
+                    {p.foto ? <img src={urlFotoAncho(p.foto, 256)} alt="" /> : <Icono nombre="prendas" />}
                     <span>{p.nombre}</span>
                   </button>
                 ))}
@@ -313,7 +313,7 @@ export function OpinarPagina() {
             <div className="cat-opinar-fotos">
               {fotos.map((f) => (
                 <div key={f} className="cat-opinar-foto">
-                  <img src={urlFoto(f)} alt="" />
+                  <img src={urlFotoAncho(f, 256)} alt="" />
                   <button type="button" aria-label="Quitar foto" onClick={() => setFotos(fotos.filter((x) => x !== f))}>
                     <Icono nombre="cerrar" tam={14} />
                   </button>

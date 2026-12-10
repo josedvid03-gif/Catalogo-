@@ -80,7 +80,7 @@
       ]
     },
     {
-      "source": "/((?!catalogo|api/|assets/|icons/|video/|campana/|sitemap\\.xml|robots\\.txt|logo).+)",
+      "source": "/((?!catalogo|_vercel/|api/|assets/|icons/|video/|campana/|sitemap\\.xml|robots\\.txt|logo).+)",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -88,5 +88,25 @@
         }
       ]
     }
-  ]
+  ],
+  "images": {
+    "sizes": [
+      256,
+      384,
+      640,
+      1080,
+      1600
+    ],
+    "remotePatterns": [
+      {
+        "protocol": "https",
+        "hostname": "ygtdowhegwiqqbplgbkx.supabase.co",
+        "pathname": "/storage/v1/object/public/**"
+      }
+    ],
+    "minimumCacheTTL": 2678400,
+    "formats": [
+      "image/webp"
+    ]
+  }
 }

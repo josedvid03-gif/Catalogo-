@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
-import { supabase, urlFoto } from '../../lib/supabase'
+import { fotoResponsive, supabase, urlFoto, urlFotoAncho } from '../../lib/supabase'
 import { cop, enlaceWhatsapp, ocultarNombre, ordenTalla } from '../../lib/format'
 import { CajaError, Cantidad, Cargando, Hoja } from '../../components/Comunes'
 import { Icono } from '../../components/Icono'
@@ -364,7 +364,7 @@ function PanelMenu({
       </div>
       {nueva && (
         <Link to={`/catalogo/p/${nueva.id}`} className="cat-panel-foto">
-          <img src={urlFoto(nueva.fotos[0])} alt="" loading="lazy" />
+          <img {...fotoResponsive(nueva.fotos[0], '(min-width: 760px) 300px, 60vw')} alt="" loading="lazy" />
           <span>
             <small>Lo más nuevo</small>
             {nueva.nombre}
@@ -554,7 +554,7 @@ function Pedido() {
             {pedido.map((l) => (
               <li key={l.varianteId} className="linea">
                 {l.foto ? (
-                  <img className="foto foto-sm" src={urlFoto(l.foto)} alt="" />
+                  <img className="foto foto-sm" src={urlFotoAncho(l.foto, 256)} alt="" />
                 ) : (
                   <span className="foto foto-sm foto-vacia" />
                 )}
@@ -938,6 +938,9 @@ export function Catalogo() {
   )
 }
 
+/** Cuánto ocupa la foto de una tarjeta del catálogo (para que baje del tamaño justo). */
+const TAM_TARJETA = '(min-width: 1000px) 280px, (min-width: 760px) 33vw, 50vw'
+
 export function TarjetaPrenda({ prenda: p }: { prenda: PrendaCatalogo }) {
   const d = descuento(p)
   const tallas = [...new Set(p.variantes.map((v) => v.talla).filter(Boolean))].sort((a, b) => ordenTalla(a) - ordenTalla(b))
@@ -946,8 +949,8 @@ export function TarjetaPrenda({ prenda: p }: { prenda: PrendaCatalogo }) {
       <div className="cat-tarjeta-foto">
         {p.fotos[0] ? (
           <>
-            <img src={urlFoto(p.fotos[0])} alt={p.nombre} loading="lazy" />
-            {p.fotos[1] && <img src={urlFoto(p.fotos[1])} alt="" loading="lazy" className="cat-foto-2" />}
+            <img {...fotoResponsive(p.fotos[0], TAM_TARJETA)} alt={p.nombre} loading="lazy" />
+            {p.fotos[1] && <img {...fotoResponsive(p.fotos[1], TAM_TARJETA)} alt="" loading="lazy" className="cat-foto-2" />}
           </>
         ) : (
           <div className="cat-sin-foto">

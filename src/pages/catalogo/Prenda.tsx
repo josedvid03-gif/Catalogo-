@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { urlFoto } from '../../lib/supabase'
-import { ENVIO_Y_CAMBIOS, PUBLICO, ponerCanonica, ponerDatosGoogle } from '../../lib/dominio'
+import { fotoResponsive, urlFoto } from '../../lib/supabase'
+import { ENVIO_Y_CAMBIOS, PUBLICO, opinionesGoogle, ponerCanonica, ponerDatosGoogle } from '../../lib/dominio'
 import { claveCategoria } from './categorias'
 import { cop, enlaceWhatsapp, ordenTalla, varianteTexto } from '../../lib/format'
 import { useAvisar } from '../../lib/aviso'
@@ -17,8 +17,9 @@ import { BotonParecida } from './Drops'
 export function PrendaPublica() {
   const { id } = useParams()
   const avisar = useAvisar()
-  const { prendas, vendidas, tienda, cargando, agregar, setPedidoAbierto, pedido, registrar, medir } = useCatalogo()
+  const { prendas, vendidas, opiniones, tienda, cargando, agregar, setPedidoAbierto, pedido, registrar, medir } = useCatalogo()
   const p = prendas.find((x) => x.id === id)
+  const opinionesPropias = useMemo(() => opiniones.filter((o) => o.producto_id === id), [opiniones, id])
   const [varianteId, setVarianteId] = useState<string | null>(null)
   const [foto, setFoto] = useState(0)
   const [verGuia, setVerGuia] = useState(false)
@@ -65,6 +66,7 @@ export function PrendaPublica() {
       sku: p.id,
       category: p.categoria || undefined,
       brand: p.marca ? { '@type': 'Brand', name: p.marca } : undefined,
+      ...opinionesGoogle(opinionesPropias),
       offers: {
         '@type': 'Offer',
         url: enlace,
@@ -77,7 +79,7 @@ export function PrendaPublica() {
       },
     })
     return () => ponerDatosGoogle(null)
-  }, [p])
+  }, [p, opinionesPropias])
   const idVista = p?.id
   useEffect(() => {
     if (idVista) medir('vista', idVista)
@@ -127,7 +129,7 @@ export function PrendaPublica() {
           <div className="cat-prenda-vendida">
             <div className="cat-vendida cat-prenda-vendida-foto">
               <span className="cat-nuevo-foto">
-                {vendida.fotos[0] && <img src={urlFoto(vendida.fotos[0])} alt={vendida.nombre} />}
+                {vendida.fotos[0] && <img {...fotoResponsive(vendida.fotos[0], '(min-width: 480px) 420px, 100vw')} alt={vendida.nombre} />}
                 <span className="cat-vendida-sello">{vendida.estado === 'vendida' ? 'Vendida' : 'Separada'}</span>
               </span>
             </div>
@@ -219,7 +221,12 @@ export function PrendaPublica() {
                 }}
               >
                 {p.fotos.map((f, i) => (
-                  <img key={f} src={urlFoto(f)} alt={`${p.nombre} foto ${i + 1}`} loading={i ? 'lazy' : 'eager'} />
+                  <img
+                    key={f}
+                    {...fotoResponsive(f, '(min-width: 900px) 50vw, 100vw', [640, 1080, 1600])}
+                    alt={`${p.nombre} foto ${i + 1}`}
+                    loading={i ? 'lazy' : 'eager'}
+                  />
                 ))}
               </div>
               {p.fotos.length > 1 && (
