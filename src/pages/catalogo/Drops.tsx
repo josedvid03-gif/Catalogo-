@@ -7,10 +7,19 @@ import { descuento, esNueva, lineaMarca, useCatalogo, type PrendaCatalogo, type 
 
 const DIA = 86_400_000
 
+/** Cada cuánto avanza sola la fila en modo carrusel. */
+const PASO_CARRUSEL = 3500
+/** Después de que la persona toca o desliza la fila, cuánto espera para seguir sola. */
+const PAUSA_CARRUSEL = 8000
+
 /** Fila que se desliza de lado: en computador (donde con el mouse no se puede deslizar)
- * muestra flechas en la cabecera, solo cuando hay más tarjetas a ese lado. */
-function useFila(cantidad: number) {
+ * muestra flechas en la cabecera, solo cuando hay más tarjetas a ese lado.
+ * Con `carrusel`, avanza sola una tarjeta a la vez y al final vuelve al inicio; se detiene
+ * mientras el mouse está encima, un rato después de tocarla, si no está en pantalla o si
+ * el celular pide reducir el movimiento. */
+function useFila(cantidad: number, carrusel = false) {
   const ref = useRef<HTMLDivElement>(null)
+  const quieta = useRef(0)
   const [lados, setLados] = useState({ izq: false, der: false })
   const medir = useCallback(() => {
     const f = ref.current
@@ -29,9 +38,45 @@ function useFila(cantidad: number) {
       obs.disconnect()
     }
   }, [medir, cantidad])
+  useEffect(() => {
+    const f = ref.current
+    if (!carrusel || !f || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let visible = false
+    let encima = false
+    const vista = new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0.4 })
+    vista.observe(f)
+    const tocar = () => (quieta.current = Date.now() + PAUSA_CARRUSEL)
+    const entrar = (e: PointerEvent) => (encima = e.pointerType === 'mouse')
+    const salir = () => (encima = false)
+    f.addEventListener('pointerenter', entrar)
+    f.addEventListener('pointerleave', salir)
+    f.addEventListener('touchstart', tocar, { passive: true })
+    f.addEventListener('wheel', tocar, { passive: true })
+    f.addEventListener('focusin', tocar)
+    const reloj = setInterval(() => {
+      if (!visible || encima || document.hidden || Date.now() < quieta.current) return
+      if (f.scrollLeft + f.clientWidth >= f.scrollWidth - 4) {
+        f.scrollTo({ left: 0, behavior: 'smooth' })
+      } else {
+        const tarjeta = f.firstElementChild as HTMLElement | null
+        f.scrollBy({ left: (tarjeta?.offsetWidth ?? f.clientWidth * 0.8) + 12, behavior: 'smooth' })
+      }
+    }, PASO_CARRUSEL)
+    return () => {
+      clearInterval(reloj)
+      vista.disconnect()
+      f.removeEventListener('pointerenter', entrar)
+      f.removeEventListener('pointerleave', salir)
+      f.removeEventListener('touchstart', tocar)
+      f.removeEventListener('wheel', tocar)
+      f.removeEventListener('focusin', tocar)
+    }
+  }, [carrusel, cantidad])
   const mover = (dir: 1 | -1) => {
     const f = ref.current
-    if (f) f.scrollBy({ left: dir * f.clientWidth * 0.8, behavior: 'smooth' })
+    if (!f) return
+    quieta.current = Date.now() + PAUSA_CARRUSEL
+    f.scrollBy({ left: dir * f.clientWidth * 0.8, behavior: 'smooth' })
   }
   const flechas =
     lados.izq || lados.der ? (
@@ -227,7 +272,7 @@ export function BotonParecida({ prenda: p, className = '' }: { prenda: PrendaVen
 /** "Ya se fue": piezas únicas que se vendieron esta semana (o están separadas), en gris. */
 export function YaSeFue() {
   const { vendidas } = useCatalogo()
-  const fila = useFila(vendidas.length)
+  const fila = useFila(vendidas.length, true)
   if (!vendidas.length) return null
   const n = vendidas.filter((p) => p.estado === 'vendida').length
   return (
