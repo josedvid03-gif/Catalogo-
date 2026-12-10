@@ -4280,6 +4280,10 @@ body.con-barra-compra .cat-wa-flotante {
 .cat-nuevos-fila::-webkit-scrollbar {
   display: none;
 }
+/* Carrusel continuo: sin imán entre tarjetas, que frenaría el movimiento. */
+.cat-nuevos-fila.cat-fila-cinta {
+  scroll-snap-type: none;
+}
 .cat-nuevo {
   flex: none;
   display: flex;

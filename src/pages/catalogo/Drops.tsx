@@ -7,24 +7,28 @@ import { descuento, esNueva, lineaMarca, useCatalogo, type PrendaCatalogo, type 
 
 const DIA = 86_400_000
 
-/** Cada cuánto avanza sola la fila en modo carrusel. */
-const PASO_CARRUSEL = 3500
+/** Velocidad del carrusel continuo, en píxeles por segundo. */
+const VELOCIDAD_CARRUSEL = 38
 /** Después de que la persona toca o desliza la fila, cuánto espera para seguir sola. */
 const PAUSA_CARRUSEL = 8000
 
 /** Fila que se desliza de lado: en computador (donde con el mouse no se puede deslizar)
  * muestra flechas en la cabecera, solo cuando hay más tarjetas a ese lado.
- * Con `carrusel`, avanza sola una tarjeta a la vez y al final vuelve al inicio; se detiene
- * mientras el mouse está encima, un rato después de tocarla, si no está en pantalla o si
- * el celular pide reducir el movimiento. */
+ * Con `carrusel`, se desliza sola, despacio y sin parar, como una cinta: las tarjetas se
+ * repiten (`doble`) para que al final siga con la primera sin saltos. Se detiene mientras
+ * el mouse está encima, un rato después de tocarla, si no está en pantalla o si el equipo
+ * pide reducir el movimiento. */
 function useFila(cantidad: number, carrusel = false) {
   const ref = useRef<HTMLDivElement>(null)
   const quieta = useRef(0)
   const [lados, setLados] = useState({ izq: false, der: false })
+  const [doble, setDoble] = useState(false)
   const medir = useCallback(() => {
     const f = ref.current
     if (!f) return
-    setLados({ izq: f.scrollLeft > 4, der: f.scrollLeft + f.clientWidth < f.scrollWidth - 4 })
+    const izq = f.scrollLeft > 4
+    const der = f.scrollLeft + f.clientWidth < f.scrollWidth - 4
+    setLados((l) => (l.izq === izq && l.der === der ? l : { izq, der }))
   }, [])
   useEffect(() => {
     const f = ref.current
@@ -38,12 +42,21 @@ function useFila(cantidad: number, carrusel = false) {
       obs.disconnect()
     }
   }, [medir, cantidad])
+  // Solo se repiten las tarjetas si no caben todas: si caben, no hay nada que mover.
   useEffect(() => {
     const f = ref.current
-    if (!carrusel || !f || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!carrusel || !f || doble || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (f.scrollWidth > f.clientWidth + 4) setDoble(true)
+  }, [carrusel, cantidad, doble])
+  useEffect(() => {
+    const f = ref.current
+    if (!doble || !f) return
     let visible = false
     let encima = false
-    const vista = new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0.4 })
+    let pos = f.scrollLeft
+    let antes = 0
+    let cuadro = 0
+    const vista = new IntersectionObserver(([e]) => (visible = e.isIntersecting), { threshold: 0.3 })
     vista.observe(f)
     const tocar = () => (quieta.current = Date.now() + PAUSA_CARRUSEL)
     const entrar = (e: PointerEvent) => (encima = e.pointerType === 'mouse')
@@ -53,17 +66,25 @@ function useFila(cantidad: number, carrusel = false) {
     f.addEventListener('touchstart', tocar, { passive: true })
     f.addEventListener('wheel', tocar, { passive: true })
     f.addEventListener('focusin', tocar)
-    const reloj = setInterval(() => {
-      if (!visible || encima || document.hidden || Date.now() < quieta.current) return
-      if (f.scrollLeft + f.clientWidth >= f.scrollWidth - 4) {
-        f.scrollTo({ left: 0, behavior: 'smooth' })
+    const paso = (t: number) => {
+      const dt = Math.min(t - (antes || t), 50)
+      antes = t
+      if (!visible || encima || document.hidden || Date.now() < quieta.current) {
+        pos = f.scrollLeft // si la persona la movió, sigue desde donde la dejó
       } else {
-        const tarjeta = f.firstElementChild as HTMLElement | null
-        f.scrollBy({ left: (tarjeta?.offsetWidth ?? f.clientWidth * 0.8) + 12, behavior: 'smooth' })
+        // Ancho de una vuelta: dónde empieza la copia de la primera tarjeta.
+        const primera = f.children[0] as HTMLElement | undefined
+        const copia = f.children[cantidad] as HTMLElement | undefined
+        const vuelta = primera && copia ? copia.offsetLeft - primera.offsetLeft : 0
+        pos += (VELOCIDAD_CARRUSEL * dt) / 1000
+        if (vuelta > 0 && pos >= vuelta) pos -= vuelta
+        f.scrollLeft = pos
       }
-    }, PASO_CARRUSEL)
+      cuadro = requestAnimationFrame(paso)
+    }
+    cuadro = requestAnimationFrame(paso)
     return () => {
-      clearInterval(reloj)
+      cancelAnimationFrame(cuadro)
       vista.disconnect()
       f.removeEventListener('pointerenter', entrar)
       f.removeEventListener('pointerleave', salir)
@@ -71,7 +92,7 @@ function useFila(cantidad: number, carrusel = false) {
       f.removeEventListener('wheel', tocar)
       f.removeEventListener('focusin', tocar)
     }
-  }, [carrusel, cantidad])
+  }, [doble, cantidad])
   const mover = (dir: 1 | -1) => {
     const f = ref.current
     if (!f) return
@@ -89,7 +110,7 @@ function useFila(cantidad: number, carrusel = false) {
         </button>
       </span>
     ) : null
-  return { ref, flechas }
+  return { ref, flechas, doble }
 }
 
 /** "Llegó hoy", "Llegó ayer", "Hace 3 días" (contando días de calendario en Colombia). */
@@ -286,9 +307,15 @@ export function YaSeFue() {
         {n > 0 ? `${n} pieza${n === 1 ? '' : 's'} vendida${n === 1 ? '' : 's'} en el último mes. ` : ''}Son únicas: cuando se van, no
         vuelven.
       </p>
-      <div className="cat-nuevos-fila" ref={fila.ref}>
-        {vendidas.map((p) => (
-          <div key={p.id} className={`cat-nuevo cat-vendida ${p.estado}`}>
+      <div className={`cat-nuevos-fila${fila.doble ? ' cat-fila-cinta' : ''}`} ref={fila.ref}>
+        {(fila.doble ? [...vendidas, ...vendidas] : vendidas).map((p, i) => (
+          // La segunda vuelta es solo para que la cinta no tenga saltos: no se lee ni se enfoca.
+          <div
+            key={`${p.id}-${i < vendidas.length ? 1 : 2}`}
+            className={`cat-nuevo cat-vendida ${p.estado}`}
+            inert={i >= vendidas.length}
+            aria-hidden={i >= vendidas.length || undefined}
+          >
             <span className="cat-nuevo-foto">
               {p.fotos[0] ? (
                 <img src={urlFoto(p.fotos[0])} alt={p.nombre} loading="lazy" />
