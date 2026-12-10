@@ -3530,6 +3530,45 @@ body.con-barra-compra .cat-wa-flotante {
   gap: 16px;
   max-width: 560px;
 }
+.cat-politicas {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 760px;
+}
+.cat-politicas-resumen {
+  display: grid;
+  gap: 14px;
+}
+.cat-politicas-resumen > div {
+  padding: 20px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: var(--superficie);
+}
+.cat-politicas-resumen h2 {
+  margin: 0 0 8px;
+  font-family: var(--fuente-titulos);
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cat-politicas-resumen p,
+.cat-politicas-resumen ul {
+  margin: 0;
+  color: var(--texto-2);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.cat-politicas-resumen ul {
+  padding-left: 18px;
+}
+.cat-politicas-resumen strong {
+  color: var(--texto);
+}
+.cat-politicas-volver {
+  flex: none;
+}
 .cat-opinar-titulo {
   margin: 0;
   font-family: var(--fuente-titulos);

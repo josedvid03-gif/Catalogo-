@@ -23,6 +23,7 @@ export default async function handler() {
   const ultima = prendas.map((p) => fecha(p.created_at)).filter(Boolean).sort().pop()
   const urls = [
     { loc: `${PUBLICO}/catalogo`, lastmod: ultima },
+    { loc: `${PUBLICO}/catalogo/envios-y-cambios` },
     ...prendas.map((p) => ({ loc: `${PUBLICO}/catalogo/p/${p.id}`, lastmod: fecha(p.created_at) })),
   ]
   const xml =

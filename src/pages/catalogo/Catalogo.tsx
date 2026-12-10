@@ -119,8 +119,9 @@ function MarcoInterno() {
     document.body.classList.add('modo-catalogo')
     return () => document.body.classList.remove('modo-catalogo')
   }, [])
-  // En la página de una prenda el título lo pone la prenda (su nombre).
-  const tituloPropio = !!enPrenda
+  const enPoliticas = useMatch('/catalogo/envios-y-cambios')
+  // En la página de una prenda (o la de envíos y cambios) el título lo pone esa página.
+  const tituloPropio = !!enPrenda || !!enPoliticas
   useEffect(() => {
     if (!tituloPropio) document.title = `${tienda?.nombre?.replace(/_/g, ' ') || 'Alma Fuerte'} · Ropa original en Bogotá`
   }, [tienda?.nombre, tituloPropio])
@@ -270,13 +271,7 @@ function MarcoInterno() {
             </div>
           ))}
           {(tienda?.envios || tienda?.cambios) && (
-            <Link
-              to="/catalogo"
-              onClick={() => {
-                setMenuAbierto(false)
-                setTimeout(() => document.querySelector('.cat-compra')?.scrollIntoView({ behavior: 'smooth' }), 150)
-              }}
-            >
+            <Link to="/catalogo/envios-y-cambios" onClick={() => setMenuAbierto(false)}>
               Envíos y cambios
             </Link>
           )}
