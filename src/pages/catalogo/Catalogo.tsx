@@ -772,6 +772,15 @@ export function Catalogo() {
   const nombreCategoria = categoria ? (nombresCategorias(prendas).get(claveCategoria(categoria)) ?? categoria) : ''
   const esCategoria = (c: string) => Boolean(categoria) && claveCategoria(c) === claveCategoria(categoria)
 
+  /** Baja hasta las primeras prendas (Novedades si hay; si no, la lista). */
+  const verPrendas = () => {
+    const destino = document.querySelector('.cat-drop, .cat-nuevos, .cat-cuerpo')
+    if (!destino) return
+    // La barra de arriba queda fija: se baja hasta justo debajo de ella.
+    const barra = document.querySelector('.cat-barra')?.getBoundingClientRect().bottom ?? 0
+    window.scrollTo({ top: window.scrollY + destino.getBoundingClientRect().top - Math.max(0, barra), behavior: 'smooth' })
+  }
+
   return (
     <>
       <section className={`cat-hero ${tienda?.video ? 'cat-hero-con-video' : ''}`}>
@@ -791,6 +800,9 @@ export function Catalogo() {
         <h1 className="cat-hero-nombre">{tienda?.nombre ?? ' '}</h1>
         {tienda?.eslogan && <p className="cat-hero-eslogan">{tienda.eslogan}</p>}
         <div className="cat-redes">
+          <button className="cat-btn cat-btn-claro cat-hero-ver" onClick={verPrendas}>
+            Ver prendas <Icono nombre="abajo" tam={18} />
+          </button>
           {tienda?.whatsapp && (
             <a
               href={enlaceWhatsapp(tienda.whatsapp, `Hola ${tienda.nombre} 👋 vi su catálogo y quisiera más información.`)}
@@ -799,7 +811,7 @@ export function Catalogo() {
               }
               target="_blank"
               rel="noreferrer"
-              className="cat-btn cat-btn-claro"
+              className="cat-btn cat-btn-contorno cat-hero-wa"
             >
               <Icono nombre="chat" tam={18} /> WhatsApp
             </a>

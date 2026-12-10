@@ -2981,6 +2981,32 @@ body.modo-catalogo .avisos {
   z-index: -1;
   background: linear-gradient(180deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.35) 45%, rgb(0 0 0 / 0.7));
 }
+/* Celular: portada más baja para que las primeras prendas se asomen en la primera pantalla.
+ * El logo ya está en la barra y WhatsApp tiene su botón flotante. */
+@media (max-width: 759px) {
+  .cat-hero {
+    gap: 6px;
+    padding: 28px 16px 26px;
+  }
+  .cat-hero-con-video {
+    min-height: min(44vh, 340px);
+  }
+  .cat-hero-logo {
+    width: 84px;
+    height: 84px;
+  }
+  .cat-hero-nombre {
+    font-size: clamp(1.9rem, 8vw, 2.4rem);
+    margin-top: 4px;
+  }
+  .cat-hero-eslogan {
+    font-size: 0.7rem;
+    margin-bottom: 8px;
+  }
+  .cat-hero-wa {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .cat-hero-video {
     display: none;
