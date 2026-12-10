@@ -120,6 +120,7 @@ export default async function handler(req) {
           priceCurrency: 'COP',
           price: p.precio,
           availability: 'https://schema.org/InStock',
+          itemCondition: 'https://schema.org/NewCondition',
           seller: { '@type': 'Organization', name: 'Alma Fuerte' },
           ...ENVIO_Y_CAMBIOS,
         },
