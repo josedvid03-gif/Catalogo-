@@ -8,6 +8,7 @@ import { GENEROS, type Genero, type MetodoPago } from '../lib/types'
 import { CajaError, Cargando, Dato, Vacio } from './Comunes'
 import { nombreMetodo } from './MetodoPago'
 import { Icono } from './Icono'
+import { claveCategoria } from '../pages/catalogo/categorias'
 
 interface ItemT {
   producto_id: string | null
@@ -235,18 +236,32 @@ export function TableroVentas({ mes }: { mes: string }) {
       )
 
     // Marcas / categorías / género
-    const agrupar = (clave: (p: ProductoT | undefined) => string) => {
-      const g = new Map<string, { unidades: number; vendido: number; ganancia: number }>()
+    const agrupar = (nombreDe: (p: ProductoT | undefined) => string) => {
+      // "Pantalón" y "Pantalon", o "Tommy Hilfiger." y "Tommy Hilfiger", cuentan juntos;
+      // se muestra la forma más usada en el inventario (con tilde si empata).
+      const limpio = (n: string) => n.replace(/[.\s]+$/, '')
+      const formas = new Map<string, Map<string, number>>()
+      for (const p of productos) {
+        const n = limpio(nombreDe(p))
+        const f = formas.get(claveCategoria(n)) ?? new Map<string, number>()
+        f.set(n, (f.get(n) ?? 0) + 1)
+        formas.set(claveCategoria(n), f)
+      }
+      const puntaje = (n: string) => n.normalize('NFD').length - n.length + (n.match(/(^|\s)\p{Lu}/gu)?.length ?? 0)
+      const g = new Map<string, { nombre: string; unidades: number; vendido: number; ganancia: number }>()
       for (const v of actuales)
         for (const it of v.venta_items) {
-          const k = clave(it.producto_id ? prod.get(it.producto_id) : undefined)
-          const x = g.get(k) ?? { unidades: 0, vendido: 0, ganancia: 0 }
+          const n = limpio(nombreDe(it.producto_id ? prod.get(it.producto_id) : undefined))
+          const k = claveCategoria(n)
+          const f = formas.get(k)
+          const nombre = f ? [...f.entries()].sort((a, b) => b[1] - a[1] || puntaje(b[0]) - puntaje(a[0]))[0][0] : n
+          const x = g.get(k) ?? { nombre, unidades: 0, vendido: 0, ganancia: 0 }
           x.unidades += it.cantidad
           x.vendido += it.cantidad * it.precio_unit
           x.ganancia += it.cantidad * (it.precio_unit - it.costo_unit)
           g.set(k, x)
         }
-      return [...g.entries()].map(([nombre, x]) => ({ nombre, ...x })).sort((a, b) => b.vendido - a.vendido)
+      return [...g.values()].sort((a, b) => b.vendido - a.vendido)
     }
     const grupos = {
       marcas: agrupar((p) => p?.marca?.trim() || 'Sin marca'),
