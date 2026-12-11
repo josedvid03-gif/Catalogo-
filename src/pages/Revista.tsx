@@ -102,10 +102,24 @@ export function Revista() {
         prendas: hoja.map((x) => x.prenda),
       })
     }
-    return { paginas: out, total: lista.length }
+    return { paginas: out, total: lista.length, lista }
   }, [disponibles, genero, categoria, porPagina, categorias])
 
-  const portada = paginas.paginas[0]?.prendas[0]?.fotos[0]
+  // Portada: el pantalón, la chaqueta y la camiseta más caros (el precio no se imprime).
+  // El pantalón va en el recuadro alto; si falta alguna categoría, se completa con lo más caro.
+  const portada = useMemo(() => {
+    const caras = paginas.lista.filter((p) => p.fotos[0]).sort((a, b) => b.precio - a.precio)
+    const elegidas: PrendaCatalogo[] = []
+    for (const cat of ['pantalon', 'chaqueta', 'camiseta']) {
+      const p = caras.find((x) => claveCategoria(x.categoria ?? '') === cat && !elegidas.includes(x))
+      if (p) elegidas.push(p)
+    }
+    for (const p of caras) {
+      if (elegidas.length >= 3) break
+      if (!elegidas.includes(p)) elegidas.push(p)
+    }
+    return elegidas
+  }, [paginas.lista])
   const hoy = fechaLarga(hoyColombia())
 
   const descargar = async () => {
@@ -193,11 +207,17 @@ export function Revista() {
       ) : (
         <div className="revista">
           <section className="revista-pagina revista-portada">
-            {portada && <img className="revista-portada-foto" src={urlFotoAncho(portada, 1600)} alt="" />}
             <div className="revista-portada-arriba">
               {conMarca && <img className="revista-portada-logo" src="/logo.png" alt="" />}
               {conMarca && tienda?.nombre && <p className="revista-portada-tienda">{tienda.nombre.replace(/_/g, ' ')}</p>}
             </div>
+            {portada.length > 0 && (
+              <div className={`revista-collage revista-collage-${portada.length}`}>
+                {portada.map((p, i) => (
+                  <img key={p.id} src={urlFotoAncho(p.fotos[0], i === 0 ? 1600 : 1080)} alt={p.nombre} />
+                ))}
+              </div>
+            )}
             <div className="revista-portada-abajo">
               <h2 className="revista-portada-titulo">{titulo || 'Catálogo'}</h2>
               {conMarca && tienda?.eslogan && <p className="revista-portada-eslogan">{tienda.eslogan}</p>}
@@ -218,11 +238,21 @@ export function Revista() {
               <div className="revista-rejilla">
                 {pg.prendas.map((p) => {
                   const tallas = tallasDisponibles(p)
+                  const extras = p.fotos.slice(1, 4)
                   return (
                     <article key={p.id} className="revista-prenda">
-                      <div className="revista-prenda-foto">
-                        {p.fotos[0] ? <img src={urlFotoAncho(p.fotos[0], 1080)} alt={p.nombre} /> : <span>Sin foto</span>}
-                        <span className="revista-codigo">{codigoPrenda(p.id)}</span>
+                      <div className="revista-prenda-fotos">
+                        <div className="revista-prenda-foto">
+                          {p.fotos[0] ? <img src={urlFotoAncho(p.fotos[0], 1080)} alt={p.nombre} /> : <span>Sin foto</span>}
+                          <span className="revista-codigo">{codigoPrenda(p.id)}</span>
+                        </div>
+                        {extras.length > 0 && (
+                          <div className="revista-miniaturas">
+                            {extras.map((f) => (
+                              <img key={f} src={urlFotoAncho(f, 384)} alt="" />
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div className="revista-prenda-info">
                         {p.marca?.trim() && <span className="revista-prenda-marca">{p.marca.replace(/\.$/, '')}</span>}

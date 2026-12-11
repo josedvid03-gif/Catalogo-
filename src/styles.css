@@ -5599,23 +5599,36 @@ body.con-barra-compra .cat-wa-flotante {
 .revista-portada {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 8cqw;
   background: #0d0c0a;
   color: #efe4cb;
 }
-.revista-portada-foto {
-  position: absolute;
-  inset: 0;
+/* Collage: pantalón en el recuadro alto de la izquierda, chaqueta y camiseta a la derecha. */
+.revista-collage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 58fr 42fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 1cqw;
+}
+.revista-collage img {
+  display: block;
   width: 100%;
   height: 100%;
+  min-height: 0;
   object-fit: cover;
+  background: #2a2722;
 }
-.revista-portada::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.05) 35%, rgb(0 0 0 / 0.15) 55%, rgb(0 0 0 / 0.85));
+.revista-collage-3 img:first-child {
+  grid-row: 1 / 3;
+}
+.revista-collage-2 {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr;
+}
+.revista-collage-1 {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
 }
 .revista-portada-arriba,
 .revista-portada-abajo {
@@ -5629,6 +5642,11 @@ body.con-barra-compra .cat-wa-flotante {
   flex-direction: row;
   align-items: center;
   gap: 3cqw;
+  min-height: 22cqw;
+  padding: 6cqw 8cqw 4cqw;
+}
+.revista-portada-abajo {
+  padding: 5cqw 8cqw 7cqw;
 }
 .revista-portada-logo {
   width: 14cqw;
@@ -5707,9 +5725,32 @@ body.con-barra-compra .cat-wa-flotante {
   gap: 1.6cqw;
   min-height: 0;
 }
+.revista-prenda-fotos {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 1cqw;
+}
+/* Fotos extra de la prenda: columna de hasta 3 miniaturas al lado de la principal. */
+.revista-miniaturas {
+  width: 24%;
+  flex: none;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 1cqw;
+}
+.revista-miniaturas img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  background: #efeae0;
+}
 .revista-prenda-foto {
   position: relative;
   flex: 1;
+  min-width: 0;
   min-height: 0;
   background: #efeae0;
   overflow: hidden;
