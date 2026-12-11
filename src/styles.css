@@ -5562,3 +5562,266 @@ body.con-barra-compra .cat-wa-flotante {
 .texto-aviso {
   color: var(--aviso);
 }
+
+/* ---------- Catálogo para revendedores (revista sin precios) ---------- */
+.revista-opciones .fila-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.revista-descargar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.revista {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+/* Cada hoja es un A4; las medidas internas van en cqw para que se vea igual en pantalla y en el PDF. */
+.revista-pagina {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 794px;
+  aspect-ratio: 210 / 297;
+  overflow: hidden;
+  background: #fff;
+  color: #15130f;
+  box-shadow: var(--sombra);
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.revista-portada {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8cqw;
+  background: #0d0c0a;
+  color: #efe4cb;
+}
+.revista-portada-foto {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.revista-portada::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.05) 35%, rgb(0 0 0 / 0.15) 55%, rgb(0 0 0 / 0.85));
+}
+.revista-portada-arriba,
+.revista-portada-abajo {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2cqw;
+}
+.revista-portada-arriba {
+  flex-direction: row;
+  align-items: center;
+  gap: 3cqw;
+}
+.revista-portada-logo {
+  width: 14cqw;
+  height: 14cqw;
+  border-radius: 50%;
+}
+.revista-portada-tienda {
+  font: 600 3.4cqw/1 var(--fuente-titulos);
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+}
+.revista-portada-titulo {
+  font: 700 14cqw/0.9 var(--fuente-titulos);
+  text-transform: uppercase;
+  color: #fff;
+  max-width: 95%;
+  overflow-wrap: anywhere;
+}
+.revista-portada-eslogan {
+  font-size: 2.3cqw;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+.revista-portada-pie {
+  margin-top: 3cqw;
+  padding-top: 2.4cqw;
+  border-top: 0.25cqw solid rgb(239 228 203 / 0.5);
+  font-size: 2cqw;
+  line-height: 1.7;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.revista-hoja {
+  display: flex;
+  flex-direction: column;
+  gap: 3cqw;
+  padding: 6cqw 6cqw 4.5cqw;
+}
+.revista-hoja-cabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2cqw;
+  padding-bottom: 1.6cqw;
+  border-bottom: 0.4cqw solid #15130f;
+  font-family: var(--fuente-titulos);
+  text-transform: uppercase;
+}
+.revista-hoja-cabeza span:first-child {
+  font-size: 5cqw;
+  font-weight: 700;
+  line-height: 1;
+}
+.revista-hoja-cabeza span:last-child {
+  font-size: 1.9cqw;
+  letter-spacing: 0.35em;
+  color: #6b6355;
+}
+.revista-rejilla {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4cqw;
+}
+.revista-de-4 .revista-rejilla {
+  grid-template-rows: 1fr 1fr;
+}
+.revista-de-6 .revista-rejilla {
+  grid-template-rows: 1fr 1fr 1fr;
+  gap: 3cqw 4cqw;
+}
+.revista-prenda {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqw;
+  min-height: 0;
+}
+.revista-prenda-foto {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #efeae0;
+  overflow: hidden;
+}
+.revista-prenda-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.revista-prenda-foto > span:first-child {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2cqw;
+  color: #6b6355;
+}
+.revista-codigo {
+  position: absolute;
+  top: 1.8cqw;
+  left: 1.8cqw;
+  padding: 0.9cqw 1.4cqw;
+  background: #15130f;
+  color: #efe4cb;
+  font: 600 1.7cqw/1 var(--fuente-titulos);
+  letter-spacing: 0.12em;
+}
+.revista-prenda-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5cqw;
+}
+.revista-prenda-marca {
+  font-size: 1.6cqw;
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: #6b6355;
+}
+.revista-prenda-nombre {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: 600 2.6cqw/1.15 var(--fuente-titulos);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.revista-de-6 .revista-prenda-nombre {
+  -webkit-line-clamp: 1;
+  font-size: 2.3cqw;
+}
+.revista-prenda-tallas {
+  font-size: 1.9cqw;
+}
+.revista-prenda-precio {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.2cqw;
+  margin-top: 0.4cqw;
+  font-size: 1.9cqw;
+  font-weight: 600;
+}
+.revista-prenda-precio i {
+  width: 24cqw;
+  height: 2.6cqw;
+  border-bottom: 0.25cqw solid #15130f;
+}
+.revista-hoja-pie {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.6cqw;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #6b6355;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html.modo-revista body {
+    background: #fff;
+  }
+  html.modo-revista .cabecera,
+  html.modo-revista .nav-inferior,
+  html.modo-revista .aviso-videos,
+  html.modo-revista .avisos,
+  html.modo-revista .no-imprimir {
+    display: none !important;
+  }
+  html.modo-revista .app,
+  html.modo-revista .contenido,
+  html.modo-revista .pagina,
+  html.modo-revista .revista {
+    display: block !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+  }
+  html.modo-revista .revista-pagina {
+    width: 210mm;
+    max-width: none;
+    height: 297mm;
+    aspect-ratio: auto;
+    box-shadow: none;
+    break-after: page;
+  }
+  html.modo-revista .revista-pagina:last-child {
+    break-after: auto;
+  }
+}

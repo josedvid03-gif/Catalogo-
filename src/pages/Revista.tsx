@@ -1,0 +1,253 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { supabase, datos, urlFotoAncho } from '../lib/supabase'
+import { useCarga } from '../lib/hooks'
+import { codigoPrenda, hoyColombia, nombreMes, ordenTalla } from '../lib/format'
+import type { PrendaCatalogo, TiendaCatalogo } from './catalogo/datos'
+import { claveCategoria, plural } from './catalogo/categorias'
+import { CajaError, Cargando, Vacio } from '../components/Comunes'
+import { Icono } from '../components/Icono'
+
+type FiltroGenero = '' | 'hombre' | 'mujer'
+
+/** Tallas con unidades disponibles, en orden (S, M, L…). */
+function tallasDisponibles(p: PrendaCatalogo): string[] {
+  const t = new Set<string>()
+  for (const v of p.variantes ?? []) if (v.disponible > 0 && v.talla?.trim()) t.add(v.talla.trim())
+  return [...t].sort((a, b) => ordenTalla(a) - ordenTalla(b))
+}
+
+function fechaLarga(dia: string): string {
+  return new Date(dia + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+/**
+ * Catálogo para revendedores, estilo revista y sin precios.
+ * Se descarga en PDF con "Imprimir → Guardar como PDF" del navegador.
+ */
+export function Revista() {
+  const mesTexto = nombreMes(hoyColombia().slice(0, 7)).split(' ')[0]
+  const [titulo, setTitulo] = useState(`Colección ${mesTexto}`)
+  const [genero, setGenero] = useState<FiltroGenero>('')
+  const [categoria, setCategoria] = useState('')
+  const [porPagina, setPorPagina] = useState<4 | 6>(4)
+  const [conPrecio, setConPrecio] = useState(true)
+  const [conMarca, setConMarca] = useState(true)
+  const [preparando, setPreparando] = useState(false)
+
+  const carga = useCarga(async () => {
+    const r = datos(await supabase.rpc('catalogo_publico')) as { tienda: TiendaCatalogo; productos: PrendaCatalogo[] }
+    return r
+  })
+
+  // Solo para imprimir: oculta los menús de la app y usa el título como nombre del PDF.
+  useEffect(() => {
+    document.documentElement.classList.add('modo-revista')
+    return () => document.documentElement.classList.remove('modo-revista')
+  }, [])
+  const tienda = carga.data?.tienda
+  useEffect(() => {
+    const antes = document.title
+    document.title = [titulo.trim() || 'Catálogo', conMarca ? tienda?.nombre?.replace(/_/g, ' ') : ''].filter(Boolean).join(' · ')
+    return () => {
+      document.title = antes
+    }
+  }, [titulo, conMarca, tienda?.nombre])
+
+  const disponibles = useMemo(
+    () => (carga.data?.productos ?? []).filter((p) => (p.variantes ?? []).some((v) => v.disponible > 0)),
+    [carga.data],
+  )
+
+  const categorias = useMemo(() => {
+    const m = new Map<string, { nombre: string; n: number }>()
+    for (const p of disponibles) {
+      const c = p.categoria?.trim()
+      if (!c) continue
+      const k = claveCategoria(c)
+      const x = m.get(k) ?? { nombre: c, n: 0 }
+      x.n++
+      m.set(k, x)
+    }
+    return [...m.entries()].sort((a, b) => b[1].n - a[1].n)
+  }, [disponibles])
+
+  // Prendas agrupadas por categoría (la más grande primero), y en páginas.
+  const paginas = useMemo(() => {
+    const lista = disponibles.filter(
+      (p) =>
+        (!genero || !p.genero || p.genero === genero || p.genero === 'unisex') &&
+        (!categoria || claveCategoria(p.categoria ?? '') === categoria),
+    )
+    const grupos = new Map<string, PrendaCatalogo[]>()
+    for (const p of lista) {
+      const k = p.categoria?.trim() ? claveCategoria(p.categoria) : '~otros'
+      grupos.set(k, [...(grupos.get(k) ?? []), p])
+    }
+    const orden = [...grupos.entries()].sort((a, b) => (a[0] === '~otros' ? 1 : b[0] === '~otros' ? -1 : b[1].length - a[1].length))
+    // Van seguidas (ordenadas por categoría) para no dejar hojas casi vacías;
+    // el encabezado de cada hoja dice qué categorías trae.
+    const seguidas: { seccion: string; prenda: PrendaCatalogo }[] = []
+    for (const [k, ps] of orden) {
+      const nombre = k === '~otros' ? 'Más prendas' : plural(categorias.find(([c]) => c === k)?.[1].nombre ?? ps[0].categoria ?? '')
+      const ordenadas = [...ps].sort((a, b) => (a.marca ?? '').localeCompare(b.marca ?? '') || a.nombre.localeCompare(b.nombre))
+      for (const prenda of ordenadas) seguidas.push({ seccion: nombre, prenda })
+    }
+    const out: { seccion: string; prendas: PrendaCatalogo[] }[] = []
+    for (let i = 0; i < seguidas.length; i += porPagina) {
+      const hoja = seguidas.slice(i, i + porPagina)
+      const secciones = [...new Set(hoja.map((x) => x.seccion))]
+      out.push({
+        seccion: secciones.length > 2 ? `${secciones.slice(0, 2).join(' · ')} y más` : secciones.join(' · '),
+        prendas: hoja.map((x) => x.prenda),
+      })
+    }
+    return { paginas: out, total: lista.length }
+  }, [disponibles, genero, categoria, porPagina, categorias])
+
+  const portada = paginas.paginas[0]?.prendas[0]?.fotos[0]
+  const hoy = fechaLarga(hoyColombia())
+
+  const descargar = async () => {
+    setPreparando(true)
+    // Espera a que carguen todas las fotos para que no salgan hojas en blanco.
+    const fotos = [...document.querySelectorAll<HTMLImageElement>('.revista img')]
+    await Promise.all(
+      fotos.map((f) =>
+        f.complete
+          ? null
+          : new Promise((ok) => {
+              f.addEventListener('load', ok, { once: true })
+              f.addEventListener('error', ok, { once: true })
+            }),
+      ),
+    )
+    setPreparando(false)
+    window.print()
+  }
+
+  if (carga.error) return <CajaError mensaje={carga.error} reintentar={carga.recargar} />
+
+  return (
+    <div className="pagina">
+      <div className="titulo-pagina no-imprimir">
+        <Link to="/productos" className="btn-icono" aria-label="Volver a productos">
+          <Icono nombre="atras" />
+        </Link>
+        <h1>Catálogo para revendedores</h1>
+      </div>
+
+      <section className="tarjeta no-imprimir revista-opciones">
+        <p className="sutil">
+          Revista sin precios con las prendas disponibles hoy. Cada prenda lleva un código (AF-…): el revendedor te pide por código y
+          talla, y tú lo buscas en Productos.
+        </p>
+        <label className="campo">
+          <span>Título de la portada</span>
+          <input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={40} />
+        </label>
+        <div className="fila-filtros">
+          <select value={genero} onChange={(e) => setGenero(e.target.value as FiltroGenero)} aria-label="Género">
+            <option value="">Hombre y mujer</option>
+            <option value="hombre">Solo hombre</option>
+            <option value="mujer">Solo mujer</option>
+          </select>
+          <select value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Categoría">
+            <option value="">Todas las categorías</option>
+            {categorias.map(([k, c]) => (
+              <option key={k} value={k}>
+                {plural(c.nombre)} ({c.n})
+              </option>
+            ))}
+          </select>
+          <select value={porPagina} onChange={(e) => setPorPagina(Number(e.target.value) as 4 | 6)} aria-label="Prendas por página">
+            <option value={4}>4 prendas por página</option>
+            <option value={6}>6 prendas por página</option>
+          </select>
+        </div>
+        <div className="fila-filtros">
+          <label className="interruptor">
+            <input type="checkbox" checked={conPrecio} onChange={(e) => setConPrecio(e.target.checked)} />
+            <span>Espacio para escribir el precio</span>
+          </label>
+          <label className="interruptor">
+            <input type="checkbox" checked={conMarca} onChange={(e) => setConMarca(e.target.checked)} />
+            <span>Logo y nombre de {tienda?.nombre ?? 'la tienda'}</span>
+          </label>
+        </div>
+        <div className="revista-descargar">
+          <button className="btn btn-primario" onClick={descargar} disabled={!paginas.total || preparando}>
+            <Icono nombre="descargar" /> {preparando ? 'Preparando fotos…' : 'Descargar PDF'}
+          </button>
+          <span className="sutil">
+            {paginas.total} prenda{paginas.total === 1 ? '' : 's'} · {paginas.paginas.length + 1} página
+            {paginas.paginas.length ? 's' : ''}. En la ventana que se abre, elige <strong>Guardar como PDF</strong>.
+          </span>
+        </div>
+      </section>
+
+      {!carga.data ? (
+        <Cargando />
+      ) : paginas.total === 0 ? (
+        <Vacio icono="prendas">No hay prendas disponibles con esos filtros.</Vacio>
+      ) : (
+        <div className="revista">
+          <section className="revista-pagina revista-portada">
+            {portada && <img className="revista-portada-foto" src={urlFotoAncho(portada, 1600)} alt="" />}
+            <div className="revista-portada-arriba">
+              {conMarca && <img className="revista-portada-logo" src="/logo.png" alt="" />}
+              {conMarca && tienda?.nombre && <p className="revista-portada-tienda">{tienda.nombre.replace(/_/g, ' ')}</p>}
+            </div>
+            <div className="revista-portada-abajo">
+              <h2 className="revista-portada-titulo">{titulo || 'Catálogo'}</h2>
+              {conMarca && tienda?.eslogan && <p className="revista-portada-eslogan">{tienda.eslogan}</p>}
+              <p className="revista-portada-pie">
+                {paginas.total} prendas originales · Disponibles al {hoy}
+                <br />
+                Piezas únicas: confirma la talla antes de vender
+              </p>
+            </div>
+          </section>
+
+          {paginas.paginas.map((pg, i) => (
+            <section key={i} className={`revista-pagina revista-hoja revista-de-${porPagina}`}>
+              <header className="revista-hoja-cabeza">
+                <span>{pg.seccion}</span>
+                {conMarca && tienda?.nombre && <span>{tienda.nombre.replace(/_/g, ' ')}</span>}
+              </header>
+              <div className="revista-rejilla">
+                {pg.prendas.map((p) => {
+                  const tallas = tallasDisponibles(p)
+                  return (
+                    <article key={p.id} className="revista-prenda">
+                      <div className="revista-prenda-foto">
+                        {p.fotos[0] ? <img src={urlFotoAncho(p.fotos[0], 1080)} alt={p.nombre} /> : <span>Sin foto</span>}
+                        <span className="revista-codigo">{codigoPrenda(p.id)}</span>
+                      </div>
+                      <div className="revista-prenda-info">
+                        {p.marca?.trim() && <span className="revista-prenda-marca">{p.marca.replace(/\.$/, '')}</span>}
+                        <strong className="revista-prenda-nombre">{p.nombre.replace(/[.,]$/, '')}</strong>
+                        <span className="revista-prenda-tallas">
+                          {tallas.length ? `Talla${tallas.length > 1 ? 's' : ''} ${tallas.join(' · ')}` : 'Talla por confirmar'}
+                        </span>
+                        {conPrecio && (
+                          <span className="revista-prenda-precio">
+                            Precio <i />
+                          </span>
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+              <footer className="revista-hoja-pie">
+                <span>Disponibles al {hoy}</span>
+                <span>{i + 2}</span>
+              </footer>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

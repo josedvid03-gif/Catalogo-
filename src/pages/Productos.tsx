@@ -4,7 +4,7 @@ import { supabase, datos, mensajeError } from '../lib/supabase'
 import { useAvisar } from '../lib/aviso'
 import { useCarga } from '../lib/hooks'
 import { useAjustes } from '../lib/sesion'
-import { cop, ordenTalla, porcentajeRebaja } from '../lib/format'
+import { buscaCodigo, codigoPrenda, cop, ordenTalla, porcentajeRebaja } from '../lib/format'
 import type { ItemInventario, Producto } from '../lib/types'
 import { BotonAccion, CajaError, Cargando, Foto, Vacio } from '../components/Comunes'
 import { Icono } from '../components/Icono'
@@ -76,6 +76,7 @@ export function Productos() {
 
   const visibles = useMemo(() => {
     const q = normalizar(busqueda.trim())
+    const codigo = buscaCodigo(busqueda)
     return (carga.data ?? []).filter(
       (p) =>
         p.activo !== archivados &&
@@ -84,7 +85,9 @@ export function Productos() {
         (!soloSinMarca || !p.marca?.trim()) &&
         (!categoria || p.categoria === categoria) &&
         (!marca || p.marca === marca) &&
-        (!q || normalizar(`${p.nombre} ${p.categoria ?? ''} ${p.marca ?? ''} ${p.descripcion ?? ''}`).includes(q)),
+        (!q ||
+          (codigo !== null && p.id.replace(/-/g, '').startsWith(codigo)) ||
+          normalizar(`${p.nombre} ${p.categoria ?? ''} ${p.marca ?? ''} ${p.descripcion ?? ''}`).includes(q)),
     )
   }, [carga.data, busqueda, categoria, marca, archivados, soloSinFoto, soloSinTalla, soloSinMarca])
 
@@ -134,6 +137,9 @@ export function Productos() {
           <Link to="/productos/importar" className="btn">
             Importar
           </Link>
+          <Link to="/productos/revista" className="btn">
+            <Icono nombre="descargar" /> Catálogo PDF
+          </Link>
           <Link to="/productos/nuevo" className="btn btn-primario">
             <Icono nombre="mas" /> Nuevo
           </Link>
@@ -145,7 +151,7 @@ export function Productos() {
           <Icono nombre="buscar" />
           <input
             type="search"
-            placeholder="Buscar producto…"
+            placeholder="Buscar producto o código AF-…"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             aria-label="Buscar producto"
@@ -268,6 +274,7 @@ export function Productos() {
               <span className="sutil">
                 {p.disponible} disponible{p.disponible === 1 ? '' : 's'}
                 {p.reservado > 0 && ` · ${p.reservado} apartado${p.reservado === 1 ? '' : 's'}`}
+                {` · ${codigoPrenda(p.id)}`}
               </span>
               <div className="etiquetas">
                 {p.disponible === 0 ? (

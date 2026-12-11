@@ -81,6 +81,17 @@ export function margen(costo: number, precio: number): number | null {
 }
 
 /** Orden natural de tallas: XS, S, M, L, XL… luego números (6, 8, 10…). */
+/** Código corto y fijo de una prenda para pedirla ("AF-9038B"): primeras letras de su id. */
+export function codigoPrenda(id: string): string {
+  return `AF-${id.replace(/-/g, '').slice(0, 5).toUpperCase()}`
+}
+
+/** Si lo buscado parece un código de prenda ("AF-9038B", "af9038b"), devuelve sus letras; si no, null. */
+export function buscaCodigo(q: string): string | null {
+  const m = q.trim().toLowerCase().match(/^af-?\s*([0-9a-f]{3,})$/)
+  return m ? m[1] : null
+}
+
 export function ordenTalla(t: string): number {
   const i = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'].indexOf(t.toUpperCase())
   if (i >= 0) return i
