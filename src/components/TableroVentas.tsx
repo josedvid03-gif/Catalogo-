@@ -187,8 +187,9 @@ export function TableroVentas({ mes }: { mes: string }) {
       )
       return { mes: mm, vendido: r.vendido, neta: r.neta, prendas: r.prendas, enCurso: mm === mesActual() }
     })
-    // Promedio y mejor mes: solo meses completos con ventas.
-    const completos = historia.filter((h) => !h.enCurso && h.vendido > 0)
+    // Promedio: meses completos desde la primera venta (un mes sin ventas después de esa fecha sí cuenta, como $0).
+    const primera = historia.findIndex((h) => h.vendido > 0)
+    const completos = primera < 0 ? [] : historia.slice(primera).filter((h) => !h.enCurso)
     const promedioMes = completos.length ? completos.reduce((s, h) => s + h.vendido, 0) / completos.length : 0
     const mejorMes = historia.reduce((b, h) => (h.vendido > b.vendido ? h : b), historia[0])
 
