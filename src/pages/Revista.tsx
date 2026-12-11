@@ -10,6 +10,13 @@ import { Icono } from '../components/Icono'
 
 type FiltroGenero = '' | 'hombre' | 'mujer'
 
+/** Secciones que van primero, en este orden, cada una con su portada. */
+const SECCIONES_PRINCIPALES = ['pantalon', 'camiseta', 'chaqueta']
+
+type Hoja =
+  | { tipo: 'seccion'; titulo: string; numero: number; cantidad: number; destacada: PrendaCatalogo }
+  | { tipo: 'prendas'; seccion: string; prendas: PrendaCatalogo[] }
+
 /** Tallas con unidades disponibles, en orden (S, M, L…). */
 function tallasDisponibles(p: PrendaCatalogo): string[] {
   const t = new Set<string>()
@@ -84,24 +91,46 @@ export function Revista() {
       const k = p.categoria?.trim() ? claveCategoria(p.categoria) : '~otros'
       grupos.set(k, [...(grupos.get(k) ?? []), p])
     }
-    const orden = [...grupos.entries()].sort((a, b) => (a[0] === '~otros' ? 1 : b[0] === '~otros' ? -1 : b[1].length - a[1].length))
-    // Van seguidas (ordenadas por categoría) para no dejar hojas casi vacías;
-    // el encabezado de cada hoja dice qué categorías trae.
-    const seguidas: { seccion: string; prenda: PrendaCatalogo }[] = []
-    for (const [k, ps] of orden) {
-      const nombre = k === '~otros' ? 'Más prendas' : plural(categorias.find(([c]) => c === k)?.[1].nombre ?? ps[0].categoria ?? '')
-      const ordenadas = [...ps].sort((a, b) => (a.marca ?? '').localeCompare(b.marca ?? '') || a.nombre.localeCompare(b.nombre))
-      for (const prenda of ordenadas) seguidas.push({ seccion: nombre, prenda })
+    const nombreDe = (k: string, ps: PrendaCatalogo[]) =>
+      plural(categorias.find(([c]) => c === k)?.[1].nombre ?? ps[0].categoria ?? '')
+    const porMarca = (ps: PrendaCatalogo[]) =>
+      [...ps].sort((a, b) => (a.marca ?? '').localeCompare(b.marca ?? '') || a.nombre.localeCompare(b.nombre))
+
+    // Primero Pantalones, Camisetas y Chaquetas (cada una en su sección); el resto va junto en "Más prendas".
+    const secciones: { titulo: string; prendas: { cat: string; prenda: PrendaCatalogo }[] }[] = []
+    for (const k of SECCIONES_PRINCIPALES) {
+      const ps = grupos.get(k)
+      if (!ps?.length) continue
+      const titulo = nombreDe(k, ps)
+      secciones.push({ titulo, prendas: porMarca(ps).map((prenda) => ({ cat: titulo, prenda })) })
+      grupos.delete(k)
     }
-    const out: { seccion: string; prendas: PrendaCatalogo[] }[] = []
-    for (let i = 0; i < seguidas.length; i += porPagina) {
-      const hoja = seguidas.slice(i, i + porPagina)
-      const secciones = [...new Set(hoja.map((x) => x.seccion))]
-      out.push({
-        seccion: secciones.length > 2 ? `${secciones.slice(0, 2).join(' · ')} y más` : secciones.join(' · '),
-        prendas: hoja.map((x) => x.prenda),
+    const resto = [...grupos.entries()].sort((a, b) =>
+      a[0] === '~otros' ? 1 : b[0] === '~otros' ? -1 : b[1].length - a[1].length,
+    )
+    if (resto.length) {
+      const prendas = resto.flatMap(([k, ps]) => {
+        const cat = k === '~otros' ? 'Más prendas' : nombreDe(k, ps)
+        return porMarca(ps).map((prenda) => ({ cat, prenda }))
       })
+      secciones.push({ titulo: resto.length === 1 ? prendas[0].cat : secciones.length ? 'Más prendas' : 'Prendas', prendas })
     }
+
+    // Cada sección abre con su portada (la prenda más cara) y sigue con sus hojas.
+    const out: Hoja[] = []
+    secciones.forEach((sec, n) => {
+      const destacada = [...sec.prendas.map((x) => x.prenda)].filter((p) => p.fotos[0]).sort((a, b) => b.precio - a.precio)[0]
+      if (destacada) out.push({ tipo: 'seccion', titulo: sec.titulo, numero: n + 1, cantidad: sec.prendas.length, destacada })
+      for (let i = 0; i < sec.prendas.length; i += porPagina) {
+        const hoja = sec.prendas.slice(i, i + porPagina)
+        const cats = [...new Set(hoja.map((x) => x.cat))]
+        out.push({
+          tipo: 'prendas',
+          seccion: cats.length > 2 ? `${cats.slice(0, 2).join(' · ')} y más` : cats.join(' · '),
+          prendas: hoja.map((x) => x.prenda),
+        })
+      }
+    })
     return { paginas: out, total: lista.length, lista }
   }, [disponibles, genero, categoria, porPagina, categorias])
 
@@ -153,8 +182,8 @@ export function Revista() {
 
       <section className="tarjeta no-imprimir revista-opciones">
         <p className="sutil">
-          Revista sin precios con las prendas disponibles hoy. Cada prenda lleva un código (AF-…): el revendedor te pide por código y
-          talla, y tú lo buscas en Productos.
+          Revista sin precios con las prendas disponibles hoy. Cada prenda lleva un código (AF-…): el revendedor te pide por
+          código y talla, y tú lo buscas en Productos.
         </p>
         <label className="campo">
           <span>Título de la portada</span>
@@ -174,7 +203,11 @@ export function Revista() {
               </option>
             ))}
           </select>
-          <select value={porPagina} onChange={(e) => setPorPagina(Number(e.target.value) as 4 | 6)} aria-label="Prendas por página">
+          <select
+            value={porPagina}
+            onChange={(e) => setPorPagina(Number(e.target.value) as 4 | 6)}
+            aria-label="Prendas por página"
+          >
             <option value={4}>4 prendas por página</option>
             <option value={6}>6 prendas por página</option>
           </select>
@@ -229,53 +262,72 @@ export function Revista() {
             </div>
           </section>
 
-          {paginas.paginas.map((pg, i) => (
-            <section key={i} className={`revista-pagina revista-hoja revista-de-${porPagina}`}>
-              <header className="revista-hoja-cabeza">
-                <span>{pg.seccion}</span>
-                {conMarca && tienda?.nombre && <span>{tienda.nombre.replace(/_/g, ' ')}</span>}
-              </header>
-              <div className="revista-rejilla">
-                {pg.prendas.map((p) => {
-                  const tallas = tallasDisponibles(p)
-                  const extras = p.fotos.slice(1, 4)
-                  return (
-                    <article key={p.id} className="revista-prenda">
-                      <div className="revista-prenda-fotos">
-                        <div className="revista-prenda-foto">
-                          {p.fotos[0] ? <img src={urlFotoAncho(p.fotos[0], 1080)} alt={p.nombre} /> : <span>Sin foto</span>}
-                          <span className="revista-codigo">{codigoPrenda(p.id)}</span>
-                        </div>
-                        {extras.length > 0 && (
-                          <div className="revista-miniaturas">
-                            {extras.map((f) => (
-                              <img key={f} src={urlFotoAncho(f, 384)} alt="" />
-                            ))}
+          {paginas.paginas.map((pg, i) =>
+            pg.tipo === 'seccion' ? (
+              <section key={i} className="revista-pagina revista-seccion">
+                <div className="revista-seccion-foto">
+                  <img src={urlFotoAncho(pg.destacada.fotos[0], 1600)} alt={pg.destacada.nombre} />
+                  <span className="revista-codigo">{codigoPrenda(pg.destacada.id)}</span>
+                </div>
+                <div className="revista-seccion-texto">
+                  <span className="revista-seccion-numero">{String(pg.numero).padStart(2, '0')}</span>
+                  <h2>{pg.titulo}</h2>
+                  <p>
+                    {pg.cantidad} prenda{pg.cantidad === 1 ? '' : 's'} · Destacada: {pg.destacada.nombre.replace(/[.,]$/, '')}
+                  </p>
+                </div>
+              </section>
+            ) : (
+              <section key={i} className={`revista-pagina revista-hoja revista-de-${porPagina}`}>
+                <header className="revista-hoja-cabeza">
+                  <span>{pg.seccion}</span>
+                  {conMarca && tienda?.nombre && <span>{tienda.nombre.replace(/_/g, ' ')}</span>}
+                </header>
+                <div className="revista-rejilla">
+                  {pg.prendas.map((p) => {
+                    const tallas = tallasDisponibles(p)
+                    const extras = p.fotos.slice(1, 4)
+                    return (
+                      <article key={p.id} className="revista-prenda">
+                        <div className="revista-prenda-fotos">
+                          <div className="revista-prenda-foto">
+                            {p.fotos[0] ? <img src={urlFotoAncho(p.fotos[0], 1080)} alt={p.nombre} /> : <span>Sin foto</span>}
+                            <span className="revista-codigo">{codigoPrenda(p.id)}</span>
                           </div>
-                        )}
-                      </div>
-                      <div className="revista-prenda-info">
-                        {p.marca?.trim() && <span className="revista-prenda-marca">{p.marca.replace(/\.$/, '')}</span>}
-                        <strong className="revista-prenda-nombre">{p.nombre.replace(/[.,]$/, '')}</strong>
-                        <span className="revista-prenda-tallas">
-                          {tallas.length ? `Talla${tallas.length > 1 ? 's' : ''} ${tallas.join(' · ')}` : 'Talla por confirmar'}
-                        </span>
-                        {conPrecio && (
-                          <span className="revista-prenda-precio">
-                            Precio <i />
+                          {extras.length > 0 && (
+                            <div
+                              className="revista-miniaturas"
+                              style={{ gridTemplateRows: `repeat(${extras.length}, minmax(0, 1fr))` }}
+                            >
+                              {extras.map((f) => (
+                                <img key={f} src={urlFotoAncho(f, 384)} alt="" />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <div className="revista-prenda-info">
+                          {p.marca?.trim() && <span className="revista-prenda-marca">{p.marca.replace(/\.$/, '')}</span>}
+                          <strong className="revista-prenda-nombre">{p.nombre.replace(/[.,]$/, '')}</strong>
+                          <span className="revista-prenda-tallas">
+                            {tallas.length ? `Talla${tallas.length > 1 ? 's' : ''} ${tallas.join(' · ')}` : 'Talla por confirmar'}
                           </span>
-                        )}
-                      </div>
-                    </article>
-                  )
-                })}
-              </div>
-              <footer className="revista-hoja-pie">
-                <span>Disponibles al {hoy}</span>
-                <span>{i + 2}</span>
-              </footer>
-            </section>
-          ))}
+                          {conPrecio && (
+                            <span className="revista-prenda-precio">
+                              Precio <i />
+                            </span>
+                          )}
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+                <footer className="revista-hoja-pie">
+                  <span>Disponibles al {hoy}</span>
+                  <span>{i + 2}</span>
+                </footer>
+              </section>
+            ),
+          )}
         </div>
       )}
     </div>

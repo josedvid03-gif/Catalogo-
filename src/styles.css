@@ -5733,7 +5733,7 @@ body.con-barra-compra .cat-wa-flotante {
 }
 /* Fotos extra de la prenda: columna de hasta 3 miniaturas al lado de la principal. */
 .revista-miniaturas {
-  width: 24%;
+  width: 34%;
   flex: none;
   display: grid;
   grid-template-rows: repeat(3, minmax(0, 1fr));
@@ -5865,4 +5865,51 @@ body.con-barra-compra .cat-wa-flotante {
   html.modo-revista .revista-pagina:last-child {
     break-after: auto;
   }
+}
+/* Portada de cada sección: la prenda más cara arriba y el nombre de la sección abajo. */
+.revista-seccion {
+  display: flex;
+  flex-direction: column;
+  background: #0d0c0a;
+  color: #efe4cb;
+}
+.revista-seccion-foto {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #2a2722;
+}
+.revista-seccion-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.revista-seccion-foto .revista-codigo {
+  top: 5cqw;
+  left: 6cqw;
+  font-size: 2.2cqw;
+}
+.revista-seccion-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6cqw;
+  padding: 6cqw 8cqw 8cqw;
+}
+.revista-seccion-numero {
+  font: 600 3cqw/1 var(--fuente-titulos);
+  letter-spacing: 0.3em;
+  color: #ff6b5e;
+}
+.revista-seccion-texto h2 {
+  font: 700 16cqw/0.9 var(--fuente-titulos);
+  text-transform: uppercase;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.revista-seccion-texto p {
+  font-size: 2.1cqw;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
