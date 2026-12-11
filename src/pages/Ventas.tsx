@@ -9,11 +9,32 @@ import { BotonAccion, CajaError, Cargando, Dato, Hoja, Total, Vacio } from '../c
 import { PedirOpinion } from '../components/PedirOpinion'
 import { nombreMetodo } from '../components/MetodoPago'
 import { Icono } from '../components/Icono'
+import { TableroVentas } from '../components/TableroVentas'
+
+type VistaVentas = 'tablero' | 'lista'
+const CLAVE_VISTA = 'ventas-vista'
+
+function vistaGuardada(): VistaVentas {
+  try {
+    return localStorage.getItem(CLAVE_VISTA) === 'lista' ? 'lista' : 'tablero'
+  } catch {
+    return 'tablero'
+  }
+}
 
 export function Ventas() {
   const avisar = useAvisar()
   const [mes, setMes] = useState(mesActual())
   const [detalle, setDetalle] = useState<Venta | null>(null)
+  const [vista, setVistaEstado] = useState<VistaVentas>(vistaGuardada)
+  const setVista = (v: VistaVentas) => {
+    setVistaEstado(v)
+    try {
+      localStorage.setItem(CLAVE_VISTA, v)
+    } catch {
+      /* sin almacenamiento: solo dura la visita */
+    }
+  }
 
   const carga = useCarga(async () => {
     const { desde, hasta } = rangoMes(mes)
@@ -85,40 +106,55 @@ export function Ventas() {
         </button>
       </div>
 
-      <div className="datos">
-        <Dato etiqueta="Vendido" valor={cop(total)} nota={`${validas.length} ventas · ${prendas} prendas`} />
-        <Dato etiqueta="Ganancia" valor={cop(ganancia)} tono={ganancia >= 0 ? 'bien' : 'mal'} />
+      <div className="pestanas tablero-pestanas" role="tablist" aria-label="Vista de ventas">
+        <button role="tab" aria-selected={vista === 'tablero'} className={vista === 'tablero' ? 'activa' : ''} onClick={() => setVista('tablero')}>
+          Tablero
+        </button>
+        <button role="tab" aria-selected={vista === 'lista'} className={vista === 'lista' ? 'activa' : ''} onClick={() => setVista('lista')}>
+          Lista de ventas
+        </button>
       </div>
 
-      {carga.error && <CajaError mensaje={carga.error} reintentar={carga.recargar} />}
-      {carga.cargando && !carga.data && <Cargando />}
-      {carga.data && ventas.length === 0 && <Vacio icono="ventas">No hay ventas en {nombreMes(mes).toLowerCase()}.</Vacio>}
+      {vista === 'tablero' ? (
+        <TableroVentas mes={mes} />
+      ) : (
+        <>
+          <div className="datos">
+            <Dato etiqueta="Vendido" valor={cop(total)} nota={`${validas.length} ventas · ${prendas} prendas`} />
+            <Dato etiqueta="Ganancia" valor={cop(ganancia)} tono={ganancia >= 0 ? 'bien' : 'mal'} />
+          </div>
 
-      {[...dias.entries()].map(([dia, vs]) => (
-        <section key={dia} className="seccion">
-          <h3 className="dia">{dia}</h3>
-          <ul className="tarjeta lista-ventas">
-            {vs.map((v) => (
-              <li key={v.id}>
-                <button className={`venta-fila ${v.anulada ? 'anulada' : ''}`} onClick={() => setDetalle(v)}>
-                  <span className="venta-texto">
-                    <strong>
-                      #{v.numero} {v.cliente ? `· ${v.cliente}` : ''}
-                    </strong>
-                    <span className="sutil">
-                      {v.venta_items.map((i) => (i.cantidad > 1 ? `${i.cantidad}× ` : '') + i.descripcion).join(', ')}
-                    </span>
-                  </span>
-                  <span className="venta-lado">
-                    <strong>{cop(v.total)}</strong>
-                    <span className="sutil">{v.anulada ? 'Anulada' : nombreMetodo(v.metodo_pago)}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+          {carga.error && <CajaError mensaje={carga.error} reintentar={carga.recargar} />}
+          {carga.cargando && !carga.data && <Cargando />}
+          {carga.data && ventas.length === 0 && <Vacio icono="ventas">No hay ventas en {nombreMes(mes).toLowerCase()}.</Vacio>}
+
+          {[...dias.entries()].map(([dia, vs]) => (
+            <section key={dia} className="seccion">
+              <h3 className="dia">{dia}</h3>
+              <ul className="tarjeta lista-ventas">
+                {vs.map((v) => (
+                  <li key={v.id}>
+                    <button className={`venta-fila ${v.anulada ? 'anulada' : ''}`} onClick={() => setDetalle(v)}>
+                      <span className="venta-texto">
+                        <strong>
+                          #{v.numero} {v.cliente ? `· ${v.cliente}` : ''}
+                        </strong>
+                        <span className="sutil">
+                          {v.venta_items.map((i) => (i.cantidad > 1 ? `${i.cantidad}× ` : '') + i.descripcion).join(', ')}
+                        </span>
+                      </span>
+                      <span className="venta-lado">
+                        <strong>{cop(v.total)}</strong>
+                        <span className="sutil">{v.anulada ? 'Anulada' : nombreMetodo(v.metodo_pago)}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </>
+      )}
 
       <Hoja titulo={detalle ? `Venta #${detalle.numero}` : ''} abierta={!!detalle} onCerrar={cerrar}>
         {detalle && (
