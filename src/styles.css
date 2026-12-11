@@ -5532,3 +5532,33 @@ body.con-barra-compra .cat-wa-flotante {
     grid-column: 1 / -1;
   }
 }
+
+/* ---------- Productos: tallas en la tarjeta ---------- */
+.tallas-producto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.talla-mini {
+  min-width: 28px;
+  padding: 1px 6px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-align: center;
+  line-height: 1.5;
+}
+.talla-mini.agotada {
+  color: var(--texto-2);
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.talla-mini.falta {
+  border-color: transparent;
+  background: var(--aviso-suave);
+  color: var(--aviso);
+}
+.texto-aviso {
+  color: var(--aviso);
+}

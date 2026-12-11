@@ -4,7 +4,7 @@ import { supabase, datos, mensajeError } from '../lib/supabase'
 import { useAvisar } from '../lib/aviso'
 import { useCarga } from '../lib/hooks'
 import { useAjustes } from '../lib/sesion'
-import { cop, porcentajeRebaja } from '../lib/format'
+import { cop, ordenTalla, porcentajeRebaja } from '../lib/format'
 import type { ItemInventario, Producto } from '../lib/types'
 import { BotonAccion, CajaError, Cargando, Foto, Vacio } from '../components/Comunes'
 import { Icono } from '../components/Icono'
@@ -14,6 +14,9 @@ interface Fila extends Producto {
   disponible: number
   reservado: number
   variantes: number
+  /** Tallas de la prenda con lo disponible de cada una ("" = variante sin talla). */
+  tallas: { talla: string; disponible: number }[]
+  sinTalla: boolean
 }
 
 function normalizar(s: string) {
@@ -27,22 +30,36 @@ export function Productos() {
   const [marca, setMarca] = useState('')
   const [archivados, setArchivados] = useState(false)
   const [soloSinFoto, setSoloSinFoto] = useState(false)
+  const [soloSinTalla, setSoloSinTalla] = useState(false)
+  const [soloSinMarca, setSoloSinMarca] = useState(false)
 
   const carga = useCarga(async () => {
     const [productos, inv] = await Promise.all([
       supabase.from('productos').select('*').order('nombre'),
-      supabase.from('inventario').select('producto_id, stock, disponible, reservado'),
+      supabase.from('inventario').select('producto_id, talla, stock, disponible, reservado'),
     ])
     const filas = datos(productos) as Producto[]
-    const items = datos(inv) as Pick<ItemInventario, 'producto_id' | 'stock' | 'disponible' | 'reservado'>[]
+    const items = datos(inv) as Pick<ItemInventario, 'producto_id' | 'talla' | 'stock' | 'disponible' | 'reservado'>[]
     return filas.map<Fila>((p) => {
       const vs = items.filter((i) => i.producto_id === p.id)
+      // Misma talla en varios colores: se junta en una sola.
+      const porTalla = new Map<string, number>()
+      for (const v of vs) {
+        const t = (v.talla ?? '').trim()
+        porTalla.set(t, (porTalla.get(t) ?? 0) + Math.max(0, v.disponible))
+      }
+      const tallas = [...porTalla.entries()]
+        .filter(([t]) => t)
+        .map(([talla, disponible]) => ({ talla, disponible }))
+        .sort((a, b) => ordenTalla(a.talla) - ordenTalla(b.talla))
       return {
         ...p,
         stock: vs.reduce((s, v) => s + v.stock, 0),
         disponible: vs.reduce((s, v) => s + v.disponible, 0),
         reservado: vs.reduce((s, v) => s + v.reservado, 0),
         variantes: vs.length,
+        tallas,
+        sinTalla: vs.length === 0 || porTalla.has(''),
       }
     })
   })
@@ -63,16 +80,20 @@ export function Productos() {
       (p) =>
         p.activo !== archivados &&
         (!soloSinFoto || p.fotos.length === 0) &&
+        (!soloSinTalla || p.sinTalla) &&
+        (!soloSinMarca || !p.marca?.trim()) &&
         (!categoria || p.categoria === categoria) &&
         (!marca || p.marca === marca) &&
         (!q || normalizar(`${p.nombre} ${p.categoria ?? ''} ${p.marca ?? ''} ${p.descripcion ?? ''}`).includes(q)),
     )
-  }, [carga.data, busqueda, categoria, marca, archivados, soloSinFoto])
+  }, [carga.data, busqueda, categoria, marca, archivados, soloSinFoto, soloSinTalla, soloSinMarca])
 
   const sinCosto = (carga.data ?? []).filter((p) => p.activo && p.costo === 0).length
   // Solo cuenta si la base de datos ya tiene la actualización 12 (la columna llega aunque esté vacía).
   const sinGenero = (carga.data ?? []).filter((p) => p.activo && 'genero' in p && !p.genero).length
   const sinFoto = (carga.data ?? []).filter((p) => p.activo && p.fotos.length === 0).length
+  const sinTalla = (carga.data ?? []).filter((p) => p.activo === !archivados && p.sinTalla).length
+  const sinMarca = (carga.data ?? []).filter((p) => p.activo === !archivados && !p.marca?.trim()).length
   // Prendas con foto y con unidades disponibles que todavía no se ven en el catálogo.
   const ocultasConFoto = (carga.data ?? []).filter(
     (p) => p.activo && !p.publicado && p.fotos.length > 0 && p.disponible > 0,
@@ -150,6 +171,14 @@ export function Productos() {
             <span>Sin foto</span>
           </label>
           <label className="interruptor">
+            <input type="checkbox" checked={soloSinTalla} onChange={(e) => setSoloSinTalla(e.target.checked)} />
+            <span>Sin talla{sinTalla > 0 && ` (${sinTalla})`}</span>
+          </label>
+          <label className="interruptor">
+            <input type="checkbox" checked={soloSinMarca} onChange={(e) => setSoloSinMarca(e.target.checked)} />
+            <span>Sin marca{sinMarca > 0 && ` (${sinMarca})`}</span>
+          </label>
+          <label className="interruptor">
             <input type="checkbox" checked={archivados} onChange={(e) => setArchivados(e.target.checked)} />
             <span>Archivados</span>
           </label>
@@ -211,7 +240,25 @@ export function Productos() {
             <Foto ruta={p.fotos[0]} alt={p.nombre} className="foto-producto" />
             <div className="tarjeta-producto-info">
               <strong className="nombre-producto">{p.nombre}</strong>
-              {p.marca && <span className="sutil marca-producto">{p.marca}</span>}
+              {p.marca?.trim() ? (
+                <span className="sutil marca-producto">{p.marca}</span>
+              ) : (
+                <span className="marca-producto texto-aviso">Sin marca</span>
+              )}
+              {(p.tallas.length > 0 || p.sinTalla) && (
+                <span className="tallas-producto" aria-label="Tallas">
+                  {p.tallas.map((t) => (
+                    <span
+                      key={t.talla}
+                      className={`talla-mini ${t.disponible === 0 ? 'agotada' : ''}`}
+                      title={t.disponible === 0 ? `${t.talla}: agotada` : `${t.talla}: ${t.disponible} disponible${t.disponible === 1 ? '' : 's'}`}
+                    >
+                      {t.talla}
+                    </span>
+                  ))}
+                  {p.sinTalla && <span className="talla-mini falta">Sin talla</span>}
+                </span>
+              )}
               <span className="precio">
                 {cop(p.precio)}
                 {p.precio_antes && p.precio_antes > p.precio ? (
