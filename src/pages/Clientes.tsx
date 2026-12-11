@@ -9,6 +9,7 @@ import { motivosInteres, tallasDe, urlPrenda } from '../lib/clientes'
 import type { Cliente } from '../lib/types'
 import { BotonAccion, CajaError, Cargando, Dato, Foto, Hoja, Vacio } from '../components/Comunes'
 import { Icono } from '../components/Icono'
+import { DESCUENTO_SOCIO } from '../components/ListaSocios'
 import { nombreMetodo } from '../components/MetodoPago'
 import type { MetodoPago } from '../lib/types'
 
@@ -30,6 +31,7 @@ export function Clientes() {
   const navegar = useNavigate()
   const [busqueda, setBusqueda] = useState('')
   const [nuevo, setNuevo] = useState(false)
+  const [soloSocios, setSoloSocios] = useState(false)
   const cerrar = useCallback(() => setNuevo(false), [])
 
   const carga = useCarga(async () => {
@@ -52,12 +54,13 @@ export function Clientes() {
 
   const visibles = useMemo(() => {
     const q = normalizar(busqueda.trim())
-    const lista = carga.data?.clientes ?? []
+    const lista = (carga.data?.clientes ?? []).filter((c) => !soloSocios || c.socio)
     if (!q) return lista
     return lista.filter((c) =>
       normalizar(`${c.nombre} ${c.telefono ?? ''} ${c.instagram ?? ''} ${c.tallas ?? ''} ${c.intereses ?? ''}`).includes(q),
     )
-  }, [busqueda, carga.data])
+  }, [busqueda, carga.data, soloSocios])
+  const socios = (carga.data?.clientes ?? []).filter((c) => c.socio).length
 
   return (
     <div className="pagina">
@@ -81,6 +84,14 @@ export function Clientes() {
         />
       </div>
 
+      {(socios > 0 || soloSocios) && (
+        <div className="chips">
+          <button className={`chip ${soloSocios ? 'chip-activo' : ''}`} onClick={() => setSoloSocios(!soloSocios)}>
+            Solo socios ({socios})
+          </button>
+        </div>
+      )}
+
       {carga.error && <CajaError mensaje={carga.error} reintentar={carga.recargar} />}
       {carga.cargando && !carga.data && <Cargando />}
       {carga.data && visibles.length === 0 && (
@@ -99,7 +110,10 @@ export function Clientes() {
               <Link to={`/clientes/${c.id}`} className="venta-fila">
                 <span className="avatar">{c.nombre.trim().charAt(0).toUpperCase()}</span>
                 <span className="venta-texto">
-                  <strong>{c.nombre}</strong>
+                  <strong>
+                    {c.nombre}
+                    {c.socio && <span className="etiqueta etiqueta-socio">Socio · {c.descuento_socio ?? DESCUENTO_SOCIO} %</span>}
+                  </strong>
                   <span className="sutil">
                     {[c.telefono, c.tallas && `talla ${c.tallas}`].filter(Boolean).join(' · ') || 'Sin datos de contacto'}
                   </span>
@@ -144,10 +158,14 @@ function FormCliente({ cliente, onGuardado }: { cliente?: Cliente; onGuardado: (
     intereses: cliente?.intereses ?? '',
     notas: cliente?.notas ?? '',
     avisar: cliente?.avisar ?? true,
+    socio: cliente?.socio ?? false,
+    descuento: String(cliente?.descuento_socio ?? DESCUENTO_SOCIO),
   })
 
   const guardar = async () => {
     if (!f.nombre.trim()) return avisar('Escribe el nombre', 'error')
+    const descuento = Math.round(Number(f.descuento))
+    if (f.socio && !(descuento >= 1 && descuento <= 90)) return avisar('El descuento del socio va de 1 a 90 %', 'error')
     const fila = {
       nombre: f.nombre.trim(),
       telefono: f.telefono.trim() || null,
@@ -156,6 +174,8 @@ function FormCliente({ cliente, onGuardado }: { cliente?: Cliente; onGuardado: (
       intereses: f.intereses.trim() || null,
       notas: f.notas.trim() || null,
       avisar: f.avisar,
+      // Los campos de socio solo se envían si la base de datos ya los tiene (actualización 17) o si se marcó como socio.
+      ...(f.socio || cliente?.socio !== undefined ? { socio: f.socio, descuento_socio: f.socio ? descuento : null } : {}),
     }
     try {
       if (cliente) {
@@ -193,6 +213,26 @@ function FormCliente({ cliente, onGuardado }: { cliente?: Cliente; onGuardado: (
         <input type="checkbox" checked={f.avisar} onChange={(e) => setF({ ...f, avisar: e.target.checked })} />
         <span>Avisarle cuando llegue algo de su talla</span>
       </label>
+      <label className="interruptor">
+        <input type="checkbox" checked={f.socio} onChange={(e) => setF({ ...f, socio: e.target.checked })} />
+        <span>Es socio (revendedor): compra con descuento</span>
+      </label>
+      {f.socio && (
+        <label className="campo campo-socio">
+          <span>Descuento del socio</span>
+          <span className="socios-porcentaje-caja">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={90}
+              value={f.descuento}
+              onChange={(e) => setF({ ...f, descuento: e.target.value })}
+            />
+            %
+          </span>
+        </label>
+      )}
       <BotonAccion className="btn btn-primario btn-bloque" onClick={guardar}>
         {cliente ? 'Guardar cambios' : 'Crear cliente'}
       </BotonAccion>
@@ -329,6 +369,7 @@ export function ClienteDetalle() {
           <Icono nombre="atras" />
         </Link>
         <h1>{cliente.nombre}</h1>
+        {cliente.socio && <span className="etiqueta etiqueta-socio">Socio · {cliente.descuento_socio ?? DESCUENTO_SOCIO} %</span>}
         <button className="btn btn-sm" onClick={() => setEditando(true)}>
           Editar
         </button>
@@ -356,6 +397,12 @@ export function ClienteDetalle() {
           </a>
         )}
       </div>
+
+      {cliente.socio && (
+        <Link to={`/vender?socio=${cliente.id}`} className="btn btn-primario btn-bloque">
+          <Icono nombre="vender" /> Venderle a precio socio (−{cliente.descuento_socio ?? DESCUENTO_SOCIO} %)
+        </Link>
+      )}
 
       <div className="datos">
         <Dato etiqueta="Ha comprado" valor={cop(total)} nota={`${compras.length} compras · ${prendas} prendas`} />

@@ -6082,3 +6082,42 @@ body.con-barra-compra .cat-wa-flotante {
 .socios-hoja .revista-hoja-pie {
   margin-top: auto;
 }
+/* Socios (revendedores) */
+.etiqueta-socio {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--aviso-suave);
+  color: var(--aviso);
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.titulo-pagina .etiqueta-socio {
+  margin-left: 0;
+}
+.campo-socio {
+  margin-top: -4px;
+}
+.venta-socio {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.venta-socio-resumen {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--borde);
+  color: var(--texto-2);
+}
+.venta-socio-resumen span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.venta-socio-resumen strong {
+  color: var(--texto);
+}

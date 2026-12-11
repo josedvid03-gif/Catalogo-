@@ -174,4 +174,7 @@ export interface Cliente {
   notas: string | null
   avisar: boolean
   created_at: string
+  /** Solo existen con la actualización 17 de la base de datos. */
+  socio?: boolean
+  descuento_socio?: number | null
 }

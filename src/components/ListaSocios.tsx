@@ -12,6 +12,9 @@ const CUPO_HOJA = 13
 const PESO_SECCION = 0.6
 const PESO_TOTALES = 1.6
 
+/** Descuento para socios cuando no se ha puesto otro. */
+export const DESCUENTO_SOCIO = 30
+
 /** Precio para el socio: precio al público menos el descuento, redondeado a miles si se pide. */
 export function precioSocio(precio: number, descuento: number, redondear: boolean): number {
   const v = precio * (1 - descuento / 100)

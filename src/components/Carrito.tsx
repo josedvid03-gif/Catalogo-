@@ -22,9 +22,12 @@ export function itemsParaRPC(lineas: LineaCarrito[]) {
 export function Carrito({
   lineas,
   setLineas,
+  precioDe,
 }: {
   lineas: LineaCarrito[]
   setLineas: (f: (l: LineaCarrito[]) => LineaCarrito[]) => void
+  /** Precio con el que entra cada prenda (p. ej. precio de socio). Por defecto, el precio de la prenda. */
+  precioDe?: (item: ItemInventario) => number
 }) {
   const [busqueda, setBusqueda] = useState('')
   const inv = useCarga(async () =>
@@ -59,7 +62,7 @@ export function Carrito({
           l.item.id === item.id ? { ...l, cantidad: Math.min(l.cantidad + 1, item.disponible) } : l,
         )
       }
-      return [...ls, { item, cantidad: 1, precio: item.precio }]
+      return [...ls, { item, cantidad: 1, precio: precioDe ? precioDe(item) : item.precio }]
     })
     setBusqueda('')
   }
