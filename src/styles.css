@@ -5913,3 +5913,172 @@ body.con-barra-compra .cat-wa-flotante {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+/* Lista de precios para socios: tabla en hojas A4. */
+.socios-opciones {
+  align-items: flex-end;
+}
+.socios-porcentaje {
+  margin: 0;
+}
+.socios-porcentaje-caja {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.socios-porcentaje-caja input {
+  width: 84px;
+  text-align: right;
+}
+.socios-hoja {
+  display: flex;
+  flex-direction: column;
+  gap: 3cqw;
+  padding: 6cqw 6cqw 4.5cqw;
+}
+.socios-cabeza {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4cqw;
+  padding-bottom: 2.4cqw;
+  border-bottom: 0.4cqw solid #15130f;
+}
+.socios-cabeza-marca {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  font: 600 2cqw/1 var(--fuente-titulos);
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: #6b6355;
+}
+.socios-cabeza-marca img {
+  width: 8cqw;
+  height: 8cqw;
+  object-fit: contain;
+}
+.socios-cabeza h2 {
+  font: 700 6.4cqw/1 var(--fuente-titulos);
+  text-transform: uppercase;
+}
+.socios-cabeza-dato {
+  font-size: 2.3cqw;
+}
+.socios-cabeza-dato strong {
+  color: #c4372b;
+}
+.socios-cabeza-nota {
+  font-size: 1.7cqw;
+  line-height: 1.5;
+  color: #6b6355;
+}
+.socios-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1.9cqw;
+}
+.socios-tabla th {
+  padding: 0 1.2cqw 1.2cqw;
+  font-size: 1.5cqw;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-align: right;
+  text-transform: uppercase;
+  color: #6b6355;
+  border-bottom: 0.2cqw solid #15130f;
+}
+.socios-tabla th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.socios-tabla td {
+  height: 8.6cqw;
+  padding: 0.6cqw 1.2cqw;
+  vertical-align: middle;
+  border-bottom: 0.15cqw solid #e4ddd0;
+}
+.socios-tabla .socios-seccion td {
+  height: 5.2cqw;
+  padding: 0 1.6cqw;
+  background: #15130f;
+  color: #efe4cb;
+  font: 700 2.3cqw/1 var(--fuente-titulos);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.socios-seccion span {
+  margin-left: 1cqw;
+  font-size: 1.7cqw;
+  color: #a89d87;
+}
+.socios-tabla td.socios-foto {
+  width: 8cqw;
+  padding-left: 0;
+}
+.socios-foto img {
+  display: block;
+  width: 7.4cqw;
+  height: 7.4cqw;
+  object-fit: cover;
+  background: #f1ece2;
+}
+.socios-prenda-caja {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.4cqw;
+  height: 8.6cqw;
+  max-width: 44cqw;
+}
+.socios-prenda strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 600 2.1cqw/1.15 var(--fuente-titulos);
+  text-transform: uppercase;
+}
+.socios-codigo {
+  font: 600 1.5cqw/1 var(--fuente-titulos);
+  letter-spacing: 0.12em;
+  color: #c4372b;
+}
+.socios-detalle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 1.6cqw;
+  color: #6b6355;
+}
+.socios-num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.socios-tabla td.socios-socio {
+  font-weight: 700;
+  font-size: 2.2cqw;
+}
+.socios-totales {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.6cqw;
+  padding: 2cqw;
+  background: #f1ece2;
+}
+.socios-totales div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8cqw;
+}
+.socios-totales span {
+  font-size: 1.4cqw;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6b6355;
+}
+.socios-totales strong {
+  font: 700 2.6cqw/1 var(--fuente-titulos);
+}
+.socios-hoja .revista-hoja-pie {
+  margin-top: auto;
+}

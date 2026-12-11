@@ -7,8 +7,19 @@ import type { PrendaCatalogo, TiendaCatalogo } from './catalogo/datos'
 import { claveCategoria, plural } from './catalogo/categorias'
 import { CajaError, Cargando, Vacio } from '../components/Comunes'
 import { Icono } from '../components/Icono'
+import { ListaSocios, contarHojasSocios } from '../components/ListaSocios'
 
 type FiltroGenero = '' | 'hombre' | 'mujer'
+type Documento = 'revista' | 'socios'
+
+function leerDescuento(): number {
+  try {
+    const n = Number(localStorage.getItem('socios-descuento'))
+    return n > 0 && n < 100 ? n : 30
+  } catch {
+    return 30
+  }
+}
 
 /** Secciones que van primero, en este orden, cada una con su portada. */
 const SECCIONES_PRINCIPALES = ['pantalon', 'camiseta', 'chaqueta']
@@ -41,6 +52,18 @@ export function Revista() {
   const [conPrecio, setConPrecio] = useState(true)
   const [conMarca, setConMarca] = useState(true)
   const [preparando, setPreparando] = useState(false)
+  const [documento, setDocumento] = useState<Documento>('revista')
+  const [descuento, setDescuentoEstado] = useState(leerDescuento)
+  const [redondear, setRedondear] = useState(true)
+  const setDescuento = (n: number) => {
+    setDescuentoEstado(n)
+    try {
+      if (n > 0 && n < 100) localStorage.setItem('socios-descuento', String(n))
+    } catch {
+      /* sin almacenamiento: solo dura esta visita */
+    }
+  }
+  const descuentoValido = descuento > 0 && descuento < 100
 
   const carga = useCarga(async () => {
     const r = datos(await supabase.rpc('catalogo_publico')) as { tienda: TiendaCatalogo; productos: PrendaCatalogo[] }
@@ -55,11 +78,12 @@ export function Revista() {
   const tienda = carga.data?.tienda
   useEffect(() => {
     const antes = document.title
-    document.title = [titulo.trim() || 'Catálogo', conMarca ? tienda?.nombre?.replace(/_/g, ' ') : ''].filter(Boolean).join(' · ')
+    const nombre = documento === 'socios' ? 'Lista de precios socios' : titulo.trim() || 'Catálogo'
+    document.title = [nombre, conMarca ? tienda?.nombre?.replace(/_/g, ' ') : ''].filter(Boolean).join(' · ')
     return () => {
       document.title = antes
     }
-  }, [titulo, conMarca, tienda?.nombre])
+  }, [titulo, conMarca, tienda?.nombre, documento])
 
   const disponibles = useMemo(
     () => (carga.data?.productos ?? []).filter((p) => (p.variantes ?? []).some((v) => v.disponible > 0)),
@@ -79,8 +103,8 @@ export function Revista() {
     return [...m.entries()].sort((a, b) => b[1].n - a[1].n)
   }, [disponibles])
 
-  // Prendas agrupadas por categoría (la más grande primero), y en páginas.
-  const paginas = useMemo(() => {
+  // Prendas agrupadas en secciones: Pantalones, Camisetas, Chaquetas y luego el resto.
+  const agrupado = useMemo(() => {
     const lista = disponibles.filter(
       (p) =>
         (!genero || !p.genero || p.genero === genero || p.genero === 'unisex') &&
@@ -115,6 +139,12 @@ export function Revista() {
       })
       secciones.push({ titulo: resto.length === 1 ? prendas[0].cat : secciones.length ? 'Más prendas' : 'Prendas', prendas })
     }
+    return { secciones, lista }
+  }, [disponibles, genero, categoria, categorias])
+
+  // La revista: cada sección en sus hojas.
+  const paginas = useMemo(() => {
+    const { secciones, lista } = agrupado
 
     // Cada sección abre con su portada (la prenda más cara) y sigue con sus hojas.
     const out: Hoja[] = []
@@ -132,7 +162,13 @@ export function Revista() {
       }
     })
     return { paginas: out, total: lista.length, lista }
-  }, [disponibles, genero, categoria, porPagina, categorias])
+  }, [agrupado, porPagina])
+
+  const seccionesSocios = useMemo(
+    () => agrupado.secciones.map((s) => ({ titulo: s.titulo, prendas: s.prendas.map((x) => x.prenda) })),
+    [agrupado],
+  )
+  const hojasTotal = documento === 'socios' ? contarHojasSocios(seccionesSocios) : paginas.paginas.length + 1
 
   // Portada: el pantalón, la chaqueta y la camiseta más caros (el precio no se imprime).
   // El pantalón va en el recuadro alto; si falta alguna categoría, se completa con lo más caro.
@@ -180,15 +216,67 @@ export function Revista() {
         <h1>Catálogo para revendedores</h1>
       </div>
 
+      <div className="pestanas no-imprimir" role="tablist" aria-label="Documento">
+        <button
+          role="tab"
+          aria-selected={documento === 'revista'}
+          className={documento === 'revista' ? 'activa' : ''}
+          onClick={() => setDocumento('revista')}
+        >
+          Catálogo sin precios
+        </button>
+        <button
+          role="tab"
+          aria-selected={documento === 'socios'}
+          className={documento === 'socios' ? 'activa' : ''}
+          onClick={() => setDocumento('socios')}
+        >
+          Precios socios
+        </button>
+      </div>
+
       <section className="tarjeta no-imprimir revista-opciones">
-        <p className="sutil">
-          Revista sin precios con las prendas disponibles hoy. Cada prenda lleva un código (AF-…): el revendedor te pide por
-          código y talla, y tú lo buscas en Productos.
-        </p>
-        <label className="campo">
-          <span>Título de la portada</span>
-          <input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={40} />
-        </label>
+        {documento === 'revista' ? (
+          <>
+            <p className="sutil">
+              Revista sin precios con las prendas disponibles hoy. Cada prenda lleva un código (AF-…): el revendedor te pide por
+              código y talla, y tú lo buscas en Productos.
+            </p>
+            <label className="campo">
+              <span>Título de la portada</span>
+              <input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={40} />
+            </label>
+          </>
+        ) : (
+          <>
+            <p className="sutil">
+              Lista solo para tus socios: precio al público (sugerido), precio para el socio con el descuento y lo que gana por
+              prenda. Usa los mismos códigos y el mismo orden del catálogo.
+            </p>
+            <div className="fila-filtros socios-opciones">
+              <label className="campo socios-porcentaje">
+                <span>Descuento para socios</span>
+                <span className="socios-porcentaje-caja">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={1}
+                    max={90}
+                    step={1}
+                    value={Number.isNaN(descuento) ? '' : descuento}
+                    onChange={(e) => setDescuento(e.target.valueAsNumber)}
+                  />
+                  %
+                </span>
+              </label>
+              <label className="interruptor">
+                <input type="checkbox" checked={redondear} onChange={(e) => setRedondear(e.target.checked)} />
+                <span>Redondear a miles</span>
+              </label>
+            </div>
+            {!descuentoValido && <p className="texto-aviso">Escribe un descuento entre 1 y 90 %.</p>}
+          </>
+        )}
         <div className="fila-filtros">
           <select value={genero} onChange={(e) => setGenero(e.target.value as FiltroGenero)} aria-label="Género">
             <option value="">Hombre y mujer</option>
@@ -203,32 +291,40 @@ export function Revista() {
               </option>
             ))}
           </select>
-          <select
-            value={porPagina}
-            onChange={(e) => setPorPagina(Number(e.target.value) as 4 | 6)}
-            aria-label="Prendas por página"
-          >
-            <option value={4}>4 prendas por página</option>
-            <option value={6}>6 prendas por página</option>
-          </select>
+          {documento === 'revista' && (
+            <select
+              value={porPagina}
+              onChange={(e) => setPorPagina(Number(e.target.value) as 4 | 6)}
+              aria-label="Prendas por página"
+            >
+              <option value={4}>4 prendas por página</option>
+              <option value={6}>6 prendas por página</option>
+            </select>
+          )}
         </div>
         <div className="fila-filtros">
-          <label className="interruptor">
-            <input type="checkbox" checked={conPrecio} onChange={(e) => setConPrecio(e.target.checked)} />
-            <span>Espacio para escribir el precio</span>
-          </label>
+          {documento === 'revista' && (
+            <label className="interruptor">
+              <input type="checkbox" checked={conPrecio} onChange={(e) => setConPrecio(e.target.checked)} />
+              <span>Espacio para escribir el precio</span>
+            </label>
+          )}
           <label className="interruptor">
             <input type="checkbox" checked={conMarca} onChange={(e) => setConMarca(e.target.checked)} />
             <span>Logo y nombre de {tienda?.nombre ?? 'la tienda'}</span>
           </label>
         </div>
         <div className="revista-descargar">
-          <button className="btn btn-primario" onClick={descargar} disabled={!paginas.total || preparando}>
+          <button
+            className="btn btn-primario"
+            onClick={descargar}
+            disabled={!paginas.total || preparando || (documento === 'socios' && !descuentoValido)}
+          >
             <Icono nombre="descargar" /> {preparando ? 'Preparando fotos…' : 'Descargar PDF'}
           </button>
           <span className="sutil">
-            {paginas.total} prenda{paginas.total === 1 ? '' : 's'} · {paginas.paginas.length + 1} página
-            {paginas.paginas.length ? 's' : ''}. En la ventana que se abre, elige <strong>Guardar como PDF</strong>.
+            {paginas.total} prenda{paginas.total === 1 ? '' : 's'} · {hojasTotal} página{hojasTotal === 1 ? '' : 's'}. En la
+            ventana que se abre, elige <strong>Guardar como PDF</strong>.
           </span>
         </div>
       </section>
@@ -237,6 +333,18 @@ export function Revista() {
         <Cargando />
       ) : paginas.total === 0 ? (
         <Vacio icono="prendas">No hay prendas disponibles con esos filtros.</Vacio>
+      ) : documento === 'socios' ? (
+        descuentoValido && (
+          <div className="revista">
+            <ListaSocios
+              secciones={seccionesSocios}
+              descuento={descuento}
+              redondear={redondear}
+              tienda={conMarca && tienda?.nombre ? tienda.nombre.replace(/_/g, ' ') : null}
+              hoy={hoy}
+            />
+          </div>
+        )
       ) : (
         <div className="revista">
           <section className="revista-pagina revista-portada">
