@@ -5522,3 +5522,13 @@ body.con-barra-compra .cat-wa-flotante {
 .tablero-tabla-meses tr.activa td {
   background: var(--superficie-2);
 }
+.tablero-tabla-meses tfoot th,
+.tablero-tabla-meses tfoot td {
+  border-top: 2px solid var(--texto);
+  font-weight: 700;
+}
+@media (max-width: 759px) {
+  .tablero-totales > :first-child {
+    grid-column: 1 / -1;
+  }
+}

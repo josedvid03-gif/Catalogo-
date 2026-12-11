@@ -615,11 +615,26 @@ function MesAMes({
   mejor: MesHistoria
 }) {
   const max = Math.max(1, ...historia.map((h) => h.vendido))
+  const total = historia.reduce(
+    (s, h) => ({ vendido: s.vendido + h.vendido, neta: s.neta + h.neta, prendas: s.prendas + h.prendas }),
+    { vendido: 0, neta: 0, prendas: 0 },
+  )
+  const rango = `${mesTabla(historia[0].mes)} – ${mesTabla(historia[historia.length - 1].mes)}`
   return (
     <section className="tarjeta">
       <h2>Mes a mes</h2>
+      <div className="datos tablero-datos tablero-totales">
+        <Dato etiqueta={`Total vendido en ${historia.length} meses`} valor={cop(total.vendido)} nota={rango} />
+        <Dato
+          etiqueta="Ganancia neta total"
+          valor={cop(total.neta)}
+          tono={total.neta >= 0 ? 'bien' : 'mal'}
+          nota="Ventas − costo − gastos"
+        />
+        <Dato etiqueta="Prendas vendidas" valor={num(total.prendas)} nota={rango} />
+      </div>
       <p className="sutil">
-        Total vendido en los últimos {historia.length} meses
+        Últimos {historia.length} meses
         {promedio > 0 && (
           <>
             {' '}
@@ -670,6 +685,20 @@ function MesAMes({
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr>
+              <th>Total</th>
+              <td>
+                <strong>{cop(total.vendido)}</strong>
+              </td>
+              <td>
+                <strong>{num(total.prendas)}</strong>
+              </td>
+              <td>
+                <strong className={total.neta < 0 ? 'tono-mal' : ''}>{cop(total.neta)}</strong>
+              </td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </section>
