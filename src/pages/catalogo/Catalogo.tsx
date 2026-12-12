@@ -426,8 +426,9 @@ function FranjaEnvioGratis() {
   return (
     <Link to="/catalogo/envios-y-cambios" className="cat-franja">
       <Icono nombre="camion" tam={16} />
+      <span className="cat-franja-gratis">Envío gratis</span>
       <span>
-        Envío gratis en compras de más de <strong>{cop(ENVIO_GRATIS_DESDE)}</strong>
+        en compras de más de <strong>{cop(ENVIO_GRATIS_DESDE)}</strong>
       </span>
     </Link>
   )
