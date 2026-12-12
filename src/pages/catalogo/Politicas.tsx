@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { cop } from '../../lib/format'
-import { DIAS_CAMBIO, DIAS_TRANSITO, ENVIO_BOGOTA, ENVIO_MAXIMO, ponerCanonica } from '../../lib/dominio'
+import { DIAS_CAMBIO, DIAS_TRANSITO, ENVIO_BOGOTA, ENVIO_GRATIS_DESDE, ENVIO_MAXIMO, ponerCanonica } from '../../lib/dominio'
 import { Cargando } from '../../components/Comunes'
 import { useCatalogo } from './datos'
 
@@ -30,6 +30,9 @@ export function PoliticasPagina() {
         <div>
           <h2>Costo del envío</h2>
           <ul>
+            <li>
+              <strong>Gratis en compras de más de {cop(ENVIO_GRATIS_DESDE)}</strong>.
+            </li>
             <li>
               Bogotá: <strong>{cop(ENVIO_BOGOTA)}</strong>
             </li>

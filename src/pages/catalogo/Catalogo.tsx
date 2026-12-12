@@ -5,6 +5,7 @@ import { cop, enlaceWhatsapp, ocultarNombre, ordenTalla } from '../../lib/format
 import { CajaError, Cantidad, Cargando, Hoja } from '../../components/Comunes'
 import { Icono } from '../../components/Icono'
 import { useAvisar } from '../../lib/aviso'
+import { ENVIO_GRATIS_DESDE, conEnvioGratis } from '../../lib/dominio'
 import {
   ProveedorCatalogo,
   descuento,
@@ -128,6 +129,7 @@ function MarcoInterno() {
 
   return (
     <div className="cat">
+      <FranjaEnvioGratis />
       <header className="cat-barra">
         <div className="cat-barra-fila">
           <div className="cat-barra-lado">
@@ -416,6 +418,48 @@ function PieCatalogo() {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Envío gratis                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Franja de arriba del catálogo con la promoción de envío gratis. */
+function FranjaEnvioGratis() {
+  return (
+    <Link to="/catalogo/envios-y-cambios" className="cat-franja">
+      <Icono nombre="camion" tam={16} />
+      <span>
+        Envío gratis en compras de más de <strong>{cop(ENVIO_GRATIS_DESDE)}</strong>
+      </span>
+    </Link>
+  )
+}
+
+/** En el pedido: cuánto lleva y si ya tiene envío gratis. */
+function ProgresoEnvio({ total }: { total: number }) {
+  if (conEnvioGratis(total)) {
+    return (
+      <div className="cat-envio-progreso cat-envio-listo">
+        <Icono nombre="camion" tam={18} />
+        <span>
+          <strong>¡Tu envío es gratis!</strong> Tu compra supera {cop(ENVIO_GRATIS_DESDE)}.
+        </span>
+      </div>
+    )
+  }
+  return (
+    <div className="cat-envio-progreso">
+      <span>
+        <Icono nombre="camion" tam={18} /> Supera <strong>{cop(ENVIO_GRATIS_DESDE)}</strong> y tu envío es gratis. Llevas{' '}
+        {cop(total)}.
+      </span>
+      <span className="cat-envio-barra" aria-hidden="true">
+        <i style={{ width: `${Math.min(100, (total / ENVIO_GRATIS_DESDE) * 100)}%` }} />
+      </span>
+      <span className="sutil">Si no, el valor del envío te lo confirmamos por WhatsApp.</span>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
 /*  Pedido (bolsa)                                                     */
 /* ------------------------------------------------------------------ */
 
@@ -452,6 +496,7 @@ function Pedido() {
   const unidades = pedido.reduce((s, l) => s + l.cantidad, 0)
   const pago = tienda?.pago
   const envio = d.entrega === 'envio'
+  const gratis = envio && conEnvioGratis(total)
 
   useEffect(() => {
     try {
@@ -479,7 +524,7 @@ function Pedido() {
           } — ${cop(l.precio * l.cantidad)}\n  ${urlPrendaPublica(l.productoId)}`,
       ),
       '',
-      `*Total: ${cop(total)}* (${unidades} prenda${unidades === 1 ? '' : 's'})${envio ? ' + envío' : ''}`,
+      `*Total: ${cop(total)}* (${unidades} prenda${unidades === 1 ? '' : 's'})${gratis ? ' · 🚚 Envío gratis' : envio ? ' + envío' : ''}`,
       '',
       envio ? '📦 *Datos de envío*' : '🛍️ *Recojo en persona*',
       `Nombre: ${d.nombre.trim()}`,
@@ -494,8 +539,8 @@ function Pedido() {
         : []),
       '',
       pago?.nequi
-        ? `💳 Pago por Nequi. Apenas me confirmes disponibilidad${envio ? ' y el valor del envío' : ''}, pago y te envío el comprobante.`
-        : `Quedo atento${envio ? ' al valor del envío y' : ''} a la forma de pago.`,
+        ? `💳 Pago por Nequi. Apenas me confirmes disponibilidad${envio && !gratis ? ' y el valor del envío' : ''}, pago y te envío el comprobante.`
+        : `Quedo atento${envio && !gratis ? ' al valor del envío y' : ''} a la forma de pago.`,
     ].join('\n')
 
   const enviar = () => {
@@ -580,7 +625,7 @@ function Pedido() {
             <span>Total</span>
             <span>{cop(total)}</span>
           </div>
-          {envio && <p className="sutil">+ valor del envío, que te confirmamos por WhatsApp.</p>}
+          {envio && <ProgresoEnvio total={total} />}
 
           <section className="cat-form">
             <span className="cat-etiqueta">¿Cómo lo recibes?</span>
@@ -621,7 +666,7 @@ function Pedido() {
               <span className="cat-etiqueta">Cómo pagar</span>
               <ol className="cat-pasos">
                 <li>Envía tu pedido por WhatsApp.</li>
-                <li>Te confirmamos disponibilidad{envio ? ' y el valor del envío' : ''}.</li>
+                <li>Te confirmamos disponibilidad{envio && !gratis ? ' y el valor del envío' : ''}.</li>
                 <li>Pagas y nos envías el comprobante.</li>
               </ol>
               {pago.nequi && (
@@ -968,6 +1013,11 @@ export function TarjetaPrenda({ prenda: p }: { prenda: PrendaCatalogo }) {
           <div className="cat-sin-foto">
             <img src="/logo-128.png" alt="" width="56" height="56" />
           </div>
+        )}
+        {conEnvioGratis(p.precio) && (
+          <span className="cat-envio-gratis">
+            <Icono nombre="camion" tam={14} /> Envío gratis
+          </span>
         )}
         <div className="cat-insignias">
           {d > 0 && <span className="cat-insignia cat-insignia-rebaja">-{d}%</span>}

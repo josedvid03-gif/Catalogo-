@@ -11,6 +11,9 @@ const PUBLICO = 'https://www.almafuerte.co'
 
 /** Envío y cambios, como aparecen en Ajustes del catálogo (para Google). Igual que en
  * src/lib/dominio.ts. */
+/** Envío gratis en compras de más de este valor (igual que en src/lib/dominio.ts). */
+const ENVIO_GRATIS_DESDE = 200000
+
 const ENVIO_Y_CAMBIOS = {
   shippingDetails: [
     // Bogotá: precio fijo.
@@ -45,6 +48,15 @@ const ENVIO_Y_CAMBIOS = {
     returnFees: 'https://schema.org/FreeReturn',
     refundType: 'https://schema.org/ExchangeRefund',
   },
+}
+
+/** Si la prenda sola ya tiene envío gratis, el envío vale 0 para Google. */
+function envioYCambios(precio) {
+  if (!(precio > ENVIO_GRATIS_DESDE)) return ENVIO_Y_CAMBIOS
+  return {
+    ...ENVIO_Y_CAMBIOS,
+    shippingDetails: ENVIO_Y_CAMBIOS.shippingDetails.map((d) => ({ ...d, shippingRate: { ...d.shippingRate, value: 0 } })),
+  }
 }
 
 const escapar = (s) =>
@@ -152,7 +164,7 @@ export default async function handler(req) {
           availability: 'https://schema.org/InStock',
           itemCondition: 'https://schema.org/NewCondition',
           seller: { '@type': 'Organization', name: 'Alma Fuerte' },
-          ...ENVIO_Y_CAMBIOS,
+          ...envioYCambios(p.precio),
         },
       }
       // "<" escapado para que el texto de la prenda no pueda cerrar la etiqueta. Con el mismo id

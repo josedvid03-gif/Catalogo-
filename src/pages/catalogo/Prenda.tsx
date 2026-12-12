@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { fotoResponsive, urlFoto } from '../../lib/supabase'
-import { ENVIO_Y_CAMBIOS, PUBLICO, opinionesGoogle, ponerCanonica, ponerDatosGoogle } from '../../lib/dominio'
+import { ENVIO_GRATIS_DESDE, conEnvioGratis, envioYCambios, PUBLICO, opinionesGoogle, ponerCanonica, ponerDatosGoogle } from '../../lib/dominio'
 import { claveCategoria } from './categorias'
 import { cop, enlaceWhatsapp, ordenTalla, varianteTexto } from '../../lib/format'
 import { useAvisar } from '../../lib/aviso'
@@ -75,7 +75,7 @@ export function PrendaPublica() {
         availability: 'https://schema.org/InStock',
         itemCondition: 'https://schema.org/NewCondition',
         seller: { '@type': 'Organization', name: 'Alma Fuerte' },
-        ...ENVIO_Y_CAMBIOS,
+        ...envioYCambios(p.precio),
       },
     })
     return () => ponerDatosGoogle(null)
@@ -268,6 +268,16 @@ export function PrendaPublica() {
                 <s>{cop(p.precio_antes!)}</s>
                 <span className="cat-ahorro">Ahorras {cop(p.precio_antes! - p.precio)}</span>
               </>
+            )}
+          </p>
+          <p className={`cat-envio-linea ${conEnvioGratis(p.precio) ? 'cat-envio-linea-gratis' : ''}`}>
+            <Icono nombre="camion" tam={18} />
+            {conEnvioGratis(p.precio) ? (
+              <span>
+                <strong>Envío gratis</strong> con esta prenda
+              </span>
+            ) : (
+              <span>Envío gratis en compras de más de {cop(ENVIO_GRATIS_DESDE)}</span>
             )}
           </p>
 

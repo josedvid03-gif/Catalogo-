@@ -28,6 +28,9 @@ export function ponerCanonica(ruta: string) {
  * la ciudad: se publica el máximo. */
 export const ENVIO_BOGOTA = 12000
 export const ENVIO_MAXIMO = 20000
+/** Envío gratis en compras de más de este valor (también se marca en cada prenda que lo supera). */
+export const ENVIO_GRATIS_DESDE = 200000
+export const conEnvioGratis = (monto: number) => monto > ENVIO_GRATIS_DESDE
 /** Días hábiles que tarda en llegar y días para cambiar la talla. */
 export const DIAS_TRANSITO = [2, 5] as const
 export const DIAS_CAMBIO = 5
@@ -69,6 +72,15 @@ export const ENVIO_Y_CAMBIOS = {
     returnFees: 'https://schema.org/FreeReturn',
     refundType: 'https://schema.org/ExchangeRefund',
   },
+}
+
+/** Envío y cambios de una prenda para Google: si la prenda sola ya tiene envío gratis, el envío vale 0. */
+export function envioYCambios(precio: number) {
+  if (!conEnvioGratis(precio)) return ENVIO_Y_CAMBIOS
+  return {
+    ...ENVIO_Y_CAMBIOS,
+    shippingDetails: ENVIO_Y_CAMBIOS.shippingDetails.map((d) => ({ ...d, shippingRate: { ...d.shippingRate, value: 0 } })),
+  }
 }
 
 /** Datos de la página para Google (precio, marca, fotos…). `null` los quita. */
