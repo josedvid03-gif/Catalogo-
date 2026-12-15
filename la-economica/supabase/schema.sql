@@ -483,6 +483,15 @@ begin
   if not found then
     select * into p from public.pedidos where id = p_pedido;
   end if;
+  -- Entregó la última del día: deja de compartir su ubicación.
+  if p_estado = 'entregado' and not exists (
+    select 1 from public.pedidos q
+    where q.conductor_id = c.id
+      and q.estado in ('confirmado', 'preparando', 'en_camino')
+      and (q.entrega at time zone 'America/Bogota')::date = (now() at time zone 'America/Bogota')::date
+  ) then
+    delete from public.conductores_ubicacion where conductor_id = c.id;
+  end if;
   return json_build_object('id', p.id, 'estado', p.estado, 'entregado_at', p.entregado_at);
 end;
 $$;
@@ -528,6 +537,58 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+--  Ubicación en vivo del conductor. La manda su página mientras está
+--  abierta y solo si le quedan entregas hoy (al entregar la última se
+--  borra). El equipo la ve en Rutas; el cliente solo ve a cuántos km va,
+--  nunca el punto exacto.
+-- ---------------------------------------------------------------------
+create table if not exists public.conductores_ubicacion (
+  conductor_id uuid primary key references public.conductores(id) on delete cascade,
+  lat          double precision not null check (lat between -90 and 90),
+  lng          double precision not null check (lng between -180 and 180),
+  precision_m  integer,
+  at           timestamptz not null default now()
+);
+
+create or replace function public.conductor_ubicacion(p_token text, p_lat double precision, p_lng double precision, p_precision double precision default null)
+returns json
+language plpgsql volatile security definer
+set search_path = public
+as $$
+declare
+  c public.conductores;
+  ultima timestamptz;
+begin
+  select * into c from public.conductores
+  where token = p_token and activo and length(coalesce(p_token, '')) >= 32;
+  if not found then
+    raise exception 'Este enlace ya no sirve. Pide uno nuevo a la lechonería.' using errcode = 'P0001';
+  end if;
+  if not exists (
+    select 1 from public.pedidos q
+    where q.conductor_id = c.id
+      and q.estado in ('confirmado', 'preparando', 'en_camino')
+      and (q.entrega at time zone 'America/Bogota')::date = (now() at time zone 'America/Bogota')::date
+  ) then
+    delete from public.conductores_ubicacion where conductor_id = c.id;
+    return json_build_object('compartiendo', false);
+  end if;
+  if p_lat is null or p_lng is null or p_lat not between -90 and 90 or p_lng not between -180 and 180 then
+    raise exception 'Ubicación no válida' using errcode = 'P0001';
+  end if;
+  select at into ultima from public.conductores_ubicacion where conductor_id = c.id;
+  if ultima is not null and ultima > now() - interval '5 seconds' then
+    return json_build_object('compartiendo', true);
+  end if;
+  insert into public.conductores_ubicacion (conductor_id, lat, lng, precision_m, at)
+  values (c.id, p_lat, p_lng, least(round(p_precision), 100000)::integer, now())
+  on conflict (conductor_id) do update
+    set lat = excluded.lat, lng = excluded.lng, precision_m = excluded.precision_m, at = excluded.at;
+  return json_build_object('compartiendo', true);
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 --  Fase 4 · Seguimiento: el cliente ve cómo va su pedido con su código
 --  privado (sin teléfono, sin comprobante, sin datos del conductor salvo
 --  su nombre cuando ya va en camino).
@@ -553,11 +614,25 @@ as $$
     'barrio', p.barrio,
     'nombre', split_part(btrim(p.cliente_nombre), ' ', 1),
     'conductor', case when p.estado in ('en_camino', 'entregado') then split_part(btrim(c.nombre), ' ', 1) end,
+    -- En camino: a cuántos km va el conductor (si su página mandó la ubicación hace menos de 15 min)
+    -- y cuántas entregas tiene antes. Nunca su punto exacto.
+    'conductor_km', case when p.estado = 'en_camino' and p.lat is not null and u.at > now() - interval '15 minutes' then
+      round((2 * 6371 * asin(least(1, sqrt(
+        power(sin(radians(u.lat - p.lat) / 2), 2) +
+        cos(radians(p.lat)) * cos(radians(u.lat)) * power(sin(radians(u.lng - p.lng) / 2), 2)))))::numeric, 1) end,
+    'conductor_visto', case when p.estado = 'en_camino' and u.at > now() - interval '15 minutes' then u.at end,
+    'paradas_antes', case when p.estado = 'en_camino' and p.conductor_id is not null then (
+      select count(*) from public.pedidos q
+      where q.conductor_id = p.conductor_id and q.id <> p.id
+        and q.estado in ('confirmado', 'preparando', 'en_camino')
+        and (q.entrega at time zone 'America/Bogota')::date = (p.entrega at time zone 'America/Bogota')::date
+        and (coalesce(q.orden_ruta, 999), q.entrega) < (coalesce(p.orden_ruta, 999), p.entrega)) end,
     'negocio', a.nombre_negocio,
     'whatsapp_negocio', a.whatsapp)
   from public.pedidos p
   cross join public.ajustes a
   left join public.conductores c on c.id = p.conductor_id
+  left join public.conductores_ubicacion u on u.conductor_id = p.conductor_id
   where a.id = 1
     and length(coalesce(p_codigo, '')) >= 32
     and p.codigo = p_codigo;
@@ -636,7 +711,7 @@ $$;
 
 -- ---------------------------------------------------------------------
 --  Seguridad: el público solo usa info_publica() y crear_pedido(); los
---  conductores, conductor_entregas(), conductor_marcar() y conductor_cobrar() con su enlace;
+--  conductores, conductor_entregas(), conductor_marcar(), conductor_cobrar() y conductor_ubicacion() con su enlace;
 --  el cliente, seguimiento() con el código de su pedido.
 --  El equipo (correos en "equipo") ve y cambia todo desde /admin.
 -- ---------------------------------------------------------------------
@@ -648,12 +723,13 @@ alter table public.avisos_enviados enable row level security;
 alter table public.dias_cerrados enable row level security;
 alter table public.conductores enable row level security;
 alter table public.push_suscripciones enable row level security;
+alter table public.conductores_ubicacion enable row level security;
 
 do $$
 declare
   t text;
 begin
-  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos', 'avisos_enviados', 'dias_cerrados', 'conductores', 'push_suscripciones']
+  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos', 'avisos_enviados', 'dias_cerrados', 'conductores', 'push_suscripciones', 'conductores_ubicacion']
   loop
     execute format('drop policy if exists "solo equipo" on public.%I', t);
     execute format(
@@ -676,6 +752,7 @@ grant execute on function public.conductor_marcar(text, uuid, text) to anon;
 grant execute on function public.seguimiento(text) to anon;
 grant execute on function public.conductor_cobrar(text, uuid, text) to anon;
 grant execute on function public.aviso_push(uuid) to anon;
+grant execute on function public.conductor_ubicacion(text, double precision, double precision, double precision) to anon;
 
 -- ---------------------------------------------------------------------
 --  Archivos

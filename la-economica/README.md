@@ -229,3 +229,11 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
   existían quedan como pagados completos.
 - Más adelante: avisos con el celular bloqueado (notificaciones push) y mensajes automáticos con la API de
   WhatsApp de Meta.
+
+## Ubicación en vivo de los conductores
+
+- **Conductor** (`/conductor/<enlace>`): botón «Compartir mi ubicación». Mientras la página está abierta manda su posición (cada 25 s, o antes si se movió más de 80 m) con `conductor_ubicacion()`. Solo se acepta si le quedan entregas hoy; al entregar la última se borra.
+- **Panel → Rutas** (día de hoy): mapa con cada conductor y las entregas que le faltan, «en vivo, hace 1 min» o «sin señal desde…», y a cuánto está de su próxima entrega. Se actualiza cada 15 s.
+- **Cliente** (`/seguimiento/<codigo>`): cuando va en camino ve «Juan está a 2,3 km de tu casa» y cuántas entregas tiene antes. Nunca ve el punto exacto del conductor.
+- Límite: una página web no manda la ubicación con el celular bloqueado o con Waze encima. Para eso, la ubicación en tiempo real de WhatsApp.
+- Requiere volver a correr `supabase/schema.sql` (tabla `conductores_ubicacion`).

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { mensajeError, supabase } from '../lib/supabase'
 import { celularValido, cop, diaColombia, enlaceWhatsapp, fechaLarga, horaTexto, instanteColombia, saldoDe } from '../lib/reglas'
 import { NOMBRE_ESTADO, type EstadoPedido } from '../lib/cocina'
@@ -7,6 +7,8 @@ import {
   type Parada,
 } from '../lib/rutas'
 import { Copiar } from '../components/Comunes'
+
+const MapaConductores = lazy(() => import('../components/MapaConductores'))
 
 const DIA = 86_400_000
 const COLUMNAS =
@@ -125,6 +127,12 @@ export function Rutas() {
   const activos = conductores.filter((c) => c.activo)
   const titulo = fechaLarga(instanteColombia(dia, 12 * 60))
   const manana = diaColombia(Date.now() + DIA)
+  const rutasHoy =
+    dia === hoy
+      ? conductores
+          .filter((c) => porConductor.get(c.id)?.length)
+          .map((c) => ({ id: c.id, nombre: c.nombre, pendientes: (porConductor.get(c.id) ?? []).filter((p) => p.estado !== 'entregado') }))
+      : []
 
   const elegirConductor = (p: ParadaFila) => (
     <select
@@ -166,6 +174,12 @@ export function Rutas() {
         </p>
         {activos.length === 0 && <p className="ok">Agrega tus conductores abajo para poder asignarles las entregas.</p>}
       </div>
+
+      {rutasHoy.some((r) => r.pendientes.length > 0) && (
+        <Suspense fallback={<div className="tarjeta cargando">Cargando mapa…</div>}>
+          <MapaConductores rutas={rutasHoy} />
+        </Suspense>
+      )}
 
       {sinAsignar.length > 0 && (
         <div className="tarjeta ruta sin-asignar">

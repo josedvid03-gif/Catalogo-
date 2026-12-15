@@ -22,6 +22,11 @@ export interface DatosSeguimiento {
   barrio: string | null
   nombre: string
   conductor: string | null
+  /** En camino: a cuántos km va el conductor (si su página mandó la ubicación hace poco). */
+  conductor_km?: number | null
+  conductor_visto?: string | null
+  /** En camino: cuántas entregas tiene el conductor antes de esta. */
+  paradas_antes?: number | null
   negocio: string
   whatsapp_negocio: string | null
 }

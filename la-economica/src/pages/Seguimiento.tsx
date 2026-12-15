@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { configurado, mensajeError, supabase } from '../lib/supabase'
 import { cop, enlaceWhatsapp, fechaHoraLarga, horaTexto, saldoDe } from '../lib/reglas'
 import { codigoValido, mensajeSeguimiento, pasosSeguimiento, type DatosSeguimiento } from '../lib/seguimiento'
+import { textoCercania, textoHace } from '../lib/rastreo'
 
 const ICONO: Record<DatosSeguimiento['estado'], string> = {
   nuevo: '🧾',
@@ -45,16 +46,18 @@ export default function Seguimiento() {
     }
   }, [codigo])
 
+  // En camino se actualiza cada 30 s (para ver acercarse al conductor); si no, cada minuto.
+  const enCamino = datos?.estado === 'en_camino'
   useEffect(() => {
     cargar()
-    const id = setInterval(cargar, 60_000)
+    const id = setInterval(cargar, enCamino ? 30_000 : 60_000)
     const alVolver = () => document.visibilityState === 'visible' && cargar()
     document.addEventListener('visibilitychange', alVolver)
     return () => {
       clearInterval(id)
       document.removeEventListener('visibilitychange', alVolver)
     }
-  }, [cargar])
+  }, [cargar, enCamino])
 
   if (!configurado) return <Marco><p className="caja-error">La página aún no está conectada a la base de datos.</p></Marco>
   if (estado === 'cargando') return <Marco><div className="cargando">Buscando tu pedido…</div></Marco>
@@ -99,6 +102,10 @@ export default function Seguimiento() {
         <h1>{m.titulo}</h1>
         <p>{m.detalle}</p>
       </section>
+
+      {datos.estado === 'en_camino' && (datos.conductor_km != null || datos.paradas_antes != null) && (
+        <Cercania datos={datos} />
+      )}
 
       {!cancelado && (
         <ol className="tarjeta seg-pasos">
@@ -162,6 +169,22 @@ export default function Seguimiento() {
         Hacer otro pedido
       </Link>
     </Marco>
+  )
+}
+
+function Cercania({ datos }: { datos: DatosSeguimiento }) {
+  const km = datos.conductor_km == null ? null : Number(datos.conductor_km)
+  const c = textoCercania(datos.conductor, km, datos.paradas_antes ?? null)
+  return (
+    <section className="tarjeta seg-cercania" aria-live="polite">
+      <div>
+        <strong>{c.titulo}</strong>
+        {c.detalle && <p>{c.detalle}</p>}
+        {datos.conductor_visto && (
+          <p className="sutil">Actualizado {textoHace(Date.parse(datos.ahora) - Date.parse(datos.conductor_visto))}</p>
+        )}
+      </div>
+    </section>
   )
 }
 

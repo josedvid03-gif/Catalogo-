@@ -3161,3 +3161,87 @@ h3 {
   border: 1px solid var(--borde);
   color: var(--marron);
 }
+
+/* ---------- Ubicación en vivo de los conductores ---------- */
+
+.compartir-ubicacion p {
+  margin: 0 0 6px;
+}
+
+.compartir-ubicacion.activo {
+  border-color: #b9e2c8;
+  background: #f1faf4;
+}
+
+.mapa-conductores .mapa {
+  height: 320px;
+  margin-top: 10px;
+}
+
+.lista-conductores-vivo {
+  list-style: none;
+  margin: 12px 0 6px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.92rem;
+}
+
+.pin-conductor-caja {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px 4px 6px;
+  border-radius: 999px;
+  background: var(--marron);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  border: 2px solid #fff;
+}
+
+.pin-conductor-caja span {
+  font-size: 16px;
+}
+
+.pin-conductor-caja.viejo {
+  background: #9a8f86;
+}
+
+.pin-parada span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--rosa);
+  color: var(--marron);
+  font-weight: 700;
+  font-size: 13px;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.seg-cercania {
+  text-align: center;
+  border-color: #b9e2c8;
+  background: #f1faf4;
+}
+
+.seg-cercania strong {
+  font-size: 1.08rem;
+  color: var(--marron);
+}
+
+.seg-cercania p {
+  margin: 2px 0 0;
+}
+
+.en-vivo {
+  color: var(--verde);
+  font-weight: 700;
+}

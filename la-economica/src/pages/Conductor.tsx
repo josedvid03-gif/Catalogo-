@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { configurado, mensajeError, supabase } from '../lib/supabase'
 import { NOMBRE_METODO_SALDO, cop, diaColombia, enlaceWhatsapp, fechaLarga, horaTexto, saldoDe, type MetodoSaldo } from '../lib/reglas'
 import { distanciaKm, enlaceRutaMaps, enlacesParada, punto, queLleva, textoDistancia, type Parada } from '../lib/rutas'
+import { CompartirUbicacion } from '../components/CompartirUbicacion'
 
 interface Entrega extends Parada {
   entregado_at: string | null
@@ -131,6 +132,9 @@ export default function Conductor() {
   }
 
   const pendientes = lista.filter((e) => e.estado !== 'entregado')
+  const pendientesHoy = datos.entregas.some(
+    (e) => diaColombia(Date.parse(e.entrega)) === hoy && ['confirmado', 'preparando', 'en_camino'].includes(e.estado),
+  )
   const ruta = enlaceRutaMaps(pendientes)
   const negocio = datos.negocio || 'La Mejor Lechonería'
   const saldo = (e: Entrega) => (e.total == null ? 0 : saldoDe({ total: e.total, abono: e.abono }))
@@ -146,6 +150,8 @@ export default function Conductor() {
         <p>Tus entregas de {negocio}. Sigue el orden de arriba hacia abajo.</p>
       </section>
       {error && <p className="caja-error">{error}</p>}
+
+      <CompartirUbicacion token={token} pendientes={pendientesHoy} />
 
       <div className="filtros">
         <button className={dia === 'hoy' ? 'sel' : ''} onClick={() => setDia('hoy')}>
