@@ -202,3 +202,197 @@ export async function buscarDireccion(direccion: string, barrio: string): Promis
   }
   return null
 }
+
+// ---------------------------------------------------------------------------
+//  Del punto en el mapa a la dirección: "Calle 80 # 20-15" a partir de las
+//  vías que hay alrededor (OpenStreetMap). Es aproximada: el cliente la revisa.
+// ---------------------------------------------------------------------------
+
+export interface ViaCercana {
+  name: string
+  geometry: { lat: number; lon: number }[]
+}
+
+interface NombreVia {
+  via: TipoVia
+  numero: string
+  sur: boolean
+}
+
+/** "Avenida Carrera 68", "Calle 80A Bis", "Calle 40 Sur" → partes; null para "Avenida El Dorado". */
+export function leerNombreVia(nombre: string): NombreVia | null {
+  const t = nombre
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+  const m = t.match(/^(?:avenida |av\.? )?(calle|carrera|diagonal|transversal) (\d{1,3} ?[a-h]?(?: ?bis)?(?: ?[a-h])?)( sur)?( este)?$/)
+  if (!m) return null
+  const via = (m[1].charAt(0).toUpperCase() + m[1].slice(1)) as TipoVia
+  return { via, numero: limpiarNumero(m[2]), sur: Boolean(m[3]) }
+}
+
+/** Metros entre dos puntos (aproximación plana: sirve para distancias de una cuadra). */
+function metros(a: Punto, b: Punto): number {
+  const dx = (b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180) * 111_320
+  const dy = (b.lat - a.lat) * 110_540
+  return Math.hypot(dx, dy)
+}
+
+/** El punto de una línea (varios tramos) más cercano a p. */
+function proyectar(p: Punto, linea: Punto[]): { punto: Punto; distancia: number } {
+  let mejor = { punto: linea[0], distancia: metros(p, linea[0]) }
+  const k = Math.cos((p.lat * Math.PI) / 180)
+  for (let i = 1; i < linea.length; i++) {
+    const a = linea[i - 1]
+    const b = linea[i]
+    const ax = (a.lng - p.lng) * k
+    const ay = a.lat - p.lat
+    const bx = (b.lng - p.lng) * k
+    const by = b.lat - p.lat
+    const largo = (bx - ax) ** 2 + (by - ay) ** 2
+    const t = largo === 0 ? 0 : Math.max(0, Math.min(1, -(ax * (bx - ax) + ay * (by - ay)) / largo))
+    const q = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }
+    const d = metros(p, q)
+    if (d < mejor.distancia) mejor = { punto: q, distancia: d }
+  }
+  return mejor
+}
+
+/** Punto donde se cortan dos líneas (varios tramos), o null si no se cortan. */
+function cruceDeLineas(a: Punto[], b: Punto[]): Punto | null {
+  for (let i = 1; i < a.length; i++)
+    for (let j = 1; j < b.length; j++) {
+      const p = a[i - 1], r = { lat: a[i].lat - p.lat, lng: a[i].lng - p.lng }
+      const q = b[j - 1], s = { lat: b[j].lat - q.lat, lng: b[j].lng - q.lng }
+      const den = r.lng * s.lat - r.lat * s.lng
+      if (den === 0) continue
+      const t = ((q.lng - p.lng) * s.lat - (q.lat - p.lat) * s.lng) / den
+      const u = ((q.lng - p.lng) * r.lat - (q.lat - p.lat) * r.lng) / den
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return { lat: p.lat + t * r.lat, lng: p.lng + t * r.lng }
+    }
+  return null
+}
+
+/** Orden de los números de vía: 20 < 20A < 20 Bis < 21. */
+function ordenNumero(n: string): number {
+  const m = n.match(/^(\d+)([A-H])?( Bis)?(?: ?([A-H]))?$/)
+  if (!m) return 0
+  const letra = (l?: string) => (l ? l.charCodeAt(0) - 64 : 0)
+  return Number(m[1]) * 1000 + letra(m[2]) * 30 + (m[3] ? 15 : 0) + letra(m[4])
+}
+
+/**
+ * Arma "Calle 80 # 20-15" con las vías cercanas al punto: la vía más cercana es
+ * la principal; la placa es el número de la vía que cruza antes (la de número
+ * menor entre las dos esquinas más cercanas) y los metros hasta esa esquina.
+ */
+export function direccionAproximada(p: Punto, vias: ViaCercana[]): string | null {
+  const grupos = new Map<string, NombreVia & { lineas: Punto[][] }>()
+  for (const v of vias) {
+    const n = leerNombreVia(v.name)
+    if (!n || v.geometry.length < 2) continue
+    const clave = `${n.via}|${n.numero}|${n.sur}`
+    const g = grupos.get(clave) ?? { ...n, lineas: [] }
+    g.lineas.push(v.geometry.map((x) => ({ lat: x.lat, lng: x.lon })))
+    grupos.set(clave, g)
+  }
+  const cerca = (g: { lineas: Punto[][] }, q: Punto) =>
+    g.lineas.map((l) => proyectar(q, l)).reduce((a, b) => (b.distancia < a.distancia ? b : a))
+  let principal: (NombreVia & { lineas: Punto[][] }) | null = null
+  let sobre: { punto: Punto; distancia: number } | null = null
+  for (const g of grupos.values()) {
+    const c = cerca(g, p)
+    if (!sobre || c.distancia < sobre.distancia) {
+      principal = g
+      sobre = c
+    }
+  }
+  if (!principal || !sobre || sobre.distancia > 60) return null
+  const esCalle = principal.via === 'Calle' || principal.via === 'Diagonal'
+  const esquinas: { via: NombreVia; distancia: number }[] = []
+  for (const g of grupos.values()) {
+    const cruza = g.via === 'Calle' || g.via === 'Diagonal' ? !esCalle : esCalle
+    if (!cruza) continue
+    // La esquina: donde se cruzan, o el punto de la principal más cerca de donde llega esta vía.
+    let esquina: { punto: Punto; distancia: number } | null = null
+    for (const l of g.lineas)
+      for (const lp of principal.lineas) {
+        const corte = cruceDeLineas(l, lp)
+        if (corte) {
+          esquina = { punto: corte, distancia: 0 }
+          break
+        }
+        for (const x of l) {
+          const c = proyectar(x, lp)
+          if (!esquina || c.distancia < esquina.distancia) esquina = c
+        }
+      }
+    if (esquina && esquina.distancia <= 20) esquinas.push({ via: g, distancia: metros(sobre.punto, esquina.punto) })
+  }
+  if (!esquinas.length) return null
+  const dos = esquinas.sort((a, b) => a.distancia - b.distancia).slice(0, 2)
+  const cruce = dos.reduce((a, b) => (ordenNumero(b.via.numero) < ordenNumero(a.via.numero) ? b : a))
+  if (cruce.distancia > 150) return null
+  const placa = String(Math.min(99, Math.max(1, Math.round(cruce.distancia)))).padStart(2, '0')
+  const sur = principal.sur ? ' Sur' : cruce.via.sur ? ' Sur' : ''
+  return `${principal.via} ${principal.numero}${principal.sur ? ' Sur' : ''} # ${cruce.via.numero}-${placa}${principal.sur ? '' : sur}`
+}
+
+export interface DireccionDelPunto {
+  direccion: string | null
+  barrio: string | null
+  /** true si la dirección salió de una placa registrada; false si es una estimación. */
+  exacta: boolean
+}
+
+/** Barrio útil de la respuesta de Nominatim (sin "UPZ …" ni la localidad). */
+export function barrioDe(a: Record<string, string | undefined>): string | null {
+  for (const k of ['neighbourhood', 'quarter', 'residential', 'suburb']) {
+    const v = a[k]?.trim()
+    if (v && !/^(upz|localidad|bogot)/i.test(v)) return v
+  }
+  return null
+}
+
+/** Dirección y barrio del punto marcado en el mapa. Nunca falla: si no hay datos, devuelve null. */
+export async function direccionDelPunto(p: Punto): Promise<DireccionDelPunto> {
+  const lat = p.lat.toFixed(6)
+  const lng = p.lng.toFixed(6)
+  const inverso = (async () => {
+    try {
+      const q = new URLSearchParams({ lat, lon: lng, format: 'jsonv2', zoom: '18', addressdetails: '1', 'accept-language': 'es' })
+      const r = await conTiempo(`https://nominatim.openstreetmap.org/reverse?${q}`)
+      if (!r.ok) return null
+      return ((await r.json()) as { address?: Record<string, string> }).address ?? null
+    } catch {
+      return null
+    }
+  })()
+  const vias = (async () => {
+    try {
+      const q =
+        `[out:json][timeout:8];` +
+        `way(around:180,${lat},${lng})["highway"]["name"~"^(Avenida )?(Calle|Carrera|Diagonal|Transversal) ",i];` +
+        `out geom;`
+      const r = await conTiempo('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }) })
+      if (!r.ok) return []
+      const j = (await r.json()) as { elements?: { tags?: { name?: string }; geometry?: { lat: number; lon: number }[] }[] }
+      return (j.elements ?? [])
+        .filter((e) => e.tags?.name && e.geometry?.length)
+        .map((e) => ({ name: e.tags!.name!, geometry: e.geometry! }))
+    } catch {
+      return []
+    }
+  })()
+  const [a, v] = await Promise.all([inverso, vias])
+  const barrio = a ? barrioDe(a) : null
+  // Placa registrada en OpenStreetMap ("20-15" en la "Calle 80"): es la exacta.
+  const placa = a?.house_number?.trim()
+  if (a?.road && placa && /^\d{1,3}\s?[a-z]?\s?-\s?\d{1,3}/i.test(placa) && leerNombreVia(a.road)) {
+    const n = leerNombreVia(a.road)!
+    return { direccion: `${n.via} ${n.numero}${n.sur ? ' Sur' : ''} # ${placa.replace(/\s+/g, '').toUpperCase()}`, barrio, exacta: true }
+  }
+  return { direccion: direccionAproximada(p, v), barrio, exacta: false }
+}

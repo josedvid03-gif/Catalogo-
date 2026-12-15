@@ -1,6 +1,6 @@
 // Pruebas de direcciones y enlaces de mapas: `npm test`
 import assert from 'node:assert/strict'
-import { enBogota, enlaceMaps, enlaceWaze, enlaceWazeTexto, leerDireccion, patronNombre } from './ubicacion.ts'
+import { barrioDe, direccionAproximada, enBogota, enlaceMaps, enlaceWaze, enlaceWazeTexto, leerDireccion, leerNombreVia, patronNombre } from './ubicacion.ts'
 
 let n = 0
 function prueba(nombre: string, f: () => void) {
@@ -60,6 +60,43 @@ prueba('nombre de la vía para buscar en el mapa', () => {
   const re = new RegExp(patronNombre(['Calle'], '80A', false), 'i')
   assert.ok(re.test('Calle 80A') && re.test('Avenida Calle 80 A') && re.test('Calle 80A Sur'))
   assert.ok(!re.test('Calle 80') && !re.test('Calle 180A'))
+})
+
+prueba('nombres de vías de OpenStreetMap', () => {
+  assert.deepEqual(leerNombreVia('Avenida Carrera 68'), { via: 'Carrera', numero: '68', sur: false })
+  assert.deepEqual(leerNombreVia('Calle 80A Bis'), { via: 'Calle', numero: '80A Bis', sur: false })
+  assert.deepEqual(leerNombreVia('Calle 40 Sur'), { via: 'Calle', numero: '40', sur: true })
+  assert.equal(leerNombreVia('Avenida El Dorado'), null)
+})
+
+// Cuadrícula de prueba: las calles van de oriente a occidente (latitud fija) y
+// las carreras de sur a norte (longitud fija); la Carrera 21 queda al occidente.
+const via = (name: string, puntos: [number, number][]) => ({ name, geometry: puntos.map(([lat, lon]) => ({ lat, lon })) })
+const cuadra = [
+  via('Calle 80', [[4.67, -74.07], [4.67, -74.06]]),
+  via('Calle 81', [[4.6709, -74.07], [4.6709, -74.06]]),
+  via('Carrera 20', [[4.665, -74.065], [4.675, -74.065]]),
+  via('Avenida Carrera 21', [[4.665, -74.066], [4.675, -74.066]]),
+  via('Avenida El Dorado', [[4.6701, -74.07], [4.6701, -74.06]]),
+]
+
+prueba('dirección desde el mapa: sobre una calle, 15 m después de la carrera', () => {
+  assert.equal(direccionAproximada({ lat: 4.67004, lng: -74.065135 }, cuadra), 'Calle 80 # 20-15')
+})
+
+prueba('dirección desde el mapa: sobre una carrera, 30 m después de la calle', () => {
+  assert.equal(direccionAproximada({ lat: 4.670271, lng: -74.06505 }, cuadra), 'Carrera 20 # 80-30')
+})
+
+prueba('dirección desde el mapa: sin vías cerca, no se inventa', () => {
+  assert.equal(direccionAproximada({ lat: 4.69, lng: -74.065 }, cuadra), null)
+  assert.equal(direccionAproximada({ lat: 4.67, lng: -74.065 }, []), null)
+})
+
+prueba('barrio: el más útil de lo que dice el mapa', () => {
+  assert.equal(barrioDe({ neighbourhood: 'Barrios Unidos', suburb: 'UPZ Los Alcázares' }), 'Barrios Unidos')
+  assert.equal(barrioDe({ suburb: 'UPZ Chicó Lago', city: 'Bogotá' }), null)
+  assert.equal(barrioDe({ suburb: 'Chapinero' }), 'Chapinero')
 })
 
 console.log(`\n${n} pruebas de ubicación pasaron`)

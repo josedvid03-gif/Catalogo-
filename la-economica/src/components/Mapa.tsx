@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { buscarDireccion, CENTRO_BOGOTA, enBogota, leerDireccion, type Punto } from '../lib/ubicacion'
+import { buscarDireccion, CENTRO_BOGOTA, direccionDelPunto, enBogota, leerDireccion, type Punto } from '../lib/ubicacion'
 
 const PIN = L.divIcon({
   className: 'pin-mapa',
@@ -20,17 +20,27 @@ export default function Mapa({
   cambiar,
   direccion,
   barrio,
+  completar,
 }: {
   punto: Punto | null
   cambiar: (p: Punto) => void
   direccion: string
   barrio: string
+  /** Llena la dirección y el barrio con lo que dice el mapa en el punto marcado. */
+  completar?: (d: { direccion?: string; barrio?: string }) => void
 }) {
   const caja = useRef<HTMLDivElement>(null)
   const mapa = useRef<L.Map | null>(null)
   const pin = useRef<L.Marker | null>(null)
   const cambiarRef = useRef(cambiar)
   cambiarRef.current = cambiar
+  const completarRef = useRef(completar)
+  completarRef.current = completar
+  // Lo escrito por el cliente no se toca: solo se reemplaza si está vacío o si lo puso el mapa.
+  const escrito = useRef({ direccion, barrio })
+  escrito.current = { direccion, barrio }
+  const puesto = useRef({ direccion: '', barrio: '' })
+  const turno = useRef(0)
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'info' | 'error'; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState<'gps' | 'buscar' | null>(null)
 
@@ -56,6 +66,28 @@ export default function Mapa({
     }
     cambiarRef.current(p)
     setAviso({ tipo: 'ok', texto: '✓ Ubicación marcada. Si no es la puerta exacta, arrastra el pin.' })
+    if (completarRef.current) llenarDireccion(p)
+  }
+
+  const llenarDireccion = async (p: Punto) => {
+    const mio = ++turno.current
+    const libre = (k: 'direccion' | 'barrio') => !escrito.current[k].trim() || escrito.current[k] === puesto.current[k]
+    if (!libre('direccion') && !libre('barrio')) return
+    const d = await direccionDelPunto(p)
+    if (mio !== turno.current) return // ya movieron el pin otra vez
+    const cambio: { direccion?: string; barrio?: string } = {}
+    if (d.direccion && libre('direccion')) cambio.direccion = puesto.current.direccion = d.direccion
+    if (d.barrio && libre('barrio')) cambio.barrio = puesto.current.barrio = d.barrio
+    if (!cambio.direccion && !cambio.barrio) return
+    completarRef.current?.(cambio)
+    setAviso({
+      tipo: 'ok',
+      texto: cambio.direccion
+        ? d.exacta
+          ? `✓ Ubicación marcada y escribimos la dirección (${cambio.direccion}). Revísala por si acaso.`
+          : `✓ Ubicación marcada. Escribimos la dirección aproximada (${cambio.direccion}): revisa el número de la casa.`
+        : `✓ Ubicación marcada. Escribimos el barrio (${cambio.barrio}).`,
+    })
   }
 
   // Crear el mapa una sola vez.

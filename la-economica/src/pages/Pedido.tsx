@@ -544,6 +544,7 @@ function PasoEntrega({
                 cambiar={(p) => cambiar({ lat: p.lat, lng: p.lng })}
                 direccion={b.direccion}
                 barrio={b.barrio}
+                completar={(d) => cambiar(d)}
               />
             </Suspense>
           </SinMapa>

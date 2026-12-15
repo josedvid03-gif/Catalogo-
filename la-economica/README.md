@@ -124,6 +124,11 @@ cobro y botones de aviso); el mapa, el enlace de seguimiento y el desglose está
 seguimiento y desglose". El aviso de pedidos nuevos ocupa una sola línea fuera de la pestaña Pedidos.
 Ajustes va en secciones plegables con un resumen de cada una, e incluye el **nombre del negocio**.
 
+**Dirección desde el mapa**: al marcar el punto ("Estoy en el lugar", tocar el mapa o arrastrar el pin) se
+escriben solas la dirección y el barrio. Si OpenStreetMap tiene la placa registrada, sale exacta; si no, se
+estima con las vías alrededor ("Calle 22 # 7-22": la vía más cercana, la que cruza antes y los metros hasta la
+esquina) y se le pide al cliente revisar el número. Lo que el cliente ya escribió no se cambia.
+
 **Tiempos de cocina**: 2 h de compras + 14 h de cocina. Al cliente se le piden **18 h de anticipación** (el
 margen sobra para imprevistos). En Cocina cada lechona dice a qué hora comprar ("🛒 Compras hoy 7:00 p. m.") y a
 qué hora empezar a cocinar. Las tres cifras se cambian en Ajustes → Horarios y cupo.
