@@ -13,6 +13,7 @@ import { codigoValido } from '../lib/seguimiento'
 import { Link } from 'react-router-dom'
 import { BotonInstagram, Campo, Copiar, IconoWhatsapp, PieRedes } from '../components/Comunes'
 import { enlaceMaps } from '../lib/ubicacion'
+import { Portada } from '../components/Portada'
 
 const Mapa = lazy(() => import('../components/Mapa'))
 
@@ -371,8 +372,9 @@ function PasoTamano({
 
   return (
     <>
+      <Portada abono={a.abono} envio={a.envio} />
       <section className="intro">
-        <h1>¿Para cuántas personas es la lechona?</h1>
+        <h2>¿Para cuántas personas es la lechona?</h2>
         <p>{a.incluye} Envío a toda Bogotá por {cop(a.envio)}.</p>
       </section>
 
