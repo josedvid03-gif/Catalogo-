@@ -100,19 +100,30 @@ export async function estadoPush(): Promise<EstadoPush> {
   }
 }
 
-/** Pide permiso y suscribe este aparato. Debe llamarse al tocar un botón. */
-export async function activarPush(): Promise<EstadoPush> {
+/** Registra el service worker apenas se abre el panel, para que al tocar «Activar» no haya que esperar nada. */
+export function prepararPush() {
+  if (soportado()) registro().catch(() => {})
+}
+
+/**
+ * Pide permiso y suscribe este aparato. Debe llamarse al tocar un botón y con la
+ * llave pública ya cargada: en iPhone, si antes de pedir el permiso se espera
+ * algo de internet, Safari ya no muestra la pregunta.
+ */
+export async function activarPush(publica: string | null): Promise<EstadoPush> {
   if (!soportado()) return esIphone() && !instalado() ? 'instalar' : 'no-soportado'
-  const publica = await llavePublica()
   if (!publica) throw new Error('Primero hay que configurar los avisos en Ajustes (una sola vez).')
-  const permiso = await Notification.requestPermission()
+  const permiso = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
   if (permiso === 'denied') return 'bloqueado'
   if (permiso !== 'granted') return 'apagado'
-  const reg = await registro()
-  await navigator.serviceWorker.ready
+  const reg = (await navigator.serviceWorker.getRegistration('/admin')) ?? (await registro())
+  const vieja = await reg.pushManager.getSubscription()
+  const usada = vieja?.options.applicationServerKey
+  if (vieja && usada && b64u(usada) !== publica) await vieja.unsubscribe().catch(() => false)
   const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llaveBytes(publica) }))
+    vieja && (!usada || b64u(usada) === publica)
+      ? vieja
+      : await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llaveBytes(publica) })
   await guardar(sub)
   marcar(true)
   return 'activo'
@@ -153,7 +164,7 @@ export async function probarPush(): Promise<string> {
  * no se guarda en ningún otro lado. Los celulares activados con llaves viejas
  * se borran: hay que volver a activarlos.
  */
-export async function generarLlaves(): Promise<string> {
+export async function generarLlaves(): Promise<{ privada: string; publica: string }> {
   const par = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
   const publica = b64u(await crypto.subtle.exportKey('raw', par.publicKey))
   const jwk = await crypto.subtle.exportKey('jwk', par.privateKey)
@@ -162,7 +173,7 @@ export async function generarLlaves(): Promise<string> {
   if (error) throw error
   await supabase.from('push_suscripciones').delete().neq('endpoint', '')
   marcar(false)
-  return jwk.d
+  return { privada: jwk.d, publica }
 }
 
 /** Lo llama la página del cliente al crear el pedido: el servidor avisa al equipo. */

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { activarPush, desactivarPush, estadoPush, generarLlaves, llavePublica, probarPush, type EstadoPush } from '../lib/push'
+import { activarPush, desactivarPush, estadoPush, generarLlaves, llavePublica, prepararPush, probarPush, type EstadoPush } from '../lib/push'
 import { mensajeError } from '../lib/supabase'
 import { Copiar } from './Comunes'
 
@@ -9,7 +9,8 @@ import { Copiar } from './Comunes'
  */
 export function AvisosPush({ compacto }: { compacto?: boolean }) {
   const [estado, setEstado] = useState<EstadoPush>('cargando')
-  const [configurado, setConfigurado] = useState<boolean | null>(null)
+  const [publica, setPublica] = useState<string | null | undefined>(undefined)
+  const configurado = publica === undefined ? null : Boolean(publica)
   const [privada, setPrivada] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -17,7 +18,8 @@ export function AvisosPush({ compacto }: { compacto?: boolean }) {
 
   useEffect(() => {
     let vivo = true
-    llavePublica().then((p) => vivo && setConfigurado(Boolean(p)))
+    prepararPush()
+    llavePublica().then((p) => vivo && setPublica(p))
     estadoPush().then((e) => vivo && setEstado(e))
     return () => {
       vivo = false
@@ -38,7 +40,17 @@ export function AvisosPush({ compacto }: { compacto?: boolean }) {
   }
 
   const activar = (
-    <button className="btn btn-primario" disabled={ocupado} onClick={() => hacer(async () => setEstado(await activarPush()))}>
+    <button className="btn btn-primario" disabled={ocupado} onClick={() =>
+        hacer(async () => {
+          const e = await activarPush(publica ?? null)
+          setEstado(e)
+          if (e === 'apagado')
+            throw new Error(
+              'El celular no mostró la pregunta de permiso. Cierra el panel por completo (desliza hacia arriba desde abajo), ábrelo otra vez desde el ícono y toca «Activar avisos» de nuevo.',
+            )
+        })
+      }
+    >
       {ocupado ? 'Activando…' : '🔔 Activar avisos'}
     </button>
   )
@@ -62,8 +74,9 @@ export function AvisosPush({ compacto }: { compacto?: boolean }) {
     if (configurado && !confirm('¿Crear llaves nuevas? Los avisos dejan de llegar hasta que pegues la nueva llave en Vercel y los actives otra vez en cada celular.'))
       return
     return hacer(async () => {
-      setPrivada(await generarLlaves())
-      setConfigurado(true)
+      const nueva = await generarLlaves()
+      setPrivada(nueva.privada)
+      setPublica(nueva.publica)
       setEstado((e) => (e === 'activo' ? 'apagado' : e))
     })
   }
@@ -117,7 +130,13 @@ export function AvisosPush({ compacto }: { compacto?: boolean }) {
               desde ese ícono. Ahí aparece el botón para activar los avisos.
             </span>
           )}
-          {estado === 'no-soportado' && <span className="sutil">Este navegador no recibe avisos. Usa Chrome, Safari o el panel instalado.</span>}
+          {estado === 'no-soportado' && (
+            <span className="sutil">
+              {/iphone|ipad/i.test(navigator.userAgent)
+                ? 'Este iPhone no recibe avisos: necesita iOS 16.4 o más nuevo (Configuración → General → Actualización de software).'
+                : 'Este navegador no recibe avisos. Usa Chrome, Safari o el panel instalado.'}
+            </span>
+          )}
           {estado === 'bloqueado' && (
             <span className="sutil">
               Los avisos están bloqueados para el panel. Actívalos en <strong>Configuración → Notificaciones → Panel lechona</strong> (en
@@ -133,6 +152,7 @@ export function AvisosPush({ compacto }: { compacto?: boolean }) {
           {estado === 'activo' && (
             <>
               <span className="ok">✓ Activos en este celular.</span>
+              <span className="sutil">Al tocar «Probar aviso», bloquea el celular: el aviso llega en unos segundos.</span>
               <div className="pedido-acciones">
                 <button className="btn btn-secundario" disabled={ocupado} onClick={() => hacer(async () => setOk(await probarPush()))}>
                   {ocupado ? 'Enviando…' : 'Probar aviso'}
