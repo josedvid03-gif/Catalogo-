@@ -1,3 +1,4 @@
+import { INSTAGRAM } from './redes'
 import { cop, fechaCorta, fechaHoraLarga, type Ajustes, type Linea } from './reglas'
 
 export interface DatosPdf {
@@ -75,6 +76,7 @@ export async function descargarPdf(d: DatosPdf) {
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10)
   texto(`Fecha: ${fechaCorta(d.emitida)}`, W - M, 23, { align: 'right' })
+  texto(`Instagram @${INSTAGRAM}`, W - M, 28.5, { align: 'right' })
 
   // Vigencia
   y = 44

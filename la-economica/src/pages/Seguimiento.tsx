@@ -1,3 +1,4 @@
+import { BotonInstagram, PieRedes } from '../components/Comunes'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { configurado, mensajeError, supabase } from '../lib/supabase'
@@ -174,9 +175,11 @@ function Marco({ children }: { children: ReactNode }) {
             <span className="marca-nombre">La Mejor Lechonería</span>
             <span className="marca-sub">Tu pedido</span>
           </div>
+          <BotonInstagram />
         </div>
       </header>
       <main className="contenido">{children}</main>
+      <PieRedes />
     </div>
   )
 }

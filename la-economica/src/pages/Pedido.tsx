@@ -11,7 +11,7 @@ import {
 import { mensajePedido, type DatosCliente } from '../lib/mensaje'
 import { codigoValido } from '../lib/seguimiento'
 import { Link } from 'react-router-dom'
-import { Campo, Copiar, IconoWhatsapp } from '../components/Comunes'
+import { BotonInstagram, Campo, Copiar, IconoWhatsapp, PieRedes } from '../components/Comunes'
 import { enlaceMaps } from '../lib/ubicacion'
 
 const Mapa = lazy(() => import('../components/Mapa'))
@@ -199,9 +199,11 @@ function Marco({ children }: { children: ReactNode }) {
             <span className="marca-nombre">La Mejor Lechonería</span>
             <span className="marca-sub">Lechona tolimense · Bogotá</span>
           </div>
+          <BotonInstagram />
         </div>
       </header>
       <main className="contenido">{children}</main>
+      <PieRedes />
     </div>
   )
 }
