@@ -285,7 +285,7 @@ function ResumenCotizacion({ cot, info, b, compacto }: { cot: Cotizacion; info: 
       {abono < cot.total && (
         <p className="abono-nota">
           Separas tu pedido con un abono de <strong>{cop(abono)}</strong>. El resto, <strong>{cop(cot.total - abono)}</strong>, lo
-          pagas al recibir.
+          pagas al recibir, en <strong>efectivo</strong> o por Nequi.
         </p>
       )}
       <p className="vigencia">
@@ -734,8 +734,8 @@ function PasoPago({
         <p>
           {hayAbono ? (
             <>
-              Separa tu lechona con un abono de <strong>{cop(abono)}</strong> (o paga todo) por Nequi o transferencia y sube el
-              comprobante.
+              Separa tu lechona con un abono de <strong>{cop(abono)}</strong> por Nequi o transferencia y sube el comprobante. El
+              resto lo pagas cuando la recibes, en <strong>efectivo</strong> o por Nequi.
             </>
           ) : (
             <>
@@ -770,7 +770,7 @@ function PasoPago({
             >
               <span className="opcion-titulo">Abono</span>
               <strong className="opcion-valor">{cop(abono)}</strong>
-              <span className="opcion-nota">El resto ({cop(cot.total - abono)}) al recibir</span>
+              <span className="opcion-nota">El resto ({cop(cot.total - abono)}) al recibir, en efectivo o Nequi</span>
             </button>
             <button
               type="button"
@@ -788,7 +788,9 @@ function PasoPago({
       )}
 
       <section className="tarjeta" id="zona-metodo">
-        <h3>{hayAbono ? '2' : '1'}. ¿Cómo vas a pagar?</h3>
+        <h3>
+          {hayAbono ? '2' : '1'}. {hayAbono && pago === 'abono' ? '¿Cómo pagas el abono?' : '¿Cómo vas a pagar?'}
+        </h3>
         <div className="metodos" role="radiogroup" aria-label="Método de pago">
           {(['nequi', 'transferencia'] as const).map((m) => (
             <button

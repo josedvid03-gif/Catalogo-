@@ -21,7 +21,7 @@ export function mensajePedido(p: PedidoCreado, c: DatosCliente, a: Ajustes, orig
     ...(p.lata_precio > 0 ? [`• ${p.lata_nombre || 'Finca lata'}: ${cop(p.lata_precio)}`] : []),
     `• Envío en Bogotá: ${cop(p.envio)}`,
     `*Total: ${cop(p.total)}*`,
-    ...(saldoDe(p) > 0 ? [`💵 Abono: ${cop(p.abono ?? p.total)} · *Saldo al recibir: ${cop(saldoDe(p))}*`] : []),
+    ...(saldoDe(p) > 0 ? [`💵 Abono: ${cop(p.abono ?? p.total)} · *Saldo al recibir: ${cop(saldoDe(p))}* (efectivo o Nequi)`] : []),
     `_${a.incluye}_`,
     '',
     `📅 *Entrega:* ${fechaHoraLarga(Date.parse(p.entrega))}`,
