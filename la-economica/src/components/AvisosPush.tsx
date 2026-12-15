@@ -1,30 +1,35 @@
 import { useEffect, useState } from 'react'
-import { activarPush, desactivarPush, estadoPush, probarPush, type EstadoPush } from '../lib/push'
+import { activarPush, desactivarPush, estadoPush, generarLlaves, llavePublica, probarPush, type EstadoPush } from '../lib/push'
 import { mensajeError } from '../lib/supabase'
+import { Copiar } from './Comunes'
 
 /**
- * Activar los avisos de pedidos nuevos en este celular.
+ * Avisos de pedidos nuevos en este celular.
  * "compacto": la franja de la pestaña Pedidos, que solo sale si falta activarlos.
  */
 export function AvisosPush({ compacto }: { compacto?: boolean }) {
   const [estado, setEstado] = useState<EstadoPush>('cargando')
+  const [configurado, setConfigurado] = useState<boolean | null>(null)
+  const [privada, setPrivada] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [ok, setOk] = useState<string | null>(null)
 
   useEffect(() => {
     let vivo = true
+    llavePublica().then((p) => vivo && setConfigurado(Boolean(p)))
     estadoPush().then((e) => vivo && setEstado(e))
     return () => {
       vivo = false
     }
   }, [])
 
-  const hacer = async (f: () => Promise<EstadoPush | void>) => {
+  const hacer = async (f: () => Promise<unknown>) => {
     setOcupado(true)
     setError(null)
+    setOk(null)
     try {
-      const e = await f()
-      if (e) setEstado(e)
+      await f()
     } catch (e) {
       setError(mensajeError(e))
     } finally {
@@ -32,16 +37,14 @@ export function AvisosPush({ compacto }: { compacto?: boolean }) {
     }
   }
 
-  if (estado === 'cargando' || estado === 'no-soportado') return null
-  if (compacto && estado !== 'apagado') return null
-
   const activar = (
-    <button className="btn btn-primario" disabled={ocupado} onClick={() => hacer(activarPush)}>
+    <button className="btn btn-primario" disabled={ocupado} onClick={() => hacer(async () => setEstado(await activarPush()))}>
       {ocupado ? 'Activando…' : '🔔 Activar avisos'}
     </button>
   )
 
   if (compacto) {
+    if (!configurado || estado !== 'apagado') return null
     return (
       <div className="tarjeta avisos-push compacto">
         <span>
@@ -53,40 +56,108 @@ export function AvisosPush({ compacto }: { compacto?: boolean }) {
     )
   }
 
+  if (configurado === null || estado === 'cargando') return null
+
+  const crearLlaves = () => {
+    if (configurado && !confirm('¿Crear llaves nuevas? Los avisos dejan de llegar hasta que pegues la nueva llave en Vercel y los actives otra vez en cada celular.'))
+      return
+    return hacer(async () => {
+      setPrivada(await generarLlaves())
+      setConfigurado(true)
+      setEstado((e) => (e === 'activo' ? 'apagado' : e))
+    })
+  }
+
   return (
     <div className="tarjeta avisos-push">
-      <strong>🔔 Avisos de pedidos nuevos en este celular</strong>
-      {estado === 'instalar' && (
-        <span className="sutil">
-          En iPhone primero instala el panel: en Safari toca <strong>Compartir</strong> → <strong>Agregar a inicio</strong>, y ábrelo
-          desde ese ícono. Ahí aparece el botón para activar los avisos.
-        </span>
-      )}
-      {estado === 'bloqueado' && (
-        <span className="sutil">
-          Los avisos están bloqueados para el panel. Actívalos en <strong>Configuración → Notificaciones → Panel lechona</strong> (en
-          Android: mantén el ícono → Información de la app → Notificaciones) y vuelve a abrir el panel.
-        </span>
-      )}
-      {estado === 'apagado' && (
+      <strong>🔔 Avisos de pedidos nuevos</strong>
+
+      {!configurado && !privada && (
         <>
-          <span className="sutil">Te llega una notificación con sonido cada vez que entra un pedido, aunque el panel esté cerrado.</span>
-          {activar}
+          <span className="sutil">
+            Para que te lleguen los pedidos aunque el celular esté bloqueado, primero se crean las llaves de los avisos (una sola vez,
+            mejor desde el computador).
+          </span>
+          <button className="btn btn-primario" disabled={ocupado} onClick={crearLlaves}>
+            {ocupado ? 'Creando…' : 'Crear llaves de los avisos'}
+          </button>
         </>
       )}
-      {estado === 'activo' && (
+
+      {privada && (
+        <div className="llave-privada">
+          <span>
+            <strong>Copia esta llave privada y pégala en Vercel.</strong> Solo se muestra esta vez; no la compartas con nadie.
+          </span>
+          <code>{privada}</code>
+          <Copiar texto={privada} etiqueta="Copiar llave privada" />
+          <ol>
+            <li>
+              Vercel → proyecto <strong>la-economica</strong> → <strong>Settings → Environment Variables</strong>.
+            </li>
+            <li>
+              Key: <strong>VAPID_PRIVATE_KEY</strong> · Value: la llave · <strong>Save</strong>.
+            </li>
+            <li>
+              <strong>Deployments</strong> → el último → <strong>⋯ → Redeploy</strong>.
+            </li>
+            <li>En cada celular del equipo: abre el panel desde su ícono y toca «Activar avisos».</li>
+          </ol>
+          <button className="btn-enlace" onClick={() => setPrivada(null)}>
+            Ya la pegué en Vercel
+          </button>
+        </div>
+      )}
+
+      {configurado && (
         <>
-          <span className="ok">✓ Activos en este celular.</span>
-          <div className="pedido-acciones">
-            <button className="btn btn-secundario" disabled={ocupado} onClick={() => hacer(probarPush)}>
-              Probar aviso
-            </button>
-            <button className="btn-enlace" disabled={ocupado} onClick={() => hacer(desactivarPush)}>
-              Desactivar
-            </button>
-          </div>
+          {estado === 'instalar' && (
+            <span className="sutil">
+              En iPhone primero instala el panel: en Safari toca <strong>Compartir</strong> → <strong>Agregar a inicio</strong>, y ábrelo
+              desde ese ícono. Ahí aparece el botón para activar los avisos.
+            </span>
+          )}
+          {estado === 'no-soportado' && <span className="sutil">Este navegador no recibe avisos. Usa Chrome, Safari o el panel instalado.</span>}
+          {estado === 'bloqueado' && (
+            <span className="sutil">
+              Los avisos están bloqueados para el panel. Actívalos en <strong>Configuración → Notificaciones → Panel lechona</strong> (en
+              Android: mantén el ícono → Información de la app → Notificaciones) y vuelve a abrir el panel.
+            </span>
+          )}
+          {estado === 'apagado' && (
+            <>
+              <span className="sutil">Te llega una notificación cada vez que entra un pedido, aunque el panel esté cerrado.</span>
+              {activar}
+            </>
+          )}
+          {estado === 'activo' && (
+            <>
+              <span className="ok">✓ Activos en este celular.</span>
+              <div className="pedido-acciones">
+                <button className="btn btn-secundario" disabled={ocupado} onClick={() => hacer(async () => setOk(await probarPush()))}>
+                  {ocupado ? 'Enviando…' : 'Probar aviso'}
+                </button>
+                <button className="btn-enlace" disabled={ocupado} onClick={() => hacer(async () => setEstado(await desactivarPush()))}>
+                  Desactivar
+                </button>
+              </div>
+            </>
+          )}
+          {!privada && (
+            <details className="pedido-mas">
+              <summary>Crear llaves nuevas</summary>
+              <span className="sutil">
+                Solo si se perdió la llave privada o la quieres cambiar. Después hay que pegarla otra vez en Vercel y volver a activar los
+                avisos en cada celular.
+              </span>
+              <button className="btn btn-secundario" disabled={ocupado} onClick={crearLlaves}>
+                Crear llaves nuevas
+              </button>
+            </details>
+          )}
         </>
       )}
+      {ok && <p className="ok">{ok}</p>}
       {error && <p className="caja-error">{error}</p>}
     </div>
   )

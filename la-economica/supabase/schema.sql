@@ -577,6 +577,8 @@ create table if not exists public.push_suscripciones (
   created_at timestamptz not null default now()
 );
 alter table public.pedidos add column if not exists push_enviado_at timestamptz;
+-- Llave pública de los avisos: se genera en el panel (Ajustes). La privada solo va en Vercel.
+alter table public.ajustes add column if not exists vapid_publica text;
 
 -- Datos del aviso de un pedido recién creado, una sola vez y solo en los
 -- primeros 10 minutos. Las direcciones de los celulares no sirven sin la
@@ -597,6 +599,7 @@ begin
     return null;
   end if;
   return jsonb_build_object(
+    'vapid_publica', (select vapid_publica from public.ajustes where id = 1),
     'numero', p.numero,
     'cliente', split_part(p.cliente_nombre, ' ', 1),
     'personas', p.personas,
@@ -605,6 +608,26 @@ begin
     'barrio', p.barrio,
     'total', p.total,
     'abono', p.abono,
+    'suscripciones', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+      from public.push_suscripciones s), '[]'::jsonb));
+end;
+$$;
+
+-- Aviso de prueba desde el panel: solo para el equipo.
+create or replace function public.push_prueba()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not public.es_equipo() then
+    return null;
+  end if;
+  return jsonb_build_object(
+    'vapid_publica', (select vapid_publica from public.ajustes where id = 1),
     'suscripciones', coalesce((
       select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
       from public.push_suscripciones s), '[]'::jsonb));

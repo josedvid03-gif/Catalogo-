@@ -128,8 +128,10 @@ Ajustes va en secciones plegables con un resumen de cada una, e incluye el **nom
 **🔔 Activar avisos** (en iPhone, solo con el panel instalado en la pantalla de inicio). Cuando el cliente crea el
 pedido, la página llama a la función de Vercel `api/avisar-pedido`, que pide a Supabase `aviso_push(id)` (responde
 una sola vez y solo en los primeros 10 minutos) y manda la notificación a cada celular guardado en
-`push_suscripciones`. Necesita en Vercel la variable **`VAPID_PRIVATE_KEY`** (la llave pública está en
-`src/lib/push-clave.ts` y en `api/avisar-pedido.ts`). El service worker `public/sw-panel.js` solo muestra los
+`push_suscripciones`. Las llaves se crean una vez en el panel (**Ajustes → Avisos de pedidos nuevos → Crear llaves**):
+la pública queda en `ajustes.vapid_publica` y la privada se muestra una sola vez para pegarla en Vercel como
+**`VAPID_PRIVATE_KEY`** (después: Redeploy). "Probar aviso" manda una prueba por el servidor a todos los celulares
+activos (solo el equipo, con `push_prueba()`). El service worker `public/sw-panel.js` solo muestra los
 avisos; no guarda nada en caché.
 
 **Dirección desde el mapa**: al marcar el punto ("Estoy en el lugar", tocar el mapa o arrastrar el pin) se

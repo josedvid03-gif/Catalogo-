@@ -4,9 +4,16 @@
  * En iPhone solo con el panel instalado (Compartir → Agregar a inicio).
  */
 import { supabase } from './supabase'
-import { VAPID_PUBLICA } from './push-clave'
 
 export type EstadoPush = 'cargando' | 'no-soportado' | 'instalar' | 'bloqueado' | 'apagado' | 'activo'
+
+/** Llave pública guardada en Ajustes (null si aún no se generan las llaves). */
+export async function llavePublica(): Promise<string | null> {
+  const { data, error } = await supabase.from('ajustes').select('vapid_publica').eq('id', 1).single()
+  if (error) return null
+  return (data as { vapid_publica?: string | null }).vapid_publica ?? null
+}
+
 
 const CLAVE = 'le-push-activo'
 const SW = '/sw-panel.js'
@@ -40,6 +47,12 @@ function llaveBytes(base64: string): Uint8Array<ArrayBuffer> {
   return out
 }
 
+const b64u = (b: ArrayBuffer) =>
+  btoa(String.fromCharCode(...new Uint8Array(b)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+
 const soportado = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
 async function registro() {
@@ -71,6 +84,14 @@ export async function estadoPush(): Promise<EstadoPush> {
       marcar(false)
       return 'apagado'
     }
+    // Si las llaves cambiaron en Ajustes, esta suscripción ya no sirve: hay que activar de nuevo.
+    const publica = await llavePublica()
+    const usada = sub.options.applicationServerKey
+    if (!publica || (usada && b64u(usada) !== publica)) {
+      await sub.unsubscribe().catch(() => false)
+      marcar(false)
+      return 'apagado'
+    }
     await guardar(sub)
     marcar(true)
     return 'activo'
@@ -82,6 +103,8 @@ export async function estadoPush(): Promise<EstadoPush> {
 /** Pide permiso y suscribe este aparato. Debe llamarse al tocar un botón. */
 export async function activarPush(): Promise<EstadoPush> {
   if (!soportado()) return esIphone() && !instalado() ? 'instalar' : 'no-soportado'
+  const publica = await llavePublica()
+  if (!publica) throw new Error('Primero hay que configurar los avisos en Ajustes (una sola vez).')
   const permiso = await Notification.requestPermission()
   if (permiso === 'denied') return 'bloqueado'
   if (permiso !== 'granted') return 'apagado'
@@ -89,7 +112,7 @@ export async function activarPush(): Promise<EstadoPush> {
   await navigator.serviceWorker.ready
   const sub =
     (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llaveBytes(VAPID_PUBLICA) }))
+    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: llaveBytes(publica) }))
   await guardar(sub)
   marcar(true)
   return 'activo'
@@ -109,15 +132,37 @@ export async function desactivarPush(): Promise<EstadoPush> {
   return 'apagado'
 }
 
-/** Muestra un aviso de prueba en este aparato. */
-export async function probarPush() {
-  const reg = await registro()
-  await navigator.serviceWorker.ready
-  await reg.showNotification('🐷 Prueba de aviso', {
-    body: 'Así te llegan los pedidos nuevos, aunque el celular esté bloqueado.',
-    icon: '/icons/panel-192.png',
-    tag: 'prueba',
+/** Pide al servidor un aviso de prueba para todos los celulares activos (así se prueba todo el camino). */
+export async function probarPush(): Promise<string> {
+  const { data } = await supabase.auth.getSession()
+  const r = await fetch('/api/avisar-pedido', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token ?? ''}` },
+    body: JSON.stringify({ prueba: true }),
   })
+  const j = (await r.json().catch(() => ({}))) as { error?: string; enviados?: number; fallidos?: number; llaveMala?: boolean }
+  if (!r.ok) throw new Error(j.error ?? `El servidor respondió ${r.status}`)
+  if (j.llaveMala) throw new Error('La llave VAPID_PRIVATE_KEY de Vercel no es la de estas llaves. Vuelve a pegarla y haz Redeploy.')
+  if (!j.enviados) throw new Error('No llegó a ningún celular. Desactiva y vuelve a activar los avisos aquí.')
+  return `Enviado a ${j.enviados} ${j.enviados === 1 ? 'celular' : 'celulares'}${j.fallidos ? ` (${j.fallidos} ya no reciben: se pueden ignorar)` : ''}.`
+}
+
+/**
+ * Crea las llaves de los avisos en este navegador: guarda la pública en Ajustes
+ * y devuelve la privada para pegarla en Vercel (VAPID_PRIVATE_KEY). La privada
+ * no se guarda en ningún otro lado. Los celulares activados con llaves viejas
+ * se borran: hay que volver a activarlos.
+ */
+export async function generarLlaves(): Promise<string> {
+  const par = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])
+  const publica = b64u(await crypto.subtle.exportKey('raw', par.publicKey))
+  const jwk = await crypto.subtle.exportKey('jwk', par.privateKey)
+  if (!jwk.d) throw new Error('No se pudo crear la llave privada')
+  const { error } = await supabase.from('ajustes').update({ vapid_publica: publica }).eq('id', 1)
+  if (error) throw error
+  await supabase.from('push_suscripciones').delete().neq('endpoint', '')
+  marcar(false)
+  return jwk.d
 }
 
 /** Lo llama la página del cliente al crear el pedido: el servidor avisa al equipo. */
