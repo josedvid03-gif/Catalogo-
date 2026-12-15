@@ -1,5 +1,6 @@
 import { cop, fechaCorta, fechaHoraLarga, type Ajustes } from './reglas'
 import type { PedidoCreado } from './supabase'
+import { enlaceMaps, enlaceWaze } from './ubicacion'
 
 export interface DatosCliente {
   nombre: string
@@ -24,6 +25,9 @@ export function mensajePedido(p: PedidoCreado, c: DatosCliente, a: Ajustes): str
     `📅 *Entrega:* ${fechaHoraLarga(Date.parse(p.entrega))}`,
     `📍 *Dirección:* ${[c.direccion, c.barrio].filter(Boolean).join(', ')}`,
     ...(c.indicaciones ? [`📝 ${c.indicaciones}`] : []),
+    ...(p.lat != null && p.lng != null
+      ? [`🗺️ Google Maps: ${enlaceMaps({ lat: p.lat, lng: p.lng })}`, `🚗 Waze: ${enlaceWaze({ lat: p.lat, lng: p.lng })}`]
+      : []),
     `👤 ${c.nombre} · ${c.celular}`,
     '',
     `💳 Pagué por *${c.metodo === 'nequi' ? 'Nequi' : 'transferencia'}* y subí el comprobante en la página.`,

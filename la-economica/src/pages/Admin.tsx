@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { configurado, mensajeError, supabase, urlPublica } from '../lib/supabase'
 import { AJUSTES_BASE, cop, enlaceWhatsapp, fechaHoraLarga, diaColombia, instanteColombia, type Ajustes, type Tamano } from '../lib/reglas'
-import { Campo } from '../components/Comunes'
+import { Campo, Copiar } from '../components/Comunes'
+import { enlaceMaps, enlaceMapsTexto, enlaceWaze, enlaceWazeTexto } from '../lib/ubicacion'
 
 const ESTADOS = [
   ['nuevo', 'Nuevo'],
@@ -23,6 +24,8 @@ interface PedidoFila {
   direccion: string
   barrio: string | null
   indicaciones: string | null
+  lat: number | null
+  lng: number | null
   entrega: string
   personas: number
   precio_lechona: number
@@ -239,6 +242,7 @@ function Pedidos() {
               <p>
                 👤 {p.cliente_nombre} · {p.cliente_celular}
               </p>
+              <Ubicacion p={p} />
               <div className="pedido-acciones">
                 {p.comprobante && enlaces[p.comprobante] ? (
                   <a className="btn btn-secundario" href={enlaces[p.comprobante]} target="_blank" rel="noreferrer">
@@ -465,5 +469,40 @@ function AjustesForm() {
         {ocupado ? 'Guardando…' : 'Guardar cambios'}
       </button>
     </section>
+  )
+}
+
+/** Botones para llegar: abrir en Google Maps o Waze, copiar la ubicación o mandársela al conductor. */
+function Ubicacion({ p }: { p: PedidoFila }) {
+  const punto = p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null
+  const textoDireccion = [p.direccion, p.barrio, 'Bogotá'].filter(Boolean).join(', ')
+  const maps = punto ? enlaceMaps(punto) : enlaceMapsTexto(textoDireccion)
+  const waze = punto ? enlaceWaze(punto) : enlaceWazeTexto(textoDireccion)
+  const ficha = [
+    `Pedido N.° ${p.numero} · La Económica`,
+    `Entrega: ${fechaHoraLarga(Date.parse(p.entrega))}`,
+    `Lechona para ${p.personas} personas`,
+    `Dirección: ${[p.direccion, p.barrio].filter(Boolean).join(', ')}`,
+    ...(p.indicaciones ? [`Indicaciones: ${p.indicaciones}`] : []),
+    `Recibe: ${p.cliente_nombre} · ${p.cliente_celular}`,
+    `Google Maps: ${maps}`,
+    `Waze: ${waze}`,
+  ].join('\n')
+  return (
+    <div className="ubicacion-admin">
+      <span className="sutil">{punto ? '📍 Ubicación marcada por el cliente' : '⚠️ Sin punto en el mapa: se busca por la dirección escrita'}</span>
+      <div className="pedido-acciones">
+        <a className="btn btn-mapa" href={maps} target="_blank" rel="noreferrer">
+          Google Maps
+        </a>
+        <a className="btn btn-mapa" href={waze} target="_blank" rel="noreferrer">
+          Waze
+        </a>
+        <Copiar texto={ficha} etiqueta="Copiar ubicación" />
+        <a className="btn btn-secundario" href={`https://wa.me/?text=${encodeURIComponent(ficha)}`} target="_blank" rel="noreferrer">
+          Enviar al conductor
+        </a>
+      </div>
+    </div>
   )
 }

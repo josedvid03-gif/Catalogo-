@@ -60,6 +60,8 @@ export interface PedidoCreado {
   envio: number
   total: number
   vigente_hasta: string
+  lat: number | null
+  lng: number | null
 }
 
 /** Achica las fotos grandes del celular antes de subirlas (el PDF va tal cual). */

@@ -96,6 +96,10 @@ create table if not exists public.pedidos (
                   check (estado in ('nuevo', 'confirmado', 'preparando', 'en_camino', 'entregado', 'cancelado')),
   nota_interna    text
 );
+-- Punto exacto de entrega marcado en el mapa (para Google Maps / Waze).
+alter table public.pedidos add column if not exists lat double precision;
+alter table public.pedidos add column if not exists lng double precision;
+
 create index if not exists pedidos_entrega_idx on public.pedidos(entrega);
 create index if not exists pedidos_celular_idx on public.pedidos(cliente_celular, created_at);
 
@@ -147,6 +151,8 @@ declare
   v_ind      text := nullif(btrim(coalesce(p ->> 'indicaciones', '')), '');
   v_metodo   text := p ->> 'metodo_pago';
   v_comp     text := nullif(p ->> 'comprobante', '');
+  v_lat      double precision;
+  v_lng      double precision;
   v_entrega  timestamptz;
   v_local    timestamp;
   v_minutos  integer;
@@ -168,6 +174,22 @@ begin
   if length(coalesce(v_barrio, '')) > 100 or length(coalesce(v_ind, '')) > 300 then
     raise exception 'El barrio o las indicaciones son muy largos' using errcode = 'P0001';
   end if;
+  -- Ubicación en el mapa: opcional (si el mapa no cargó), pero si viene debe ser en Bogotá.
+  begin
+    v_lat := nullif(p ->> 'lat', '')::double precision;
+    v_lng := nullif(p ->> 'lng', '')::double precision;
+  exception when others then
+    v_lat := null;
+    v_lng := null;
+  end;
+  if (v_lat is null) <> (v_lng is null) then
+    v_lat := null;
+    v_lng := null;
+  end if;
+  if v_lat is not null and not (v_lat between 4.45 and 4.85 and v_lng between -74.25 and -73.98) then
+    raise exception 'La ubicación marcada queda fuera de Bogotá. Revisa el mapa o escríbenos por WhatsApp' using errcode = 'P0001';
+  end if;
+
   if v_metodo is null or v_metodo not in ('nequi', 'transferencia') then
     raise exception 'Elige cómo vas a pagar' using errcode = 'P0001';
   end if;
@@ -223,10 +245,10 @@ begin
   end if;
 
   insert into public.pedidos (
-    cliente_nombre, cliente_celular, direccion, barrio, indicaciones, entrega, personas,
+    cliente_nombre, cliente_celular, direccion, barrio, indicaciones, lat, lng, entrega, personas,
     precio_lechona, lata_nombre, lata_precio, envio, total, metodo_pago, comprobante, vigente_hasta)
   values (
-    v_nombre, v_celular, v_dir, v_barrio, v_ind, v_entrega, t.personas,
+    v_nombre, v_celular, v_dir, v_barrio, v_ind, v_lat, v_lng, v_entrega, t.personas,
     t.precio, v_lata_n, v_lata, a.envio, t.precio + v_lata + a.envio, v_metodo, v_comp,
     now() + make_interval(days => a.vigencia_dias))
   returning * into r;
@@ -234,7 +256,8 @@ begin
   return json_build_object(
     'id', r.id, 'numero', r.numero, 'creado', r.created_at, 'entrega', r.entrega,
     'personas', r.personas, 'precio_lechona', r.precio_lechona, 'lata_nombre', r.lata_nombre,
-    'lata_precio', r.lata_precio, 'envio', r.envio, 'total', r.total, 'vigente_hasta', r.vigente_hasta);
+    'lata_precio', r.lata_precio, 'envio', r.envio, 'total', r.total, 'vigente_hasta', r.vigente_hasta,
+    'lat', r.lat, 'lng', r.lng);
 end;
 $$;
 

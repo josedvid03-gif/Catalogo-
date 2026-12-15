@@ -1076,3 +1076,112 @@ h3 {
   position: sticky;
   bottom: 12px;
 }
+
+/* ---------- Mapa ---------- */
+
+.ubicacion {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mapa-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mapa-botones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mapa-botones .btn {
+  padding: 11px 8px;
+  font-size: 0.9rem;
+}
+
+.mapa {
+  height: 260px;
+  border-radius: 12px;
+  border: 1.5px solid var(--borde);
+  overflow: hidden;
+  background: #ece6da;
+  z-index: 0;
+}
+
+.mapa-cargando {
+  display: grid;
+  place-items: center;
+  color: var(--gris);
+  font-size: 0.9rem;
+}
+
+.pin-mapa {
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
+
+.mapa-aviso {
+  margin: 0;
+  font-size: 0.86rem;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.mapa-aviso.ok {
+  background: #e7f6ec;
+  color: #17643a;
+}
+
+.mapa-aviso.info {
+  background: var(--crema);
+  color: var(--tinta);
+}
+
+.mapa-aviso.error {
+  background: #fdecea;
+  color: #8a1c14;
+}
+
+.marcado {
+  color: var(--verde) !important;
+}
+
+.ubicacion-admin {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--fondo);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.btn-mapa {
+  background: var(--marron);
+  color: var(--crema);
+}
+
+.ubicacion-admin .pedido-acciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.ubicacion-admin .pedido-acciones > * {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+  padding: 10px 8px;
+}
+
+.admin-cabecera strong {
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .admin-cabecera strong {
+    display: none;
+  }
+}

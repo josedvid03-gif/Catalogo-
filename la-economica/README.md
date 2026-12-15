@@ -5,7 +5,10 @@ Página para que el cliente pida su lechona tolimense desde el celular, en 3 pas
 1. **Tamaño**: elige para cuántas personas (10 a 150) y ve el precio. Desde 70 personas se suma sola la
    línea aparte **Finca lata $30.000**. Ve su cotización (lechona + Finca lata + envío = total), la
    **vigencia de 3 días** y puede **descargarla en PDF**.
-2. **Entrega**: nombre, celular, dirección en Bogotá, día y hora. **Solo aparecen horarios válidos**: cada
+2. **Entrega**: nombre, celular, dirección en Bogotá, **punto exacto en el mapa**, día y hora.
+   El cliente marca el lugar con **"Estoy en el lugar"** (GPS del celular), con **"Buscar mi dirección"**
+   (entiende direcciones de Bogotá como "Cra 68 # 10-20" y lo pone en la esquina de la Carrera 68 con
+   Calle 10) o tocando el mapa; luego arrastra el pin a la puerta. **Solo aparecen horarios válidos**: cada
    lechona se prepara con 14 horas de anticipación, en hora de Colombia, usando la hora del servidor
    (aunque el reloj del celular esté corrido). Si mientras llena el pedido la hora elegida deja de alcanzar,
    se borra sola y le pide otra.
@@ -16,7 +19,9 @@ Página para que el cliente pida su lechona tolimense desde el celular, en 3 pas
 
 **Panel del administrador** (`/admin`): pedidos en vivo (todos los celulares ven lo mismo al instante),
 cambiar el estado (nuevo → pago confirmado → preparando → en camino → entregado), ver el comprobante y
-escribirle al cliente. En **Ajustes** se cambia a mano el **envío** ($30.000), los precios, la Finca lata,
+escribirle al cliente. En cada pedido: **Google Maps**, **Waze**, **Copiar ubicación** y **Enviar al
+conductor** (por WhatsApp, con la dirección, quién recibe y los dos enlaces). El mensaje de WhatsApp del
+pedido también trae los enlaces de Google Maps y Waze. En **Ajustes** se cambia a mano el **envío** ($30.000), los precios, la Finca lata,
 los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, los horarios y la vigencia.
 
 Seguridad: los precios, el envío, la Finca lata y la hora mínima **se vuelven a calcular en el servidor**
@@ -31,6 +36,7 @@ Stack: React 19 + TypeScript + Vite, Supabase (base de datos, archivos y tiempo 
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
 2. **SQL Editor → New query**: pega todo `supabase/schema.sql` y dale **Run** (se puede repetir sin perder datos).
+   Cada vez que cambie ese archivo, vuelve a ejecutarlo completo: agrega lo nuevo y no borra nada.
 3. **Authentication → Users → Add user**: crea el usuario del administrador (correo y contraseña).
 4. En el SQL Editor agrega ese correo al equipo:
    ```sql
@@ -56,6 +62,11 @@ npm run dev            # http://localhost:5173 y http://localhost:5173/admin
 npm test               # pruebas de precios, Finca lata, vigencia y horarios
 ```
 
+El mapa usa OpenStreetMap (gratis, sin clave): los mapas de `tile.openstreetmap.org` y la búsqueda de
+direcciones de `overpass-api.de` y `nominatim.openstreetmap.org`. Son servicios comunitarios con límites de
+uso razonables; para un negocio de este tamaño alcanzan. Si algún día no bastan, se cambian por Google Maps
+(con clave y facturación) sin tocar el resto.
+
 Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero no deja enviar pedidos.
 
 ## Archivos
@@ -66,6 +77,8 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
 | `src/lib/reglas.test.ts` | Pruebas de esas reglas (`npm test`) |
 | `src/pages/Pedido.tsx` | Los 3 pasos del cliente y la confirmación |
 | `src/pages/Admin.tsx` | Panel: pedidos en vivo y ajustes |
+| `src/lib/ubicacion.ts` | Enlaces de Google Maps/Waze y lectura de direcciones de Bogotá (con pruebas) |
+| `src/components/Mapa.tsx` | Mapa para marcar el punto de entrega (OpenStreetMap) |
 | `src/lib/pdf.ts` | PDF de la cotización y del pedido |
 | `src/lib/mensaje.ts` | Mensaje de WhatsApp del pedido |
 | `supabase/schema.sql` | Tablas, precios iniciales, reglas del servidor y permisos |

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   celularValido, cop, cotizar, diasDeEntrega, enlaceWhatsapp, entregaValida, fechaCorta, fechaHoraLarga,
   soloDigitos, type Cotizacion, type Tamano,
@@ -9,6 +9,9 @@ import {
 } from '../lib/supabase'
 import { mensajePedido, type DatosCliente } from '../lib/mensaje'
 import { Campo, Copiar, IconoWhatsapp } from '../components/Comunes'
+import { enlaceMaps } from '../lib/ubicacion'
+
+const Mapa = lazy(() => import('../components/Mapa'))
 
 type Metodo = 'nequi' | 'transferencia'
 
@@ -19,6 +22,9 @@ interface Borrador {
   direccion: string
   barrio: string
   indicaciones: string
+  /** Punto exacto de entrega marcado en el mapa. */
+  lat: number | null
+  lng: number | null
   entrega: string | null
   metodo: Metodo | null
 }
@@ -36,6 +42,8 @@ const VACIO: Borrador = {
   direccion: '',
   barrio: '',
   indicaciones: '',
+  lat: null,
+  lng: null,
   entrega: null,
   metodo: null,
 }
@@ -100,7 +108,7 @@ export function Pedido() {
           nuevo={() => {
             guardar(CLAVE_CONFIRMADO, null)
             setConfirmado(null)
-            setB((x) => ({ ...VACIO, nombre: x.nombre, celular: x.celular, direccion: x.direccion, barrio: x.barrio, indicaciones: x.indicaciones }))
+            setB((x) => ({ ...VACIO, nombre: x.nombre, celular: x.celular, direccion: x.direccion, barrio: x.barrio, indicaciones: x.indicaciones, lat: x.lat, lng: x.lng }))
             setPaso(1)
           }}
         />
@@ -393,6 +401,7 @@ function PasoEntrega({
   const elegidaVale = entregaValida(b.entrega, ahora, a)
   const diaElegido = b.entrega && elegidaVale ? dias.find((d) => d.turnos.some((t) => t.iso === b.entrega))?.dia : null
   const [dia, setDia] = useState<string | null>(diaElegido ?? dias[0]?.dia ?? null)
+  const [mapaFallo, setMapaFallo] = useState(false)
   const diaActual = dias.find((d) => d.dia === dia) ?? null
 
   // Si la hora elegida ya no alcanza (pasó el tiempo), se borra.
@@ -404,6 +413,7 @@ function PasoEntrega({
     nombre: b.nombre.trim().length < 2 ? 'Escribe tu nombre' : null,
     celular: !celularValido(b.celular) ? 'Escribe un celular de 10 dígitos (ej. 300 123 4567)' : null,
     direccion: b.direccion.trim().length < 5 ? 'Escribe la dirección completa' : null,
+    ubicacion: b.lat == null && !mapaFallo ? 'Marca en el mapa el lugar de entrega' : null,
     entrega: !elegidaVale ? 'Elige el día y la hora de entrega' : null,
   }
   const hayErrores = Object.values(errores).some(Boolean)
@@ -483,6 +493,21 @@ function PasoEntrega({
             placeholder="Torre, apto, a quién entregar…"
           />
         </Campo>
+        <div id="campo-ubicacion" className="ubicacion">
+          <span className="campo-etiqueta">Marca el lugar en el mapa</span>
+          <span className="campo-ayuda">Así el conductor llega directo con Google Maps o Waze.</span>
+          <SinMapa alFallar={() => setMapaFallo(true)}>
+            <Suspense fallback={<div className="mapa mapa-cargando">Cargando mapa…</div>}>
+              <Mapa
+                punto={b.lat != null && b.lng != null ? { lat: b.lat, lng: b.lng } : null}
+                cambiar={(p) => cambiar({ lat: p.lat, lng: p.lng })}
+                direccion={b.direccion}
+                barrio={b.barrio}
+              />
+            </Suspense>
+          </SinMapa>
+          {err('ubicacion') && <p className="campo-error">{err('ubicacion')}</p>}
+        </div>
         <p className="campo-ayuda">Envío a cualquier barrio de Bogotá: {cop(a.envio)}.</p>
       </section>
 
@@ -625,6 +650,8 @@ function PasoPago({
         direccion: cliente.direccion,
         barrio: cliente.barrio,
         indicaciones: cliente.indicaciones,
+        lat: b.lat,
+        lng: b.lng,
         entrega: b.entrega,
         metodo_pago: b.metodo,
         comprobante: ruta,
@@ -659,6 +686,7 @@ function PasoPago({
           <strong>Lechona para {b.personas} personas</strong>
           <span>{b.entrega && fechaHoraLarga(Date.parse(b.entrega))}</span>
           <span>{[b.direccion, b.barrio].filter(Boolean).join(', ')}</span>
+          {b.lat != null && <span className="marcado">📍 Ubicación marcada en el mapa</span>}
         </div>
         <button type="button" className="btn-enlace" onClick={volver}>
           Cambiar
@@ -835,7 +863,17 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
           <dt>Entrega</dt>
           <dd>{fechaHoraLarga(Date.parse(p.entrega))}</dd>
           <dt>Dirección</dt>
-          <dd>{[c.cliente.direccion, c.cliente.barrio].filter(Boolean).join(', ')}</dd>
+          <dd>
+            {[c.cliente.direccion, c.cliente.barrio].filter(Boolean).join(', ')}
+            {p.lat != null && p.lng != null && (
+              <>
+                {' · '}
+                <a href={enlaceMaps({ lat: p.lat, lng: p.lng })} target="_blank" rel="noreferrer">
+                  ver en el mapa
+                </a>
+              </>
+            )}
+          </dd>
           <dt>Pago</dt>
           <dd>{c.cliente.metodo === 'nequi' ? 'Nequi' : 'Transferencia'} · comprobante recibido</dd>
         </dl>
@@ -885,4 +923,22 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
       </button>
     </div>
   )
+}
+
+/** Si el mapa no carga (sin señal, navegador viejo), el pedido sigue sin él. */
+class SinMapa extends Component<{ alFallar: () => void; children: ReactNode }, { fallo: boolean }> {
+  state = { fallo: false }
+  static getDerivedStateFromError() {
+    return { fallo: true }
+  }
+  componentDidCatch() {
+    this.props.alFallar()
+  }
+  render() {
+    return this.state.fallo ? (
+      <p className="campo-ayuda">No pudimos cargar el mapa. Escribe bien la dirección y el barrio, y te llamamos si hace falta.</p>
+    ) : (
+      this.props.children
+    )
+  }
 }
