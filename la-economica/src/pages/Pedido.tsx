@@ -173,8 +173,11 @@ function Marco({ children }: { children: ReactNode }) {
     <div className="pagina">
       <header className="cabecera">
         <div className="marca">
-          <span className="marca-nombre">La Económica</span>
-          <span className="marca-sub">Lechonería tolimense · Bogotá</span>
+          <img className="marca-logo" src="/logo-192.png" alt="" width="62" height="62" />
+          <div className="marca-textos">
+            <span className="marca-nombre">La Económica</span>
+            <span className="marca-sub">Lechonería tolimense · Bogotá</span>
+          </div>
         </div>
       </header>
       <main className="contenido">{children}</main>

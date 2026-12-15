@@ -96,6 +96,7 @@ function Login() {
   return (
     <div className="admin">
       <form className="tarjeta login" onSubmit={entrar}>
+        <img className="login-logo" src="/logo-192.png" alt="La Económica" width="120" height="120" />
         <h1>La Económica · Panel</h1>
         <Campo etiqueta="Correo">
           <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -117,6 +118,7 @@ function Panel({ email }: { email: string }) {
   return (
     <div className="admin">
       <header className="admin-cabecera">
+        <img src="/logo-192.png" alt="" width="38" height="38" />
         <strong>La Económica</strong>
         <nav>
           <button className={pestana === 'pedidos' ? 'sel' : ''} onClick={() => setPestana('pedidos')}>

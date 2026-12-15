@@ -15,13 +15,34 @@ export interface DatosPdf {
 // jsPDF trae letras con tildes y ñ (WinAnsi); se cambian espacios raros por normales.
 const limpio = (s: string) => s.replace(/[  ]/g, ' ').replace(/[“”]/g, '"')
 
+/** El logo como imagen para el PDF (si no carga, el PDF sale sin logo). */
+async function cargarLogo(): Promise<string | null> {
+  try {
+    const r = await fetch('/logo.png')
+    if (!r.ok) return null
+    const b = await r.blob()
+    return await new Promise<string>((ok, mal) => {
+      const lector = new FileReader()
+      lector.onload = () => ok(lector.result as string)
+      lector.onerror = mal
+      lector.readAsDataURL(b)
+    })
+  } catch {
+    return null
+  }
+}
+
 /** Genera la cotización (o el pedido) en PDF y la descarga o la comparte. */
 export async function descargarPdf(d: DatosPdf) {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
-  const rojo: [number, number, number] = [181, 52, 31]
+  // Colores del logo
+  const marron: [number, number, number] = [74, 40, 24]
+  const dorado: [number, number, number] = [131, 99, 31]
+  const crema: [number, number, number] = [245, 239, 227]
   const gris: [number, number, number] = [110, 100, 90]
-  const tinta: [number, number, number] = [40, 30, 25]
+  const tinta: [number, number, number] = [46, 29, 20]
+  const logo = await cargarLogo()
   const W = 210
   const M = 18
   let y = 0
@@ -30,16 +51,20 @@ export async function descargarPdf(d: DatosPdf) {
     doc.text(limpio(s), x, yy, opc)
 
   // Encabezado
-  doc.setFillColor(...rojo)
+  doc.setFillColor(...marron)
   doc.rect(0, 0, W, 34, 'F')
-  doc.setTextColor(255, 244, 220)
+  doc.setFillColor(...dorado)
+  doc.rect(0, 34, W, 1.2, 'F')
+  const X = logo ? M + 30 : M
+  if (logo) doc.addImage(logo, 'PNG', M, 3, 28, 28)
+  doc.setTextColor(...crema)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(22)
-  texto(d.ajustes.nombre_negocio, M, 16)
+  texto(d.ajustes.nombre_negocio, X, 16)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(10.5)
-  texto('Lechonería tolimense · Bogotá', M, 23)
-  if (d.ajustes.whatsapp) texto(`WhatsApp ${d.ajustes.whatsapp}`, M, 28.5)
+  texto('Lechonería tolimense · Bogotá', X, 23)
+  if (d.ajustes.whatsapp) texto(`WhatsApp ${d.ajustes.whatsapp}`, X, 28.5)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(13)
   texto(d.numero ? `PEDIDO N.° ${d.numero}` : 'COTIZACIÓN', W - M, 16, { align: 'right' })
@@ -49,9 +74,9 @@ export async function descargarPdf(d: DatosPdf) {
 
   // Vigencia
   y = 44
-  doc.setFillColor(255, 244, 220)
+  doc.setFillColor(...crema)
   doc.roundedRect(M, y - 6, W - 2 * M, 11, 2, 2, 'F')
-  doc.setTextColor(...rojo)
+  doc.setTextColor(...marron)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(11)
   texto(
@@ -86,8 +111,8 @@ export async function descargarPdf(d: DatosPdf) {
   }
 
   // Tabla
-  doc.setDrawColor(220, 205, 185)
-  doc.setFillColor(...tinta)
+  doc.setDrawColor(230, 220, 203)
+  doc.setFillColor(...marron)
   doc.rect(M, y, W - 2 * M, 9, 'F')
   doc.setTextColor(255, 255, 255)
   doc.setFont('helvetica', 'bold')
@@ -113,11 +138,11 @@ export async function descargarPdf(d: DatosPdf) {
     doc.line(M, y, W - M, y)
   }
   y += 3
-  doc.setFillColor(255, 244, 220)
+  doc.setFillColor(...crema)
   doc.rect(M, y, W - 2 * M, 12, 'F')
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.setTextColor(...rojo)
+  doc.setTextColor(...marron)
   texto('TOTAL', M + 4, y + 8.2)
   texto(cop(d.total), W - M - 4, y + 8.2, { align: 'right' })
   y += 22
