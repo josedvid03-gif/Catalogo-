@@ -53,7 +53,7 @@ export const TAMANOS_BASE: Tamano[] = [
 ]
 
 export const AJUSTES_BASE: Ajustes = {
-  nombre_negocio: 'La Económica',
+  nombre_negocio: 'La Mejor Lechonería',
   whatsapp: null,
   envio: 30_000,
   anticipacion_horas: 14,

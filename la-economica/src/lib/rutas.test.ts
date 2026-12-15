@@ -65,7 +65,7 @@ prueba('ruta en Google Maps con paradas intermedias', () => {
 prueba('mensaje de la ruta para el conductor', () => {
   const a = parada('09:00', null, null, { personas: 70, lata_nombre: 'Finca lata', lata_precio: 30000 })
   const t = textoRuta('Juan Pérez', 'miércoles 16 de diciembre', [a], 'https://x.co/conductor/abc')
-  assert.match(t, /^Hola Juan 👋 Tu ruta de La Económica para miércoles 16 de diciembre:/)
+  assert.match(t, /^Hola Juan 👋 Tu ruta de La Mejor Lechonería para miércoles 16 de diciembre:/)
   assert.match(t, /1\. 9:00\sa\.\sm\. · Lechona 70 personas \+ Finca lata · Calle 80 # 20-15, Kennedy · Ana \(N\.° \d+\)/)
   assert.ok(t.endsWith('https://x.co/conductor/abc'))
   assert.doesNotMatch(t, /Cobrar/, 'sin saldo no hay nada que cobrar')

@@ -429,6 +429,61 @@ h3 {
   font-size: 0.86rem;
 }
 
+/* Cotización plegada (pasos 2 y 3) */
+.resumen-plegable {
+  display: block;
+}
+
+.resumen-plegable > summary {
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.resumen-plegable > summary::-webkit-details-marker {
+  display: none;
+}
+
+.resumen-titulo {
+  font-family: var(--letra-titulo);
+  font-weight: 600;
+  color: var(--marron);
+}
+
+.resumen-plegable > summary strong {
+  margin-left: auto;
+  font-family: var(--letra-titulo);
+  font-size: 1.15rem;
+  color: var(--marron);
+  white-space: nowrap;
+}
+
+.resumen-ver {
+  font-size: 0.84rem;
+  color: var(--dorado-texto);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.resumen-plegable[open] .resumen-ver {
+  font-size: 0;
+}
+
+.resumen-plegable[open] .resumen-ver::after {
+  content: 'Ocultar';
+  font-size: 0.84rem;
+}
+
+.resumen-plegable[open] > summary {
+  margin-bottom: 12px;
+}
+
+.resumen-plegable[open] > :not(summary) + :not(summary) {
+  margin-top: 12px;
+}
+
 .detalle {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -2165,9 +2220,6 @@ h3 {
 /* ---------- Aviso de pedido nuevo ---------- */
 
 .aviso-nuevo {
-  position: sticky;
-  top: 8px;
-  z-index: 50;
   margin: 10px 0 4px;
   padding: 14px 16px;
   border-radius: var(--radio);
@@ -2191,6 +2243,27 @@ h3 {
 
 .aviso-nuevo li {
   margin: 2px 0;
+}
+
+/* Versión de una línea (otras pestañas): queda pegada arriba al bajar */
+.aviso-nuevo-compacto {
+  position: sticky;
+  top: 8px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.aviso-nuevo-compacto .aviso-nuevo-titulo {
+  font-size: 1.02rem;
+  margin-right: auto;
+}
+
+.aviso-nuevo-compacto .btn {
+  padding: 8px 16px;
+  font-size: 0.9rem;
 }
 
 .aviso-nuevo-botones {
@@ -2675,8 +2748,8 @@ h3 {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 6px 8px;
+  padding: 6px 6px 6px 10px;
   border-radius: 12px;
   background: #fff6e4;
   border: 1px solid #ecd9ac;
@@ -2771,4 +2844,74 @@ h3 {
 .cobro strong,
 .intro strong {
   white-space: nowrap;
+}
+
+/* Panel: lo poco usado de cada pedido va plegado */
+.pedido-mas > summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+  color: var(--dorado-texto);
+  padding: 4px 0;
+}
+
+.pedido-mas[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Ajustes: secciones plegables con un resumen de cómo está cada una */
+.ajustes-intro {
+  margin: 4px 2px 0;
+}
+
+.grupo-ajustes {
+  display: block;
+  padding: 0;
+}
+
+.grupo-ajustes > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+}
+
+.grupo-ajustes > summary::-webkit-details-marker {
+  display: none;
+}
+
+.grupo-ajustes > summary::after {
+  content: '›';
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--gris);
+  transition: transform 0.2s;
+}
+
+.grupo-ajustes[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+.grupo-titulo {
+  font-family: var(--letra-titulo);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--marron);
+}
+
+.grupo-resumen {
+  margin-left: auto;
+  font-size: 0.84rem;
+  color: var(--gris);
+  text-align: right;
+}
+
+.grupo-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 16px;
 }

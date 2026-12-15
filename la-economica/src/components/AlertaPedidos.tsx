@@ -13,7 +13,7 @@ interface Nuevo {
 
 const CLAVE_ULTIMO = 'le-ultimo-pedido-visto'
 const CLAVE_SONIDO = 'le-sonido-pedidos'
-const TITULO = 'La Económica · Panel'
+const TITULO = 'La Mejor Lechonería · Panel'
 
 let audio: AudioContext | null = null
 
@@ -150,7 +150,7 @@ export function useAlertaPedidos(): AlertaPedidos {
   }, [revisar])
 
   useEffect(() => {
-    document.title = nuevos.length ? `(${nuevos.length}) 🐷 Pedido nuevo · La Económica` : TITULO
+    document.title = nuevos.length ? `(${nuevos.length}) 🐷 Pedido nuevo · La Mejor Lechonería` : TITULO
     return () => {
       document.title = TITULO
     }
@@ -180,14 +180,35 @@ export function useAlertaPedidos(): AlertaPedidos {
   return { nuevos, sonido, alternarSonido, visto }
 }
 
-export function AvisoNuevos({ alerta, ver }: { alerta: AlertaPedidos; ver: () => void }) {
+export function AvisoNuevos({ alerta, ver, compacto }: { alerta: AlertaPedidos; ver: () => void; compacto?: boolean }) {
   const { nuevos } = alerta
   if (!nuevos.length) return null
   const ahora = Date.now()
+  const titulo = nuevos.length === 1 ? '¡Pedido nuevo!' : `¡${nuevos.length} pedidos nuevos!`
+  // Fuera de la pestaña Pedidos basta una línea: no empuja hacia abajo lo que se está mirando.
+  if (compacto) {
+    return (
+      <div className="aviso-nuevo aviso-nuevo-compacto" role="alert">
+        <strong className="aviso-nuevo-titulo">🐷 {titulo}</strong>
+        <button
+          className="btn btn-primario"
+          onClick={() => {
+            alerta.visto()
+            ver()
+          }}
+        >
+          Ver
+        </button>
+        <button className="btn-enlace" onClick={alerta.visto}>
+          Ya lo vi
+        </button>
+      </div>
+    )
+  }
   return (
     <div className="aviso-nuevo" role="alert">
       <strong className="aviso-nuevo-titulo">
-        🐷 {nuevos.length === 1 ? '¡Pedido nuevo!' : `¡${nuevos.length} pedidos nuevos!`}
+        🐷 {titulo}
       </strong>
       <ul>
         {nuevos.slice(-4).map((p) => (

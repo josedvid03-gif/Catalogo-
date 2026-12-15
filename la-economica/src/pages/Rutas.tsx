@@ -37,7 +37,7 @@ export function Rutas() {
   const [dia, setDia] = useState(hoy)
   const [conductores, setConductores] = useState<Conductor[] | null>(null)
   const [paradas, setParadas] = useState<ParadaFila[]>([])
-  const [negocio, setNegocio] = useState('La Económica')
+  const [negocio, setNegocio] = useState('La Mejor Lechonería')
   const [error, setError] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
@@ -326,7 +326,7 @@ function Conductores({ conductores, recargar, fallo }: { conductores: Conductor[
                     <>
                       <a
                         className="btn btn-whatsapp"
-                        href={enlaceWhatsapp(c.celular, `Hola ${c.nombre.split(' ')[0]}, este es tu enlace para ver tus entregas de La Económica:\n${enlace}`)}
+                        href={enlaceWhatsapp(c.celular, `Hola ${c.nombre.split(' ')[0]}, este es tu enlace para ver tus entregas de La Mejor Lechonería:\n${enlace}`)}
                         target="_blank"
                         rel="noreferrer"
                       >

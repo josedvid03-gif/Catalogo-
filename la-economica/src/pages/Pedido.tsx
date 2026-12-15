@@ -195,8 +195,8 @@ function Marco({ children }: { children: ReactNode }) {
         <div className="marca">
           <img className="marca-logo" src="/logo-192.png" alt="" width="62" height="62" />
           <div className="marca-textos">
-            <span className="marca-nombre">La Económica</span>
-            <span className="marca-sub">Lechonería tolimense · Bogotá</span>
+            <span className="marca-nombre">La Mejor Lechonería</span>
+            <span className="marca-sub">Lechona tolimense · Bogotá</span>
           </div>
         </div>
       </header>
@@ -265,9 +265,8 @@ function Barra({
 function ResumenCotizacion({ cot, info, b, compacto }: { cot: Cotizacion; info: InfoPublica; b?: Borrador; compacto?: boolean }) {
   const [creando, setCreando] = useState(false)
   const abono = valorAbono(cot.total, info.ajustes)
-  return (
-    <section className="tarjeta resumen" aria-label="Cotización">
-      <h3>Tu cotización</h3>
+  const cuerpo = (
+    <>
       <ul className="lineas">
         {cot.lineas.map((l) => (
           <li key={l.concepto}>
@@ -320,6 +319,26 @@ function ResumenCotizacion({ cot, info, b, compacto }: { cot: Cotizacion; info: 
       >
         {creando ? 'Preparando PDF…' : '⬇ Descargar cotización en PDF'}
       </button>
+    </>
+  )
+  // En los pasos 2 y 3 la cotización va plegada: el total se ve siempre y el
+  // detalle se abre con un toque. Así la página no repite todo en cada paso.
+  if (compacto) {
+    return (
+      <details className="tarjeta resumen resumen-plegable" aria-label="Cotización">
+        <summary>
+          <span className="resumen-titulo">Tu cotización</span>
+          <strong>{cop(cot.total)}</strong>
+          <span className="resumen-ver">Ver detalle</span>
+        </summary>
+        {cuerpo}
+      </details>
+    )
+  }
+  return (
+    <section className="tarjeta resumen" aria-label="Cotización">
+      <h3>Tu cotización</h3>
+      {cuerpo}
     </section>
   )
 }

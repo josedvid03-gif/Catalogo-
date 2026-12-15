@@ -126,7 +126,7 @@ export function enlacesParada(p: Parada): { maps: string; waze: string } {
 }
 
 /** Mensaje de WhatsApp con la ruta del día para el conductor. */
-export function textoRuta(conductor: string, fecha: string, paradas: Parada[], enlace: string, negocio = 'La Económica'): string {
+export function textoRuta(conductor: string, fecha: string, paradas: Parada[], enlace: string, negocio = 'La Mejor Lechonería'): string {
   const lineas = [
     `Hola ${conductor.split(' ')[0]} 👋 Tu ruta de ${negocio} para ${fecha}:`,
     '',

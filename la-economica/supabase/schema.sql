@@ -1,5 +1,5 @@
 -- =====================================================================
---  La Económica · Pedidos de lechona
+--  La Mejor Lechonería · Pedidos de lechona
 --  Pega este archivo completo en Supabase → SQL Editor → New query → Run.
 --  Se puede ejecutar varias veces sin perder datos.
 -- =====================================================================
@@ -30,7 +30,7 @@ $$;
 -- ---------------------------------------------------------------------
 create table if not exists public.ajustes (
   id                 integer primary key default 1 check (id = 1),
-  nombre_negocio     text    not null default 'La Económica',
+  nombre_negocio     text    not null default 'La Mejor Lechonería',
   whatsapp           text,                                       -- número que recibe los pedidos
   envio              integer not null default 30000 check (envio >= 0),
   anticipacion_horas integer not null default 14 check (anticipacion_horas between 0 and 240),
@@ -55,6 +55,8 @@ create table if not exists public.ajustes (
   check (hora_hasta >= hora_desde)
 );
 insert into public.ajustes (id) values (1) on conflict (id) do nothing;
+-- El negocio cambió de nombre: La Económica → La Mejor Lechonería (solo si no se había cambiado a mano).
+update public.ajustes set nombre_negocio = 'La Mejor Lechonería' where nombre_negocio = 'La Económica';
 -- Fase 2: máximo de lechonas por día de entrega (0 = sin límite).
 alter table public.ajustes add column if not exists cupo_diario integer not null default 0 check (cupo_diario between 0 and 500);
 -- Fase 5: abono para separar el pedido; el resto se paga al recibir (0 = se paga todo antes).

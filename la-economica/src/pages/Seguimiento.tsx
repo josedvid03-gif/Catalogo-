@@ -153,7 +153,7 @@ export default function Seguimiento() {
           target="_blank"
           rel="noreferrer"
         >
-          Escribir a {datos.negocio || 'La Económica'}
+          Escribir a {datos.negocio || 'La Mejor Lechonería'}
         </a>
       )}
       <p className="campo-ayuda centro">Esta página se actualiza sola. Guárdala para revisar cómo va tu pedido.</p>
@@ -171,7 +171,7 @@ function Marco({ children }: { children: ReactNode }) {
         <div className="marca">
           <img className="marca-logo" src="/logo-192.png" alt="" width="58" height="58" />
           <div className="marca-textos">
-            <span className="marca-nombre">La Económica</span>
+            <span className="marca-nombre">La Mejor Lechonería</span>
             <span className="marca-sub">Tu pedido</span>
           </div>
         </div>

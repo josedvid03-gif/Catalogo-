@@ -132,7 +132,7 @@ export default function Conductor() {
 
   const pendientes = lista.filter((e) => e.estado !== 'entregado')
   const ruta = enlaceRutaMaps(pendientes)
-  const negocio = datos.negocio || 'La Económica'
+  const negocio = datos.negocio || 'La Mejor Lechonería'
   const saldo = (e: Entrega) => (e.total == null ? 0 : saldoDe({ total: e.total, abono: e.abono }))
   const porCobrar = lista.filter((e) => !e.saldo_pagado_at).reduce((s, e) => s + saldo(e), 0)
   const cobrados = lista.filter((e) => e.saldo_pagado_at)
@@ -332,7 +332,7 @@ function Marco({ children }: { children: ReactNode }) {
         <div className="marca">
           <img className="marca-logo" src="/logo-192.png" alt="" width="58" height="58" />
           <div className="marca-textos">
-            <span className="marca-nombre">La Económica</span>
+            <span className="marca-nombre">La Mejor Lechonería</span>
             <span className="marca-sub">Entregas · conductor</span>
           </div>
         </div>

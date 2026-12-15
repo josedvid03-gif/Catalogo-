@@ -1,4 +1,4 @@
-# La Económica · Pedidos de lechona
+# La Mejor Lechonería · Pedidos de lechona
 
 Página para que el cliente pida su lechona tolimense desde el celular, en 3 pasos:
 
@@ -117,6 +117,15 @@ de hoy y mañana, y solo puede marcarlas en camino o entregadas (`conductor_entr
 El cliente, con el código de su pedido, solo ve el estado de ese pedido (`seguimiento`), sin su celular ni el comprobante.
 El abono también lo calcula el servidor: el cliente no puede escoger un abono menor. El conductor solo anota el cobro
 de sus entregas confirmadas (`conductor_cobrar`) y puede deshacerlo en los primeros 15 minutos.
+
+**Más simple de usar (auditoría de diseño)**: en los pasos 2 y 3 la cotización va plegada (se ve el total y
+"Ver detalle"). En el panel cada pedido muestra solo lo del día a día (estado, entrega, dirección, cliente,
+cobro y botones de aviso); el mapa, el enlace de seguimiento y el desglose están en "Mapa, enlace de
+seguimiento y desglose". El aviso de pedidos nuevos ocupa una sola línea fuera de la pestaña Pedidos.
+Ajustes va en secciones plegables con un resumen de cada una, e incluye el **nombre del negocio**.
+
+El negocio se llama **La Mejor Lechonería** (antes "La Económica"). El repositorio, la dirección de Vercel y
+las claves guardadas en el celular conservan el nombre viejo a propósito, para no perder nada.
 
 Stack: React 19 + TypeScript + Vite, Supabase (base de datos, archivos y tiempo real) y Vercel.
 

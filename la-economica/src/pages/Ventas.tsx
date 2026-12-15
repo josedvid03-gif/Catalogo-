@@ -78,7 +78,7 @@ export function Ventas() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `ventas-la-economica-${rango.desde}.csv`
+    a.download = `ventas-la-mejor-lechoneria-${rango.desde}.csv`
     document.body.appendChild(a)
     a.click()
     a.remove()

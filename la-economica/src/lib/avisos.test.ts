@@ -19,9 +19,9 @@ const p = (c: Partial<PedidoAviso>): PedidoAviso => ({ ...base, ...c })
 const tipos = (l: ReturnType<typeof avisosPendientes>) => l.map((a) => `${a.pedido.id}:${a.tipo}`)
 
 prueba('pedido nuevo → "Pedido recibido"', () => {
-  const l = avisosPendientes([p({})], [], ahora, 'La Económica')
+  const l = avisosPendientes([p({})], [], ahora, 'La Mejor Lechonería')
   assert.deepEqual(tipos(l), ['p1:recibido'])
-  assert.match(l[0].texto, /^Hola Ana 👋, recibimos tu pedido N\.° 1001 en La Económica/)
+  assert.match(l[0].texto, /^Hola Ana 👋, recibimos tu pedido N\.° 1001 en La Mejor Lechonería/)
   assert.ok(!l[0].texto.includes('..'), 'sin punto doble')
 })
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { configurado, mensajeError, supabase, urlPublica } from '../lib/supabase'
 import {
@@ -112,8 +112,8 @@ function Login() {
   return (
     <div className="admin">
       <form className="tarjeta login" onSubmit={entrar}>
-        <img className="login-logo" src="/logo-192.png" alt="La Económica" width="120" height="120" />
-        <h1>La Económica · Panel</h1>
+        <img className="login-logo" src="/logo-192.png" alt="La Mejor Lechonería" width="120" height="120" />
+        <h1>La Mejor Lechonería · Panel</h1>
         <Campo etiqueta="Correo">
           <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </Campo>
@@ -148,7 +148,7 @@ function Panel({ email }: { email: string }) {
     <div className="admin">
       <header className="admin-cabecera">
         <img src="/logo-192.png" alt="" width="38" height="38" />
-        <strong>La Económica</strong>
+        <strong>La Mejor Lechonería</strong>
         <nav>
           {PESTANAS.map(([clave, icono, nombre]) => (
             <button key={clave} className={pestana === clave ? 'sel' : ''} onClick={() => setPestana(clave)}>
@@ -175,7 +175,7 @@ function Panel({ email }: { email: string }) {
           Salir
         </button>
       </header>
-      <AvisoNuevos alerta={alerta} ver={() => setPestana('pedidos')} />
+      <AvisoNuevos alerta={alerta} ver={() => setPestana('pedidos')} compacto={pestana !== 'pedidos'} />
       {pestana === 'pedidos' && <Pedidos avisos={avisos} />}
       {pestana === 'cocina' && <Cocina alCambiar={avisos.recargar} irAAjustes={() => setPestana('ajustes')} />}
       {pestana === 'rutas' && <Rutas />}
@@ -287,13 +287,11 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
               </div>
               <p className="pedido-entrega">📅 {fechaHoraLarga(Date.parse(p.entrega))}</p>
               <p>
-                <strong>{p.personas} personas</strong> · {cop(p.total)}{' '}
-                <span className="sutil">
-                  ({cop(p.precio_lechona)}
-                  {p.lata_precio > 0 && ` + ${p.lata_nombre} ${cop(p.lata_precio)}`} + envío {cop(p.envio)})
-                </span>
+                <strong>
+                  {p.personas} personas{p.lata_precio > 0 && ` + ${p.lata_nombre}`}
+                </strong>{' '}
+                · {cop(p.total)}
               </p>
-              <Cobro p={p} cambiar={(m) => cambiarCobro(p, m)} />
               <p>
                 📍 {[p.direccion, p.barrio].filter(Boolean).join(', ')}
                 {p.indicaciones && <span className="sutil"> · {p.indicaciones}</span>}
@@ -301,7 +299,7 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
               <p>
                 👤 {p.cliente_nombre} · {p.cliente_celular}
               </p>
-              <Ubicacion p={p} />
+              <Cobro p={p} cambiar={(m) => cambiarCobro(p, m)} />
               <div className="pedido-acciones">
                 {p.comprobante && enlaces[p.comprobante] ? (
                   <a className="btn btn-secundario" href={enlaces[p.comprobante]} target="_blank" rel="noreferrer">
@@ -332,10 +330,21 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
                 >
                   Escribir
                 </a>
-                {codigoValido(p.codigo) && (
-                  <Copiar texto={enlaceSeguimiento(p.codigo, window.location.origin)} etiqueta="🔗 Enlace de seguimiento" />
-                )}
               </div>
+              {/* Lo que se usa de vez en cuando va plegado para que la lista sea corta. */}
+              <details className="pedido-mas">
+                <summary>Mapa, enlace de seguimiento y desglose</summary>
+                <p className="sutil">
+                  Lechona {cop(p.precio_lechona)}
+                  {p.lata_precio > 0 && ` + ${p.lata_nombre} ${cop(p.lata_precio)}`} + envío {cop(p.envio)} = {cop(p.total)}
+                </p>
+                <Ubicacion p={p} />
+                {codigoValido(p.codigo) && (
+                  <div className="pedido-acciones">
+                    <Copiar texto={enlaceSeguimiento(p.codigo, window.location.origin)} etiqueta="🔗 Copiar enlace de seguimiento" />
+                  </div>
+                )}
+              </details>
             </li>
           ))}
         </ul>
@@ -362,10 +371,10 @@ function Cobro({ p, cambiar }: { p: PedidoFila; cambiar: (m: MetodoSaldo | null)
   return (
     <div className="cobro cobro-pendiente">
       <span>
-        💵 Abono {cop(p.abono ?? 0)} · <strong>saldo por cobrar {cop(saldo)}</strong>
+        💵 <strong>Cobrar {cop(saldo)}</strong> <span className="sutil">(abonó {cop(p.abono ?? 0)})</span>
       </span>
       <select value="" onChange={(e) => e.target.value && cambiar(e.target.value as MetodoSaldo)} aria-label="Marcar saldo cobrado">
-        <option value="">Marcar saldo cobrado…</option>
+        <option value="">Ya cobré…</option>
         <option value="efectivo">Cobrado en efectivo</option>
         <option value="nequi">Pagó por Nequi</option>
         <option value="transferencia">Pagó por transferencia</option>
@@ -393,7 +402,7 @@ interface Avisos {
 function useAvisos(): Avisos {
   const [pedidos, setPedidos] = useState<PedidoAviso[]>([])
   const [enviados, setEnviados] = useState<AvisoEnviado[]>([])
-  const [negocio, setNegocio] = useState('La Económica')
+  const [negocio, setNegocio] = useState('La Mejor Lechonería')
   const [error, setError] = useState<string | null>(null)
   const [cargado, setCargado] = useState(false)
   const [reloj, setReloj] = useState(() => Date.now())
@@ -645,7 +654,7 @@ function AjustesForm() {
       const { error: e1 } = await supabase
         .from('ajustes')
         .update({
-          nombre_negocio: a.nombre_negocio.trim() || 'La Económica',
+          nombre_negocio: a.nombre_negocio.trim() || 'La Mejor Lechonería',
           whatsapp: vacio(a.whatsapp),
           envio: a.envio,
           anticipacion_horas: a.anticipacion_horas,
@@ -686,8 +695,9 @@ function AjustesForm() {
 
   return (
     <section className="admin-seccion">
-      <div className="tarjeta">
-        <h3>Pedidos y envío</h3>
+      <p className="sutil ajustes-intro">Toca una sección para abrirla. Al terminar, toca <strong>Guardar cambios</strong>.</p>
+      <Grupo titulo="Negocio, envío y abono" resumen={`Envío ${cop(a.envio)} · abono ${a.abono > 0 ? cop(a.abono) : 'no'}`}>
+        {txt('nombre_negocio', 'Nombre del negocio', 'Sale en los mensajes, las rutas y los PDF')}
         {txt('whatsapp', 'WhatsApp que recibe los pedidos', 'Ej. 300 123 4567')}
         {num('envio', 'Envío en Bogotá ($)', `Hoy: ${cop(a.envio)}`)}
         {num(
@@ -699,10 +709,12 @@ function AjustesForm() {
         )}
         {num('vigencia_dias', 'Días de vigencia de la cotización')}
         {txt('incluye', 'Qué incluye la lechona')}
-      </div>
+      </Grupo>
 
-      <div className="tarjeta">
-        <h3>Horarios</h3>
+      <Grupo
+        titulo="Horarios y cupo"
+        resumen={`${a.hora_desde}:00 a ${a.hora_hasta}:00 · ${a.cupo_diario > 0 ? `${a.cupo_diario} por día` : 'sin cupo'}`}
+      >
         {num('anticipacion_horas', 'Horas de anticipación para preparar')}
         {num('hora_desde', 'Primera hora de entrega (0–23)', 'Ej. 8 = 8:00 a. m.')}
         {num('hora_hasta', 'Última hora de entrega (0–23)', 'Ej. 18 = 6:00 p. m.')}
@@ -721,10 +733,9 @@ function AjustesForm() {
             ? `Cuando un día llega a ${a.cupo_diario}, los clientes lo ven "Agotado". 0 = sin límite.`
             : 'Hoy: sin límite. Escribe cuántas lechonas alcanzan a preparar en un día.',
         )}
-      </div>
+      </Grupo>
 
-      <div className="tarjeta">
-        <h3>Precios (cojín por personas)</h3>
+      <Grupo titulo="Precios" resumen={`${tamanos.filter((t) => t.activo).length} tamaños visibles`}>
         <ul className="tabla-precios">
           {tamanos.map((t, i) => (
             <li key={t.personas}>
@@ -752,10 +763,9 @@ function AjustesForm() {
         {txt('lata_nombre', 'Nombre del cobro aparte')}
         {num('lata_precio', 'Valor del cobro aparte ($)')}
         {num('lata_desde', 'Se cobra desde (personas)')}
-      </div>
+      </Grupo>
 
-      <div className="tarjeta">
-        <h3>Nequi</h3>
+      <Grupo titulo="Nequi" resumen={a.nequi_numero || 'sin número'}>
         {txt('nequi_numero', 'Número Nequi')}
         {txt('nequi_titular', 'Titular', 'Como aparece en Nequi')}
         <Campo etiqueta="Código QR">
@@ -769,16 +779,15 @@ function AjustesForm() {
             </button>
           </div>
         )}
-      </div>
+      </Grupo>
 
-      <div className="tarjeta">
-        <h3>Transferencia bancaria</h3>
+      <Grupo titulo="Transferencia bancaria" resumen={a.banco_nombre || 'sin cuenta'}>
         {txt('banco_nombre', 'Banco', 'Ej. Bancolombia')}
         {txt('banco_tipo', 'Tipo de cuenta', 'Ahorros o Corriente')}
         {txt('banco_numero', 'Número de cuenta')}
         {txt('banco_titular', 'Titular')}
         {txt('banco_documento', 'Documento del titular (opcional)', 'Ej. CC 1.234.567')}
-      </div>
+      </Grupo>
 
       {error && <p className="caja-error">{error}</p>}
       {mensaje && <p className="ok">{mensaje}</p>}
@@ -789,6 +798,19 @@ function AjustesForm() {
   )
 }
 
+/** Sección plegable de Ajustes: el título y un resumen de cómo está hoy. */
+function Grupo({ titulo, resumen, children }: { titulo: string; resumen: string; children: ReactNode }) {
+  return (
+    <details className="tarjeta grupo-ajustes">
+      <summary>
+        <span className="grupo-titulo">{titulo}</span>
+        <span className="grupo-resumen">{resumen}</span>
+      </summary>
+      <div className="grupo-cuerpo">{children}</div>
+    </details>
+  )
+}
+
 /** Botones para llegar: abrir en Google Maps o Waze, copiar la ubicación o mandársela al conductor. */
 function Ubicacion({ p }: { p: PedidoFila }) {
   const punto = p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null
@@ -796,7 +818,7 @@ function Ubicacion({ p }: { p: PedidoFila }) {
   const maps = punto ? enlaceMaps(punto) : enlaceMapsTexto(textoDireccion)
   const waze = punto ? enlaceWaze(punto) : enlaceWazeTexto(textoDireccion)
   const ficha = [
-    `Pedido N.° ${p.numero} · La Económica`,
+    `Pedido N.° ${p.numero} · La Mejor Lechonería`,
     `Entrega: ${fechaHoraLarga(Date.parse(p.entrega))}`,
     `Lechona para ${p.personas} personas`,
     `Dirección: ${[p.direccion, p.barrio].filter(Boolean).join(', ')}`,
