@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { pushActivo } from '../lib/push'
 import { supabase } from '../lib/supabase'
 import { cuandoCorto } from '../lib/cocina'
 
@@ -114,7 +115,8 @@ export function useAlertaPedidos(): AlertaPedidos {
     if (llegaron.length) {
       if (sonidoRef.current) sonar()
       navigator.vibrate?.([300, 150, 300, 150, 300])
-      if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') {
+      // Con los avisos push activos ya llega la notificación del servidor: no se repite.
+      if (document.visibilityState !== 'visible' && !pushActivo() && 'Notification' in window && Notification.permission === 'granted') {
         const p = llegaron[llegaron.length - 1]
         try {
           new Notification(`🐷 Pedido nuevo N.° ${p.numero}`, {

@@ -14,6 +14,7 @@ import { Ventas } from './Ventas'
 import { AvisoNuevos, useAlertaPedidos } from '../components/AlertaPedidos'
 import { codigoValido, enlaceSeguimiento } from '../lib/seguimiento'
 import { InstalarPanel } from '../components/Instalar'
+import { AvisosPush } from '../components/AvisosPush'
 
 const ESTADOS = [
   ['nuevo', 'Nuevo'],
@@ -259,6 +260,7 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
 
   return (
     <section className="admin-seccion">
+      <AvisosPush compacto />
       <div className="filtros">
         <button className={filtro === 'proximos' ? 'sel' : ''} onClick={() => setFiltro('proximos')}>
           Por entregar
@@ -722,6 +724,7 @@ function AjustesForm() {
   return (
     <section className="admin-seccion">
       <InstalarPanel />
+      <AvisosPush />
       <p className="sutil ajustes-intro">Toca una sección para abrirla. Al terminar, toca <strong>Guardar cambios</strong>.</p>
       <Grupo titulo="Negocio, envío y abono" resumen={`Envío ${cop(a.envio)} · abono ${a.abono > 0 ? cop(a.abono) : 'no'}`}>
         {txt('nombre_negocio', 'Nombre del negocio', 'Sale en los mensajes, las rutas y los PDF')}

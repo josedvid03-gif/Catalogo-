@@ -124,6 +124,14 @@ cobro y botones de aviso); el mapa, el enlace de seguimiento y el desglose está
 seguimiento y desglose". El aviso de pedidos nuevos ocupa una sola línea fuera de la pestaña Pedidos.
 Ajustes va en secciones plegables con un resumen de cada una, e incluye el **nombre del negocio**.
 
+**Avisos push de pedidos nuevos** (aunque el celular esté bloqueado o el panel cerrado): en el panel, botón
+**🔔 Activar avisos** (en iPhone, solo con el panel instalado en la pantalla de inicio). Cuando el cliente crea el
+pedido, la página llama a la función de Vercel `api/avisar-pedido`, que pide a Supabase `aviso_push(id)` (responde
+una sola vez y solo en los primeros 10 minutos) y manda la notificación a cada celular guardado en
+`push_suscripciones`. Necesita en Vercel la variable **`VAPID_PRIVATE_KEY`** (la llave pública está en
+`src/lib/push-clave.ts` y en `api/avisar-pedido.ts`). El service worker `public/sw-panel.js` solo muestra los
+avisos; no guarda nada en caché.
+
 **Dirección desde el mapa**: al marcar el punto ("Estoy en el lugar", tocar el mapa o arrastrar el pin) se
 escriben solas la dirección y el barrio. Si OpenStreetMap tiene la placa registrada, sale exacta; si no, se
 estima con las vías alrededor ("Calle 22 # 7-22": la vía más cercana, la que cruza antes y los metros hasta la

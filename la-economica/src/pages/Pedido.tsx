@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { avisarPedidoNuevo } from '../lib/push'
 import {
   celularValido, cop, cotizar, diasDeEntrega, enlaceWhatsapp, entregaValida, fechaCorta, fechaHoraLarga, primerDiaLibre,
   soloDigitos, valorAbono, pagoAhora, saldoDe, type Cotizacion, type Pago, type Tamano,
@@ -710,6 +711,7 @@ function PasoPago({
         comprobante: ruta,
         pago,
       })
+      avisarPedidoNuevo(pedido.id)
       listo({ pedido, cliente, whatsapp: a.whatsapp })
     } catch (e) {
       const m = mensajeError(e)

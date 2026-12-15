@@ -564,6 +564,54 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------
+--  Avisos push: los celulares del equipo que activaron "Avisos de pedidos
+--  nuevos" en el panel. Cuando entra un pedido, el servidor (Vercel,
+--  api/avisar-pedido) pide aviso_push() y les manda la notificación.
+-- ---------------------------------------------------------------------
+create table if not exists public.push_suscripciones (
+  endpoint   text primary key,
+  p256dh     text not null,
+  auth       text not null,
+  correo     text,                                   -- quién lo activó (para reconocer el celular)
+  aparato    text,
+  created_at timestamptz not null default now()
+);
+alter table public.pedidos add column if not exists push_enviado_at timestamptz;
+
+-- Datos del aviso de un pedido recién creado, una sola vez y solo en los
+-- primeros 10 minutos. Las direcciones de los celulares no sirven sin la
+-- llave privada del servidor, que solo está en Vercel.
+create or replace function public.aviso_push(p_pedido uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  p public.pedidos;
+begin
+  update public.pedidos set push_enviado_at = now()
+   where id = p_pedido and push_enviado_at is null and created_at > now() - interval '10 minutes'
+  returning * into p;
+  if not found then
+    return null;
+  end if;
+  return jsonb_build_object(
+    'numero', p.numero,
+    'cliente', split_part(p.cliente_nombre, ' ', 1),
+    'personas', p.personas,
+    'lata', p.lata_precio > 0,
+    'entrega', p.entrega,
+    'barrio', p.barrio,
+    'total', p.total,
+    'abono', p.abono,
+    'suscripciones', coalesce((
+      select jsonb_agg(jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth))
+      from public.push_suscripciones s), '[]'::jsonb));
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 --  Seguridad: el público solo usa info_publica() y crear_pedido(); los
 --  conductores, conductor_entregas(), conductor_marcar() y conductor_cobrar() con su enlace;
 --  el cliente, seguimiento() con el código de su pedido.
@@ -576,12 +624,13 @@ alter table public.pedidos enable row level security;
 alter table public.avisos_enviados enable row level security;
 alter table public.dias_cerrados enable row level security;
 alter table public.conductores enable row level security;
+alter table public.push_suscripciones enable row level security;
 
 do $$
 declare
   t text;
 begin
-  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos', 'avisos_enviados', 'dias_cerrados', 'conductores']
+  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos', 'avisos_enviados', 'dias_cerrados', 'conductores', 'push_suscripciones']
   loop
     execute format('drop policy if exists "solo equipo" on public.%I', t);
     execute format(
@@ -603,6 +652,7 @@ grant execute on function public.conductor_entregas(text) to anon;
 grant execute on function public.conductor_marcar(text, uuid, text) to anon;
 grant execute on function public.seguimiento(text) to anon;
 grant execute on function public.conductor_cobrar(text, uuid, text) to anon;
+grant execute on function public.aviso_push(uuid) to anon;
 
 -- ---------------------------------------------------------------------
 --  Archivos
