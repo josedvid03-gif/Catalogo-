@@ -2175,6 +2175,39 @@ h3 {
   font-weight: 700;
 }
 
+/* ---------- Cabecera del panel: con 6 pestañas no cabe en una fila ----------
+   Nombre, campana y Salir arriba; las pestañas en su propia fila, a todo lo ancho. */
+
+.admin-cabecera {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.admin-cabecera nav {
+  order: 3;
+  width: 100%;
+  margin-left: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.admin-cabecera nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-width: 0;
+}
+
+.admin-cabecera .btn-campana {
+  margin-left: auto;
+}
+
+.admin-cabecera .btn-campana + .btn-enlace {
+  margin-left: 0;
+}
+
 /* ---------- Pestañas del panel con ícono (6 pestañas) ---------- */
 
 .pestana-icono {
@@ -2197,7 +2230,7 @@ h3 {
   opacity: 0.75;
 }
 
-@media (max-width: 520px) {
+@media (max-width: 760px) {
   .admin-cabecera nav {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     justify-content: stretch;
