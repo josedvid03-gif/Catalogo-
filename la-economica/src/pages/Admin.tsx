@@ -1,0 +1,467 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { configurado, mensajeError, supabase, urlPublica } from '../lib/supabase'
+import { AJUSTES_BASE, cop, enlaceWhatsapp, fechaHoraLarga, diaColombia, instanteColombia, type Ajustes, type Tamano } from '../lib/reglas'
+import { Campo } from '../components/Comunes'
+
+const ESTADOS = [
+  ['nuevo', 'Nuevo'],
+  ['confirmado', 'Pago confirmado'],
+  ['preparando', 'Preparando'],
+  ['en_camino', 'En camino'],
+  ['entregado', 'Entregado'],
+  ['cancelado', 'Cancelado'],
+] as const
+type Estado = (typeof ESTADOS)[number][0]
+
+interface PedidoFila {
+  id: string
+  numero: number
+  created_at: string
+  cliente_nombre: string
+  cliente_celular: string
+  direccion: string
+  barrio: string | null
+  indicaciones: string | null
+  entrega: string
+  personas: number
+  precio_lechona: number
+  lata_nombre: string | null
+  lata_precio: number
+  envio: number
+  total: number
+  metodo_pago: 'nequi' | 'transferencia'
+  comprobante: string | null
+  estado: Estado
+}
+
+export default function Admin() {
+  const [session, setSession] = useState<Session | null>(null)
+  const [listo, setListo] = useState(false)
+  const [autorizado, setAutorizado] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setListo(true)
+    })
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  useEffect(() => {
+    if (!session) {
+      setAutorizado(null)
+      return
+    }
+    supabase.rpc('es_equipo').then(({ data }) => setAutorizado(Boolean(data)))
+  }, [session])
+
+  if (!configurado) return <div className="admin"><p className="caja-error">Falta configurar Supabase (ver README).</p></div>
+  if (!listo) return <div className="cargando">Cargando…</div>
+  if (!session) return <Login />
+  if (autorizado === null) return <div className="cargando">Cargando…</div>
+  if (!autorizado) {
+    return (
+      <div className="admin">
+        <div className="tarjeta">
+          <p>
+            El correo <strong>{session.user.email}</strong> no está en el equipo. Agrégalo en Supabase (tabla <code>equipo</code>).
+          </p>
+          <button className="btn btn-secundario" onClick={() => supabase.auth.signOut()}>
+            Salir
+          </button>
+        </div>
+      </div>
+    )
+  }
+  return <Panel email={session.user.email ?? ''} />
+}
+
+function Login() {
+  const [email, setEmail] = useState('')
+  const [clave, setClave] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+
+  const entrar = async (e: FormEvent) => {
+    e.preventDefault()
+    setOcupado(true)
+    setError(null)
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: clave })
+    setOcupado(false)
+    if (error) setError(error.message.includes('Invalid login') ? 'Correo o contraseña incorrectos' : mensajeError(error))
+  }
+
+  return (
+    <div className="admin">
+      <form className="tarjeta login" onSubmit={entrar}>
+        <h1>La Económica · Panel</h1>
+        <Campo etiqueta="Correo">
+          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Campo>
+        <Campo etiqueta="Contraseña">
+          <input type="password" autoComplete="current-password" required value={clave} onChange={(e) => setClave(e.target.value)} />
+        </Campo>
+        {error && <p className="campo-error">{error}</p>}
+        <button className="btn btn-primario btn-bloque" disabled={ocupado}>
+          {ocupado ? 'Entrando…' : 'Entrar'}
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function Panel({ email }: { email: string }) {
+  const [pestana, setPestana] = useState<'pedidos' | 'ajustes'>('pedidos')
+  return (
+    <div className="admin">
+      <header className="admin-cabecera">
+        <strong>La Económica</strong>
+        <nav>
+          <button className={pestana === 'pedidos' ? 'sel' : ''} onClick={() => setPestana('pedidos')}>
+            Pedidos
+          </button>
+          <button className={pestana === 'ajustes' ? 'sel' : ''} onClick={() => setPestana('ajustes')}>
+            Ajustes
+          </button>
+        </nav>
+        <button className="btn-enlace" onClick={() => supabase.auth.signOut()} title={email}>
+          Salir
+        </button>
+      </header>
+      {pestana === 'pedidos' ? <Pedidos /> : <AjustesForm />}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+//  Pedidos (en vivo)
+// ---------------------------------------------------------------------------
+
+function Pedidos() {
+  const [filtro, setFiltro] = useState<'proximos' | 'todos'>('proximos')
+  const [pedidos, setPedidos] = useState<PedidoFila[] | null>(null)
+  const [enlaces, setEnlaces] = useState<Record<string, string>>({})
+  const [error, setError] = useState<string | null>(null)
+
+  const cargar = useCallback(async () => {
+    try {
+      let q = supabase.from('pedidos').select('*')
+      if (filtro === 'proximos') {
+        const inicioHoy = new Date(instanteColombia(diaColombia(Date.now()), 0)).toISOString()
+        q = q.gte('entrega', inicioHoy).not('estado', 'in', '(entregado,cancelado)').order('entrega')
+      } else {
+        q = q.order('created_at', { ascending: false }).limit(200)
+      }
+      const { data, error } = await q
+      if (error) throw error
+      const filas = data as PedidoFila[]
+      setPedidos(filas)
+      setError(null)
+      const rutas = filas.map((p) => p.comprobante).filter((r): r is string => Boolean(r))
+      if (rutas.length) {
+        const { data: firmados } = await supabase.storage.from('comprobantes').createSignedUrls(rutas, 3600)
+        const m: Record<string, string> = {}
+        for (const f of firmados ?? []) if (f.path && f.signedUrl) m[f.path] = f.signedUrl
+        setEnlaces(m)
+      }
+    } catch (e) {
+      setError(mensajeError(e))
+    }
+  }, [filtro])
+
+  useEffect(() => {
+    cargar()
+    const canal = supabase
+      .channel('pedidos-panel')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, () => cargar())
+      .subscribe()
+    const id = setInterval(cargar, 60_000)
+    return () => {
+      clearInterval(id)
+      supabase.removeChannel(canal)
+    }
+  }, [cargar])
+
+  const cambiarEstado = async (p: PedidoFila, estado: Estado) => {
+    setPedidos((ps) => ps?.map((x) => (x.id === p.id ? { ...x, estado } : x)) ?? null)
+    const { error } = await supabase.from('pedidos').update({ estado }).eq('id', p.id)
+    if (error) {
+      setError(mensajeError(error))
+      cargar()
+    }
+  }
+
+  return (
+    <section className="admin-seccion">
+      <div className="filtros">
+        <button className={filtro === 'proximos' ? 'sel' : ''} onClick={() => setFiltro('proximos')}>
+          Por entregar
+        </button>
+        <button className={filtro === 'todos' ? 'sel' : ''} onClick={() => setFiltro('todos')}>
+          Todos
+        </button>
+      </div>
+      {error && <p className="caja-error">{error}</p>}
+      {!pedidos ? (
+        <div className="cargando">Cargando pedidos…</div>
+      ) : pedidos.length === 0 ? (
+        <p className="vacio">No hay pedidos {filtro === 'proximos' ? 'por entregar' : 'todavía'}.</p>
+      ) : (
+        <ul className="lista-pedidos">
+          {pedidos.map((p) => (
+            <li key={p.id} className={`tarjeta pedido estado-${p.estado}`}>
+              <div className="pedido-cabeza">
+                <strong>N.° {p.numero}</strong>
+                <select value={p.estado} onChange={(e) => cambiarEstado(p, e.target.value as Estado)}>
+                  {ESTADOS.map(([v, t]) => (
+                    <option key={v} value={v}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="pedido-entrega">📅 {fechaHoraLarga(Date.parse(p.entrega))}</p>
+              <p>
+                <strong>{p.personas} personas</strong> · {cop(p.total)}{' '}
+                <span className="sutil">
+                  ({cop(p.precio_lechona)}
+                  {p.lata_precio > 0 && ` + ${p.lata_nombre} ${cop(p.lata_precio)}`} + envío {cop(p.envio)})
+                </span>
+              </p>
+              <p>
+                📍 {[p.direccion, p.barrio].filter(Boolean).join(', ')}
+                {p.indicaciones && <span className="sutil"> · {p.indicaciones}</span>}
+              </p>
+              <p>
+                👤 {p.cliente_nombre} · {p.cliente_celular}
+              </p>
+              <div className="pedido-acciones">
+                {p.comprobante && enlaces[p.comprobante] ? (
+                  <a className="btn btn-secundario" href={enlaces[p.comprobante]} target="_blank" rel="noreferrer">
+                    Ver comprobante ({p.metodo_pago === 'nequi' ? 'Nequi' : 'transf.'})
+                  </a>
+                ) : (
+                  <span className="sutil">Sin comprobante</span>
+                )}
+                <a
+                  className="btn btn-whatsapp"
+                  href={enlaceWhatsapp(
+                    p.cliente_celular,
+                    `Hola ${p.cliente_nombre.split(' ')[0]}, recibimos tu pedido N.° ${p.numero} de La Económica: lechona para ${p.personas} personas, entrega el ${fechaHoraLarga(Date.parse(p.entrega))}. ¡Gracias!`,
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  WhatsApp
+                </a>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+//  Ajustes: envío, pagos, horarios y precios
+// ---------------------------------------------------------------------------
+
+type Texto = keyof Pick<
+  Ajustes,
+  'nombre_negocio' | 'whatsapp' | 'incluye' | 'lata_nombre' | 'nequi_numero' | 'nequi_titular' | 'banco_nombre' | 'banco_tipo' | 'banco_numero' | 'banco_titular' | 'banco_documento'
+>
+type Numero = keyof Pick<
+  Ajustes,
+  'envio' | 'anticipacion_horas' | 'hora_desde' | 'hora_hasta' | 'intervalo_min' | 'dias_adelante' | 'vigencia_dias' | 'lata_precio' | 'lata_desde'
+>
+
+interface TamanoFila extends Tamano {
+  activo: boolean
+}
+
+function AjustesForm() {
+  const [a, setA] = useState<Ajustes | null>(null)
+  const [tamanos, setTamanos] = useState<TamanoFila[]>([])
+  const [mensaje, setMensaje] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+
+  useEffect(() => {
+    ;(async () => {
+      const [r1, r2] = await Promise.all([
+        supabase.from('ajustes').select('*').eq('id', 1).single(),
+        supabase.from('tamanos').select('*').order('personas'),
+      ])
+      if (r1.error || r2.error) return setError(mensajeError(r1.error || r2.error))
+      setA({ ...AJUSTES_BASE, ...(r1.data as Ajustes) })
+      setTamanos(r2.data as TamanoFila[])
+    })()
+  }, [])
+
+  if (error && !a) return <p className="caja-error">{error}</p>
+  if (!a) return <div className="cargando">Cargando…</div>
+
+  const txt = (k: Texto, etiqueta: string, ayuda?: string) => (
+    <Campo etiqueta={etiqueta} ayuda={ayuda}>
+      <input value={a[k] ?? ''} onChange={(e) => setA({ ...a, [k]: e.target.value })} />
+    </Campo>
+  )
+  const num = (k: Numero, etiqueta: string, ayuda?: string) => (
+    <Campo etiqueta={etiqueta} ayuda={ayuda}>
+      <input
+        inputMode="numeric"
+        value={a[k]}
+        onChange={(e) => setA({ ...a, [k]: Number(e.target.value.replace(/\D/g, '')) || 0 })}
+      />
+    </Campo>
+  )
+
+  const subirQr = async (f: File) => {
+    setError(null)
+    const ext = (f.name.split('.').pop() || 'png').toLowerCase()
+    const ruta = `qr-nequi-${Date.now()}.${ext}`
+    const { error } = await supabase.storage.from('publico').upload(ruta, f, { contentType: f.type, upsert: true })
+    if (error) return setError(mensajeError(error))
+    setA({ ...a, nequi_qr: ruta })
+  }
+
+  const guardar = async () => {
+    setOcupado(true)
+    setMensaje(null)
+    setError(null)
+    try {
+      if (a.hora_hasta < a.hora_desde) throw new Error('La última hora de entrega debe ser después de la primera')
+      const vacio = (s: string | null) => (s && s.trim() ? s.trim() : null)
+      const { error: e1 } = await supabase
+        .from('ajustes')
+        .update({
+          nombre_negocio: a.nombre_negocio.trim() || 'La Económica',
+          whatsapp: vacio(a.whatsapp),
+          envio: a.envio,
+          anticipacion_horas: a.anticipacion_horas,
+          hora_desde: a.hora_desde,
+          hora_hasta: a.hora_hasta,
+          intervalo_min: a.intervalo_min,
+          dias_adelante: a.dias_adelante,
+          vigencia_dias: a.vigencia_dias,
+          incluye: a.incluye.trim(),
+          lata_nombre: a.lata_nombre.trim() || 'Finca lata',
+          lata_precio: a.lata_precio,
+          lata_desde: a.lata_desde,
+          nequi_numero: vacio(a.nequi_numero),
+          nequi_titular: vacio(a.nequi_titular),
+          nequi_qr: a.nequi_qr,
+          banco_nombre: vacio(a.banco_nombre),
+          banco_tipo: vacio(a.banco_tipo),
+          banco_numero: vacio(a.banco_numero),
+          banco_titular: vacio(a.banco_titular),
+          banco_documento: vacio(a.banco_documento),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', 1)
+      if (e1) throw e1
+      const { error: e2 } = await supabase.from('tamanos').upsert(tamanos)
+      if (e2) throw e2
+      setMensaje('✓ Guardado. Los clientes ya ven los cambios.')
+    } catch (e) {
+      setError(mensajeError(e))
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  const qr = urlPublica(a.nequi_qr)
+
+  return (
+    <section className="admin-seccion">
+      <div className="tarjeta">
+        <h3>Pedidos y envío</h3>
+        {txt('whatsapp', 'WhatsApp que recibe los pedidos', 'Ej. 300 123 4567')}
+        {num('envio', 'Envío en Bogotá ($)', `Hoy: ${cop(a.envio)}`)}
+        {num('vigencia_dias', 'Días de vigencia de la cotización')}
+        {txt('incluye', 'Qué incluye la lechona')}
+      </div>
+
+      <div className="tarjeta">
+        <h3>Horarios</h3>
+        {num('anticipacion_horas', 'Horas de anticipación para preparar')}
+        {num('hora_desde', 'Primera hora de entrega (0–23)', 'Ej. 8 = 8:00 a. m.')}
+        {num('hora_hasta', 'Última hora de entrega (0–23)', 'Ej. 18 = 6:00 p. m.')}
+        <Campo etiqueta="Cada cuánto hay turno">
+          <select value={a.intervalo_min} onChange={(e) => setA({ ...a, intervalo_min: Number(e.target.value) })}>
+            <option value={30}>Cada 30 minutos</option>
+            <option value={60}>Cada hora</option>
+            <option value={120}>Cada 2 horas</option>
+          </select>
+        </Campo>
+        {num('dias_adelante', 'Hasta cuántos días adelante se puede pedir')}
+      </div>
+
+      <div className="tarjeta">
+        <h3>Precios (cojín por personas)</h3>
+        <ul className="tabla-precios">
+          {tamanos.map((t, i) => (
+            <li key={t.personas}>
+              <span>{t.personas} personas</span>
+              <input
+                inputMode="numeric"
+                value={t.precio}
+                aria-label={`Precio ${t.personas} personas`}
+                onChange={(e) => {
+                  const precio = Number(e.target.value.replace(/\D/g, '')) || 0
+                  setTamanos((ts) => ts.map((x, j) => (j === i ? { ...x, precio } : x)))
+                }}
+              />
+              <label className="activo">
+                <input
+                  type="checkbox"
+                  checked={t.activo}
+                  onChange={(e) => setTamanos((ts) => ts.map((x, j) => (j === i ? { ...x, activo: e.target.checked } : x)))}
+                />
+                Visible
+              </label>
+            </li>
+          ))}
+        </ul>
+        {txt('lata_nombre', 'Nombre del cobro aparte')}
+        {num('lata_precio', 'Valor del cobro aparte ($)')}
+        {num('lata_desde', 'Se cobra desde (personas)')}
+      </div>
+
+      <div className="tarjeta">
+        <h3>Nequi</h3>
+        {txt('nequi_numero', 'Número Nequi')}
+        {txt('nequi_titular', 'Titular', 'Como aparece en Nequi')}
+        <Campo etiqueta="Código QR">
+          <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && subirQr(e.target.files[0])} />
+        </Campo>
+        {qr && (
+          <div className="qr-admin">
+            <img src={qr} alt="QR de Nequi" />
+            <button className="btn-enlace" onClick={() => setA({ ...a, nequi_qr: null })}>
+              Quitar QR
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="tarjeta">
+        <h3>Transferencia bancaria</h3>
+        {txt('banco_nombre', 'Banco', 'Ej. Bancolombia')}
+        {txt('banco_tipo', 'Tipo de cuenta', 'Ahorros o Corriente')}
+        {txt('banco_numero', 'Número de cuenta')}
+        {txt('banco_titular', 'Titular')}
+        {txt('banco_documento', 'Documento del titular (opcional)', 'Ej. CC 1.234.567')}
+      </div>
+
+      {error && <p className="caja-error">{error}</p>}
+      {mensaje && <p className="ok">{mensaje}</p>}
+      <button className="btn btn-primario btn-bloque guardar" onClick={guardar} disabled={ocupado}>
+        {ocupado ? 'Guardando…' : 'Guardar cambios'}
+      </button>
+    </section>
+  )
+}

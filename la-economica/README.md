@@ -1,0 +1,77 @@
+# La Económica · Pedidos de lechona
+
+Página para que el cliente pida su lechona tolimense desde el celular, en 3 pasos:
+
+1. **Tamaño**: elige para cuántas personas (10 a 150) y ve el precio. Desde 70 personas se suma sola la
+   línea aparte **Finca lata $30.000**. Ve su cotización (lechona + Finca lata + envío = total), la
+   **vigencia de 3 días** y puede **descargarla en PDF**.
+2. **Entrega**: nombre, celular, dirección en Bogotá, día y hora. **Solo aparecen horarios válidos**: cada
+   lechona se prepara con 14 horas de anticipación, en hora de Colombia, usando la hora del servidor
+   (aunque el reloj del celular esté corrido). Si mientras llena el pedido la hora elegida deja de alcanzar,
+   se borra sola y le pide otra.
+3. **Pago**: Nequi o transferencia, con botones para **copiar el número/cuenta y el valor**, el **QR** de
+   Nequi y **subir el comprobante** (foto, captura o PDF; las fotos se achican solas).
+   Al tocar **Enviar pedido por WhatsApp** el pedido queda guardado en la nube, se abre WhatsApp con el
+   mensaje listo y se muestra la **confirmación** con el número de pedido y el PDF.
+
+**Panel del administrador** (`/admin`): pedidos en vivo (todos los celulares ven lo mismo al instante),
+cambiar el estado (nuevo → pago confirmado → preparando → en camino → entregado), ver el comprobante y
+escribirle al cliente. En **Ajustes** se cambia a mano el **envío** ($30.000), los precios, la Finca lata,
+los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, los horarios y la vigencia.
+
+Seguridad: los precios, el envío, la Finca lata y la hora mínima **se vuelven a calcular en el servidor**
+(`crear_pedido`), así que nadie puede cambiar lo que paga. Los comprobantes van a un espacio **privado**:
+el cliente solo puede subir; solo el equipo los ve.
+
+Stack: React 19 + TypeScript + Vite, Supabase (base de datos, archivos y tiempo real) y Vercel.
+
+## Puesta en marcha
+
+### 1. Supabase (proyecto nuevo, aparte del de Alma Fuerte)
+
+1. Crea un proyecto en [supabase.com](https://supabase.com).
+2. **SQL Editor → New query**: pega todo `supabase/schema.sql` y dale **Run** (se puede repetir sin perder datos).
+3. **Authentication → Users → Add user**: crea el usuario del administrador (correo y contraseña).
+4. En el SQL Editor agrega ese correo al equipo:
+   ```sql
+   insert into public.equipo (email, nombre) values ('correo@ejemplo.com', 'Administrador');
+   ```
+5. **Project Settings → API**: copia la *Project URL* y la *anon public key*.
+
+### 2. Vercel
+
+1. **Add New → Project** e importa este repositorio.
+2. **Root Directory**: `la-economica` (el resto del repositorio es Alma Fuerte).
+3. **Environment Variables**: `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` con los datos del paso anterior.
+4. Deploy. Luego entra a `tu-dominio/admin` → **Ajustes** y llena el WhatsApp, Nequi (número y QR) y la
+   cuenta bancaria. Hasta que no estén, la página le dice al cliente que los pida por WhatsApp.
+
+### En el computador
+
+```bash
+cd la-economica
+cp .env.example .env   # y llena los datos de Supabase
+npm install
+npm run dev            # http://localhost:5173 y http://localhost:5173/admin
+npm test               # pruebas de precios, Finca lata, vigencia y horarios
+```
+
+Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero no deja enviar pedidos.
+
+## Archivos
+
+| Archivo | Qué tiene |
+| --- | --- |
+| `src/lib/reglas.ts` | Precios, cotización, Finca lata, vigencia, hora de Colombia y horarios válidos |
+| `src/lib/reglas.test.ts` | Pruebas de esas reglas (`npm test`) |
+| `src/pages/Pedido.tsx` | Los 3 pasos del cliente y la confirmación |
+| `src/pages/Admin.tsx` | Panel: pedidos en vivo y ajustes |
+| `src/lib/pdf.ts` | PDF de la cotización y del pedido |
+| `src/lib/mensaje.ts` | Mensaje de WhatsApp del pedido |
+| `supabase/schema.sql` | Tablas, precios iniciales, reglas del servidor y permisos |
+
+## Siguientes fases
+
+- **Fase 2 · Cocina**: calendario de pedidos, tope de lechonas por día (los días llenos dejan de aparecer
+  al cliente), qué preparar y a qué hora empezar cada una.
+- **Fase 3 · Rutas**: rutas de entrega, asignación de conductores y acceso para que marquen entregado.

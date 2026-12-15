@@ -1,0 +1,325 @@
+-- =====================================================================
+--  La Económica · Pedidos de lechona
+--  Pega este archivo completo en Supabase → SQL Editor → New query → Run.
+--  Se puede ejecutar varias veces sin perder datos.
+-- =====================================================================
+
+create extension if not exists pgcrypto;
+
+-- ---------------------------------------------------------------------
+--  Equipo: correos que pueden entrar al panel (/admin)
+-- ---------------------------------------------------------------------
+create table if not exists public.equipo (
+  email      text primary key,
+  nombre     text,
+  created_at timestamptz not null default now()
+);
+
+create or replace function public.es_equipo()
+returns boolean
+language sql stable security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.equipo where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+$$;
+
+-- ---------------------------------------------------------------------
+--  Ajustes del negocio (una sola fila). El administrador los cambia en /admin.
+-- ---------------------------------------------------------------------
+create table if not exists public.ajustes (
+  id                 integer primary key default 1 check (id = 1),
+  nombre_negocio     text    not null default 'La Económica',
+  whatsapp           text,                                       -- número que recibe los pedidos
+  envio              integer not null default 30000 check (envio >= 0),
+  anticipacion_horas integer not null default 14 check (anticipacion_horas between 0 and 240),
+  hora_desde         integer not null default 8  check (hora_desde between 0 and 23),
+  hora_hasta         integer not null default 18 check (hora_hasta between 0 and 23),  -- última hora de entrega
+  intervalo_min      integer not null default 60 check (intervalo_min in (30, 60, 120)),
+  dias_adelante      integer not null default 30 check (dias_adelante between 1 and 120),
+  vigencia_dias      integer not null default 3  check (vigencia_dias between 1 and 60),
+  incluye            text    not null default 'Incluye platos, tenedores y arepas.',
+  lata_nombre        text    not null default 'Finca lata',
+  lata_precio        integer not null default 30000 check (lata_precio >= 0),
+  lata_desde         integer not null default 70 check (lata_desde > 0),
+  nequi_numero       text,
+  nequi_titular      text,
+  nequi_qr           text,                                       -- ruta en el bucket "publico"
+  banco_nombre       text,
+  banco_tipo         text default 'Ahorros',
+  banco_numero       text,
+  banco_titular      text,
+  banco_documento    text,
+  updated_at         timestamptz not null default now(),
+  check (hora_hasta >= hora_desde)
+);
+insert into public.ajustes (id) values (1) on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------
+--  Catálogo: tamaño (cojín para N personas) y precio en pesos
+-- ---------------------------------------------------------------------
+create table if not exists public.tamanos (
+  personas integer primary key check (personas > 0),
+  precio   integer not null check (precio > 0),
+  activo   boolean not null default true
+);
+
+insert into public.tamanos (personas, precio) values
+  (10, 160000), (20, 290000), (30, 340000), (40, 360000), (50, 410000),
+  (60, 440000), (70, 470000), (80, 510000), (100, 580000), (120, 660000), (150, 720000)
+on conflict (personas) do nothing;
+
+-- ---------------------------------------------------------------------
+--  Pedidos
+-- ---------------------------------------------------------------------
+create table if not exists public.pedidos (
+  id              uuid primary key default gen_random_uuid(),
+  numero          bigint generated always as identity (start with 1001) unique,
+  created_at      timestamptz not null default now(),
+  cliente_nombre  text not null,
+  cliente_celular text not null,
+  direccion       text not null,
+  barrio          text,
+  indicaciones    text,
+  entrega         timestamptz not null,
+  personas        integer not null,
+  precio_lechona  integer not null,
+  lata_nombre     text,
+  lata_precio     integer not null default 0,
+  envio           integer not null,
+  total           integer not null,
+  metodo_pago     text not null check (metodo_pago in ('nequi', 'transferencia')),
+  comprobante     text,                                          -- ruta en el bucket "comprobantes"
+  vigente_hasta   timestamptz not null,                          -- vigencia de la cotización
+  estado          text not null default 'nuevo'
+                  check (estado in ('nuevo', 'confirmado', 'preparando', 'en_camino', 'entregado', 'cancelado')),
+  nota_interna    text
+);
+create index if not exists pedidos_entrega_idx on public.pedidos(entrega);
+create index if not exists pedidos_celular_idx on public.pedidos(cliente_celular, created_at);
+
+-- ---------------------------------------------------------------------
+--  Lo que ve el cliente: ajustes públicos, tamaños y la hora del servidor
+--  (así los horarios salen bien aunque el reloj del celular esté corrido).
+-- ---------------------------------------------------------------------
+create or replace function public.info_publica()
+returns json
+language sql stable security definer
+set search_path = public
+as $$
+  select json_build_object(
+    'ahora', now(),
+    'ajustes', (
+      select json_build_object(
+        'nombre_negocio', nombre_negocio, 'whatsapp', whatsapp, 'envio', envio,
+        'anticipacion_horas', anticipacion_horas, 'hora_desde', hora_desde, 'hora_hasta', hora_hasta,
+        'intervalo_min', intervalo_min, 'dias_adelante', dias_adelante, 'vigencia_dias', vigencia_dias,
+        'incluye', incluye, 'lata_nombre', lata_nombre, 'lata_precio', lata_precio, 'lata_desde', lata_desde,
+        'nequi_numero', nequi_numero, 'nequi_titular', nequi_titular, 'nequi_qr', nequi_qr,
+        'banco_nombre', banco_nombre, 'banco_tipo', banco_tipo, 'banco_numero', banco_numero,
+        'banco_titular', banco_titular, 'banco_documento', banco_documento)
+      from public.ajustes where id = 1
+    ),
+    'tamanos', coalesce((
+      select json_agg(json_build_object('personas', personas, 'precio', precio) order by personas)
+      from public.tamanos where activo
+    ), '[]'::json)
+  );
+$$;
+
+-- ---------------------------------------------------------------------
+--  Crear pedido. Los precios, el envío y la hora se validan aquí, en el
+--  servidor: lo que mande el celular no puede cambiar el valor a pagar.
+-- ---------------------------------------------------------------------
+create or replace function public.crear_pedido(p jsonb)
+returns json
+language plpgsql volatile security definer
+set search_path = public
+as $$
+declare
+  a          public.ajustes;
+  t          public.tamanos;
+  v_nombre   text := btrim(coalesce(p ->> 'nombre', ''));
+  v_celular  text := regexp_replace(coalesce(p ->> 'celular', ''), '\D', '', 'g');
+  v_dir      text := btrim(coalesce(p ->> 'direccion', ''));
+  v_barrio   text := nullif(btrim(coalesce(p ->> 'barrio', '')), '');
+  v_ind      text := nullif(btrim(coalesce(p ->> 'indicaciones', '')), '');
+  v_metodo   text := p ->> 'metodo_pago';
+  v_comp     text := nullif(p ->> 'comprobante', '');
+  v_entrega  timestamptz;
+  v_local    timestamp;
+  v_minutos  integer;
+  v_lata     integer := 0;
+  v_lata_n   text;
+  r          public.pedidos;
+begin
+  select * into a from public.ajustes where id = 1;
+
+  if length(v_nombre) < 2 or length(v_nombre) > 80 then
+    raise exception 'Escribe tu nombre' using errcode = 'P0001';
+  end if;
+  if length(v_celular) < 7 or length(v_celular) > 15 then
+    raise exception 'Revisa el número de celular' using errcode = 'P0001';
+  end if;
+  if length(v_dir) < 5 or length(v_dir) > 200 then
+    raise exception 'Escribe la dirección de entrega' using errcode = 'P0001';
+  end if;
+  if length(coalesce(v_barrio, '')) > 100 or length(coalesce(v_ind, '')) > 300 then
+    raise exception 'El barrio o las indicaciones son muy largos' using errcode = 'P0001';
+  end if;
+  if v_metodo is null or v_metodo not in ('nequi', 'transferencia') then
+    raise exception 'Elige cómo vas a pagar' using errcode = 'P0001';
+  end if;
+
+  select * into t from public.tamanos where personas = (p ->> 'personas')::integer and activo;
+  if not found then
+    raise exception 'Ese tamaño de lechona no está disponible' using errcode = 'P0001';
+  end if;
+
+  -- Hora de entrega: mínimo N horas de anticipación, dentro del horario y en un turno válido.
+  begin
+    v_entrega := (p ->> 'entrega')::timestamptz;
+  exception when others then
+    raise exception 'Elige la fecha y la hora de entrega' using errcode = 'P0001';
+  end;
+  if v_entrega is null then
+    raise exception 'Elige la fecha y la hora de entrega' using errcode = 'P0001';
+  end if;
+  if v_entrega < now() + make_interval(hours => a.anticipacion_horas) then
+    raise exception 'Esa hora ya no alcanza: cada lechona se prepara con % horas de anticipación. Elige otra hora.',
+      a.anticipacion_horas using errcode = 'P0001';
+  end if;
+  v_local   := v_entrega at time zone 'America/Bogota';
+  v_minutos := extract(hour from v_local)::integer * 60 + extract(minute from v_local)::integer;
+  if v_minutos < a.hora_desde * 60 or v_minutos > a.hora_hasta * 60
+     or (v_minutos - a.hora_desde * 60) % a.intervalo_min <> 0
+     or extract(second from v_local) <> 0 then
+    raise exception 'Esa hora de entrega no está disponible' using errcode = 'P0001';
+  end if;
+  if v_local::date > (now() at time zone 'America/Bogota')::date + a.dias_adelante then
+    raise exception 'Solo tomamos pedidos hasta % días adelante', a.dias_adelante using errcode = 'P0001';
+  end if;
+
+  -- Comprobante: debe estar subido al bucket privado.
+  if v_comp is null
+     or v_comp !~ '^pedidos/[0-9a-f-]{36}\.(jpg|jpeg|png|webp|heic|heif|pdf)$'
+     or not exists (select 1 from storage.objects where bucket_id = 'comprobantes' and name = v_comp) then
+    raise exception 'Sube el comprobante de pago' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.pedidos where comprobante = v_comp) then
+    raise exception 'Ese comprobante ya se usó en otro pedido' using errcode = 'P0001';
+  end if;
+
+  -- Freno simple contra envíos repetidos.
+  if (select count(*) from public.pedidos
+      where cliente_celular = v_celular and created_at > now() - interval '10 minutes') >= 3 then
+    raise exception 'Ya recibimos tus pedidos. Si necesitas algo más, escríbenos por WhatsApp' using errcode = 'P0001';
+  end if;
+
+  if t.personas >= a.lata_desde then
+    v_lata   := a.lata_precio;
+    v_lata_n := a.lata_nombre;
+  end if;
+
+  insert into public.pedidos (
+    cliente_nombre, cliente_celular, direccion, barrio, indicaciones, entrega, personas,
+    precio_lechona, lata_nombre, lata_precio, envio, total, metodo_pago, comprobante, vigente_hasta)
+  values (
+    v_nombre, v_celular, v_dir, v_barrio, v_ind, v_entrega, t.personas,
+    t.precio, v_lata_n, v_lata, a.envio, t.precio + v_lata + a.envio, v_metodo, v_comp,
+    now() + make_interval(days => a.vigencia_dias))
+  returning * into r;
+
+  return json_build_object(
+    'id', r.id, 'numero', r.numero, 'creado', r.created_at, 'entrega', r.entrega,
+    'personas', r.personas, 'precio_lechona', r.precio_lechona, 'lata_nombre', r.lata_nombre,
+    'lata_precio', r.lata_precio, 'envio', r.envio, 'total', r.total, 'vigente_hasta', r.vigente_hasta);
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+--  Seguridad: el público solo usa info_publica() y crear_pedido().
+--  El equipo (correos en "equipo") ve y cambia todo desde /admin.
+-- ---------------------------------------------------------------------
+alter table public.equipo  enable row level security;
+alter table public.ajustes enable row level security;
+alter table public.tamanos enable row level security;
+alter table public.pedidos enable row level security;
+
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos']
+  loop
+    execute format('drop policy if exists "solo equipo" on public.%I', t);
+    execute format(
+      'create policy "solo equipo" on public.%I for all to authenticated
+         using (public.es_equipo()) with check (public.es_equipo())', t);
+  end loop;
+end;
+$$;
+
+revoke all on all tables in schema public from anon;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+
+revoke execute on all functions in schema public from public, anon;
+grant execute on all functions in schema public to authenticated;
+grant execute on function public.info_publica() to anon;
+grant execute on function public.crear_pedido(jsonb) to anon;
+
+-- ---------------------------------------------------------------------
+--  Archivos
+--  · "publico": el QR de Nequi (cualquiera lo ve; solo el equipo lo cambia).
+--  · "comprobantes": privado. El cliente solo puede subir; solo el equipo lo ve.
+-- ---------------------------------------------------------------------
+insert into storage.buckets (id, name, public)
+values ('publico', 'publico', true)
+on conflict (id) do update set public = true;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('comprobantes', 'comprobantes', false, 10485760,
+        array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'])
+on conflict (id) do update
+  set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "equipo sube publico" on storage.objects;
+create policy "equipo sube publico" on storage.objects for insert to authenticated
+  with check (bucket_id = 'publico' and public.es_equipo());
+drop policy if exists "equipo edita publico" on storage.objects;
+create policy "equipo edita publico" on storage.objects for update to authenticated
+  using (bucket_id = 'publico' and public.es_equipo());
+drop policy if exists "equipo borra publico" on storage.objects;
+create policy "equipo borra publico" on storage.objects for delete to authenticated
+  using (bucket_id = 'publico' and public.es_equipo());
+
+drop policy if exists "clientes suben comprobante" on storage.objects;
+create policy "clientes suben comprobante" on storage.objects for insert to anon, authenticated
+  with check (
+    bucket_id = 'comprobantes'
+    and name ~ '^pedidos/[0-9a-f-]{36}\.(jpg|jpeg|png|webp|heic|heif|pdf)$'
+  );
+drop policy if exists "equipo ve comprobantes" on storage.objects;
+create policy "equipo ve comprobantes" on storage.objects for select to authenticated
+  using (bucket_id = 'comprobantes' and public.es_equipo());
+drop policy if exists "equipo borra comprobantes" on storage.objects;
+create policy "equipo borra comprobantes" on storage.objects for delete to authenticated
+  using (bucket_id = 'comprobantes' and public.es_equipo());
+
+-- ---------------------------------------------------------------------
+--  Pedidos en vivo en el panel (todos los celulares ven lo mismo al instante)
+-- ---------------------------------------------------------------------
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'pedidos'
+  ) then
+    alter publication supabase_realtime add table public.pedidos;
+  end if;
+exception when undefined_object then
+  null;  -- el proyecto no tiene la publicación de tiempo real; el panel recarga solo
+end;
+$$;
