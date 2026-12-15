@@ -55,6 +55,15 @@ create table if not exists public.ajustes (
   check (hora_hasta >= hora_desde)
 );
 insert into public.ajustes (id) values (1) on conflict (id) do nothing;
+-- Fase 2: máximo de lechonas por día de entrega (0 = sin límite).
+alter table public.ajustes add column if not exists cupo_diario integer not null default 0 check (cupo_diario between 0 and 500);
+
+-- Días en que no se hacen entregas (festivos, descanso…). El equipo los cierra desde el calendario.
+create table if not exists public.dias_cerrados (
+  dia        date primary key,
+  motivo     text,
+  created_at timestamptz not null default now()
+);
 
 -- ---------------------------------------------------------------------
 --  Catálogo: tamaño (cojín para N personas) y precio en pesos
@@ -126,8 +135,37 @@ returns json
 language sql stable security definer
 set search_path = public
 as $$
+  with a as (
+    select * from public.ajustes where id = 1
+  ),
+  rango as (
+    select (now() at time zone 'America/Bogota')::date as desde,
+           (now() at time zone 'America/Bogota')::date + a.dias_adelante as hasta,
+           a.cupo_diario
+    from a
+  ),
+  cerrados as (
+    select c.dia from public.dias_cerrados c, rango r where c.dia between r.desde and r.hasta
+  ),
+  llenos as (
+    -- Solo las fechas, nunca datos de los pedidos.
+    select (p.entrega at time zone 'America/Bogota')::date as dia
+    from public.pedidos p, rango r
+    where r.cupo_diario > 0
+      and p.estado <> 'cancelado'
+      and p.entrega >= r.desde::timestamp at time zone 'America/Bogota'
+      and p.entrega < (r.hasta + 1)::timestamp at time zone 'America/Bogota'
+    group by 1, r.cupo_diario
+    having count(*) >= r.cupo_diario
+  ),
+  bloqueos as (
+    select dia, 'cerrado' as motivo from cerrados
+    union all
+    select dia, 'lleno' from llenos where dia not in (select dia from cerrados)
+  )
   select json_build_object(
     'ahora', now(),
+    'bloqueos', coalesce((select json_object_agg(dia::text, motivo) from bloqueos), '{}'::json),
     'ajustes', (
       select json_build_object(
         'nombre_negocio', nombre_negocio, 'whatsapp', whatsapp, 'envio', envio,
@@ -236,6 +274,19 @@ begin
   if v_local::date > (now() at time zone 'America/Bogota')::date + a.dias_adelante then
     raise exception 'Solo tomamos pedidos hasta % días adelante', a.dias_adelante using errcode = 'P0001';
   end if;
+  if exists (select 1 from public.dias_cerrados where dia = v_local::date) then
+    raise exception 'Ese día no hacemos entregas. Elige otro día.' using errcode = 'P0001';
+  end if;
+  if a.cupo_diario > 0 then
+    -- Un pedido a la vez por día: dos clientes no pueden quedarse con el último cupo.
+    perform pg_advisory_xact_lock(hashtext('cupo:' || v_local::date::text));
+    if (select count(*) from public.pedidos
+        where estado <> 'cancelado'
+          and entrega >= v_local::date::timestamp at time zone 'America/Bogota'
+          and entrega < (v_local::date + 1)::timestamp at time zone 'America/Bogota') >= a.cupo_diario then
+      raise exception 'Ese día ya no tiene cupo. Elige otro día.' using errcode = 'P0001';
+    end if;
+  end if;
 
   -- Comprobante: debe estar subido al bucket privado.
   if v_comp is null
@@ -284,12 +335,13 @@ alter table public.ajustes enable row level security;
 alter table public.tamanos enable row level security;
 alter table public.pedidos enable row level security;
 alter table public.avisos_enviados enable row level security;
+alter table public.dias_cerrados enable row level security;
 
 do $$
 declare
   t text;
 begin
-  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos', 'avisos_enviados']
+  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos', 'avisos_enviados', 'dias_cerrados']
   loop
     execute format('drop policy if exists "solo equipo" on public.%I', t);
     execute format(
@@ -353,7 +405,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['pedidos', 'avisos_enviados']
+  foreach t in array array['pedidos', 'avisos_enviados', 'dias_cerrados']
   loop
     if not exists (
       select 1 from pg_publication_tables

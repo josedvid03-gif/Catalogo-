@@ -1394,3 +1394,425 @@ h3 {
     font-size: 0.85rem;
   }
 }
+
+/* ---------- Días sin cupo o cerrados (cliente) ---------- */
+
+.dia.bloqueado {
+  background: #f4efe7;
+  border-style: dashed;
+  color: #a89d8f;
+  cursor: not-allowed;
+}
+
+.dia-bloqueo {
+  margin-top: 2px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--error);
+}
+
+/* ---------- Cabecera del panel con 4 pestañas ---------- */
+
+@media (max-width: 520px) {
+  .admin-cabecera {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .admin-cabecera nav {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .admin-cabecera nav button {
+    padding: 7px 4px;
+    text-align: center;
+  }
+  .admin-cabecera .btn-enlace {
+    margin-left: auto;
+  }
+  .admin-cabecera strong {
+    display: inline;
+  }
+}
+
+/* ---------- Cocina ---------- */
+
+.cocina-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cocina-sub {
+  margin: 4px 0 0;
+  font-family: var(--letra-titulo);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--gris);
+}
+
+.tareas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tarea {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  grid-template-areas: 'hora info' 'boton boton';
+  gap: 8px 12px;
+  align-items: center;
+  border: 1.5px solid var(--borde);
+  border-left: 5px solid var(--dorado);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: #fffdf9;
+}
+
+@media (min-width: 560px) {
+  .tarea {
+    grid-template-columns: 120px 1fr auto;
+    grid-template-areas: 'hora info boton';
+  }
+}
+
+.tarea.atrasada {
+  border-left-color: var(--error);
+  background: #fff6f4;
+}
+
+.tarea.en-horno {
+  border-left-color: var(--marron);
+}
+
+.tarea-hora {
+  grid-area: hora;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.tarea-hora span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gris);
+}
+
+.tarea.atrasada .tarea-hora span {
+  color: var(--error);
+}
+
+.tarea-hora strong {
+  font-family: var(--letra-titulo);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--marron);
+}
+
+.tarea-info {
+  grid-area: info;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tarea-info strong {
+  font-family: var(--letra-titulo);
+  font-weight: 600;
+  font-size: 1.02rem;
+}
+
+.tarea-info .sutil {
+  font-size: 0.82rem;
+}
+
+.tarea-boton {
+  grid-area: boton;
+  padding: 10px 16px;
+  font-size: 0.95rem;
+}
+
+.chip-aviso {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #8a5a00;
+  background: #fff1cc;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+/* Calendario */
+
+.calendario-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendario-cabeza h3 {
+  text-transform: capitalize;
+}
+
+.btn-mes {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid var(--borde);
+  background: #fff;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--marron);
+}
+
+.calendario {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cal-semana {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--gris);
+  padding-bottom: 2px;
+}
+
+.cal-dia {
+  aspect-ratio: 1 / 1.05;
+  min-height: 44px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: #faf6ef;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 2px;
+  color: var(--tinta);
+}
+
+.cal-num {
+  font-family: var(--letra-titulo);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.cal-cuenta {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 999px;
+  padding: 2px 5px;
+}
+
+.cal-dia.cupo-libre {
+  background: var(--crema);
+}
+
+.cal-dia.cupo-libre .cal-cuenta {
+  background: var(--marron);
+  color: #fff;
+}
+
+.cal-dia.cupo-casi {
+  background: #fff1cc;
+}
+
+.cal-dia.cupo-casi .cal-cuenta {
+  background: #e0a100;
+  color: #fff;
+}
+
+.cal-dia.cupo-lleno {
+  background: #fde3df;
+}
+
+.cal-dia.cupo-lleno .cal-cuenta {
+  background: var(--error);
+  color: #fff;
+}
+
+.cal-dia.cerrado {
+  background: repeating-linear-gradient(-45deg, #f1ece4, #f1ece4 5px, #e7e0d4 5px, #e7e0d4 10px);
+  color: #9b9083;
+}
+
+.cal-dia.cerrado .cal-cuenta {
+  background: none;
+  color: #9b9083;
+}
+
+.cal-dia.pasado {
+  opacity: 0.5;
+}
+
+.cal-dia.hoy .cal-num {
+  color: #fff;
+  background: var(--dorado);
+  border-radius: 999px;
+  min-width: 24px;
+  padding: 0 4px;
+  text-align: center;
+}
+
+.cal-dia.sel {
+  border-color: var(--marron);
+  box-shadow: 0 0 0 2px rgba(74, 40, 24, 0.15);
+}
+
+.cal-leyenda {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.78rem;
+  color: var(--gris);
+}
+
+.punto {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: -6px;
+  vertical-align: -1px;
+}
+
+.punto.cupo-libre {
+  background: var(--marron);
+}
+
+.punto.cupo-casi {
+  background: #e0a100;
+}
+
+.punto.cupo-lleno {
+  background: var(--error);
+}
+
+.punto.cerrado {
+  background: repeating-linear-gradient(-45deg, #d8d0c3, #d8d0c3 2px, #f1ece4 2px, #f1ece4 4px);
+}
+
+/* Detalle del día */
+
+.chip-cupo,
+.chip-cerrado {
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: var(--crema);
+  color: var(--marron);
+}
+
+.chip-cupo.cupo-casi {
+  background: #fff1cc;
+  color: #8a5a00;
+}
+
+.chip-cupo.cupo-lleno,
+.chip-cerrado {
+  background: #fde3df;
+  color: #8a1c14;
+}
+
+.dia-totales {
+  margin: 0;
+}
+
+.por-tamano {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.por-tamano li {
+  background: var(--rosa-claro);
+  color: var(--marron);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.9rem;
+}
+
+.dia-pedidos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dia-pedidos li {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  gap: 10px;
+  align-items: start;
+  border-left: 4px solid var(--borde);
+  background: #fffdf9;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.92rem;
+}
+
+.dia-pedido-hora {
+  font-family: var(--letra-titulo);
+  font-weight: 600;
+  color: var(--marron);
+}
+
+.dia-pedidos .sutil {
+  font-size: 0.8rem;
+}
+
+.cerrar-dia {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px dashed var(--borde);
+  padding-top: 12px;
+}
+
+.cerrar-dia p {
+  margin: 0;
+  flex: 1 1 100%;
+  font-size: 0.9rem;
+}
+
+.cerrar-dia input {
+  flex: 1 1 200px;
+  font-size: 16px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--borde);
+  border-radius: 12px;
+  background: #fffdf9;
+}
+
+.cerrar-dia .btn {
+  padding: 10px 14px;
+  font-size: 0.92rem;
+}

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { AJUSTES_BASE, TAMANOS_BASE, type Ajustes, type Tamano } from './reglas'
+import { AJUSTES_BASE, TAMANOS_BASE, type Ajustes, type Bloqueos, type Tamano } from './reglas'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -30,20 +30,23 @@ export function mensajeError(e: unknown): string {
 export interface InfoPublica {
   ajustes: Ajustes
   tamanos: Tamano[]
+  /** Días sin cupo o cerrados: se ven pero no se pueden elegir. */
+  bloqueos: Bloqueos
   /** Diferencia entre la hora del servidor y la del celular (ms). */
   desfase: number
 }
 
 export async function cargarInfoPublica(): Promise<InfoPublica> {
-  if (!configurado) return { ajustes: AJUSTES_BASE, tamanos: TAMANOS_BASE, desfase: 0 }
+  if (!configurado) return { ajustes: AJUSTES_BASE, tamanos: TAMANOS_BASE, bloqueos: {}, desfase: 0 }
   const antes = Date.now()
   const { data, error } = await supabase.rpc('info_publica')
   if (error) throw error
-  const d = data as { ahora: string; ajustes: Partial<Ajustes> | null; tamanos: Tamano[] }
+  const d = data as { ahora: string; ajustes: Partial<Ajustes> | null; tamanos: Tamano[]; bloqueos?: Bloqueos }
   const ida = (Date.now() - antes) / 2
   return {
     ajustes: { ...AJUSTES_BASE, ...(d.ajustes ?? {}) },
     tamanos: d.tamanos,
+    bloqueos: d.bloqueos ?? {},
     desfase: Math.round(Date.parse(d.ahora) + ida - Date.now()),
   }
 }

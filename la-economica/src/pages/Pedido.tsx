@@ -1,6 +1,6 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  celularValido, cop, cotizar, diasDeEntrega, enlaceWhatsapp, entregaValida, fechaCorta, fechaHoraLarga,
+  celularValido, cop, cotizar, diasDeEntrega, enlaceWhatsapp, entregaValida, fechaCorta, fechaHoraLarga, primerDiaLibre,
   soloDigitos, type Cotizacion, type Tamano,
 } from '../lib/reglas'
 import {
@@ -83,6 +83,12 @@ export function Pedido() {
   }, [])
   useEffect(cargar, [cargar])
 
+  // Los días se llenan con los pedidos de otros clientes: se revisa cada 2 minutos.
+  useEffect(() => {
+    const id = setInterval(() => cargarInfoPublica().then(setInfo, () => undefined), 120_000)
+    return () => clearInterval(id)
+  }, [])
+
   // La hora avanza: los turnos que ya no alcanzan desaparecen solos.
   useEffect(() => {
     const id = setInterval(() => setReloj(Date.now()), 30_000)
@@ -158,6 +164,7 @@ export function Pedido() {
           volver={() => irA(2)}
           horaVencida={() => {
             cambiar({ entrega: null })
+            cargar()
             irA(2)
           }}
           listo={(c) => {
@@ -322,7 +329,7 @@ function PasoTamano({
   seguir: () => void
 }) {
   const a = info.ajustes
-  const primerDia = useMemo(() => diasDeEntrega(ahora, a)[0], [ahora, a])
+  const primerDia = useMemo(() => primerDiaLibre(diasDeEntrega(ahora, a, info.bloqueos)), [ahora, a, info.bloqueos])
   const elegir = (t: Tamano) => cambiar({ personas: t.personas })
 
   return (
@@ -396,13 +403,13 @@ function PasoEntrega({
   seguir: () => void
 }) {
   const a = info.ajustes
-  const dias = useMemo(() => diasDeEntrega(ahora, a), [ahora, a])
+  const dias = useMemo(() => diasDeEntrega(ahora, a, info.bloqueos), [ahora, a, info.bloqueos])
   const [intento, setIntento] = useState(false)
-  const elegidaVale = entregaValida(b.entrega, ahora, a)
+  const elegidaVale = entregaValida(b.entrega, ahora, a, info.bloqueos)
   const diaElegido = b.entrega && elegidaVale ? dias.find((d) => d.turnos.some((t) => t.iso === b.entrega))?.dia : null
-  const [dia, setDia] = useState<string | null>(diaElegido ?? dias[0]?.dia ?? null)
+  const [dia, setDia] = useState<string | null>(diaElegido ?? primerDiaLibre(dias)?.dia ?? null)
   const [mapaFallo, setMapaFallo] = useState(false)
-  const diaActual = dias.find((d) => d.dia === dia) ?? null
+  const diaActual = dias.find((d) => d.dia === dia && !d.bloqueo) ?? null
 
   // Si la hora elegida ya no alcanza (pasó el tiempo), se borra.
   useEffect(() => {
@@ -516,20 +523,21 @@ function PasoEntrega({
         <p className="campo-ayuda">
           Preparamos cada lechona con {a.anticipacion_horas} horas de anticipación. Solo ves los horarios que alcanzamos a cumplir.
         </p>
-        {dias.length === 0 ? (
+        {!primerDiaLibre(dias) ? (
           <p className="caja-error">No hay horarios disponibles. Escríbenos por WhatsApp.</p>
         ) : (
           <>
             <div className="dias" role="radiogroup" aria-label="Día de entrega">
               {dias.map((d) => {
-                const sel = d.dia === dia
+                const sel = d.dia === dia && !d.bloqueo
                 return (
                   <button
                     key={d.dia}
                     type="button"
                     role="radio"
                     aria-checked={sel}
-                    className={`dia${sel ? ' sel' : ''}`}
+                    disabled={Boolean(d.bloqueo)}
+                    className={`dia${sel ? ' sel' : ''}${d.bloqueo ? ' bloqueado' : ''}`}
                     onClick={() => {
                       setDia(d.dia)
                       if (!d.turnos.some((t) => t.iso === b.entrega)) cambiar({ entrega: null })
@@ -537,6 +545,7 @@ function PasoEntrega({
                   >
                     <span className="dia-nombre">{d.nombre}</span>
                     <span className="dia-fecha">{d.fecha}</span>
+                    {d.bloqueo && <span className="dia-bloqueo">{d.bloqueo === 'lleno' ? 'Agotado' : 'Cerrado'}</span>}
                   </button>
                 )
               })}
@@ -627,8 +636,8 @@ function PasoPago({
       document.getElementById(!b.metodo ? 'zona-metodo' : 'zona-comprobante')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
     }
-    if (!entregaValida(b.entrega, ahora, a)) {
-      alert('La hora de entrega que elegiste ya no alcanza (cada lechona toma ' + a.anticipacion_horas + ' horas). Elige otra hora.')
+    if (!entregaValida(b.entrega, ahora, a, info.bloqueos)) {
+      alert('La hora de entrega que elegiste ya no está disponible. Elige otra.')
       horaVencida()
       return
     }
@@ -659,7 +668,8 @@ function PasoPago({
       listo({ pedido, cliente, whatsapp: a.whatsapp })
     } catch (e) {
       const m = mensajeError(e)
-      if (m.includes('ya no alcanza')) {
+      // El día se llenó o se cerró mientras el cliente pagaba: elige otra fecha.
+      if (m.includes('ya no alcanza') || m.includes('no tiene cupo') || m.includes('no hacemos entregas')) {
         alert(m)
         horaVencida()
         return

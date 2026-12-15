@@ -23,6 +23,8 @@ export interface Ajustes {
   lata_nombre: string
   lata_precio: number
   lata_desde: number
+  /** Máximo de lechonas por día de entrega (0 = sin límite). */
+  cupo_diario: number
   nequi_numero: string | null
   nequi_titular: string | null
   nequi_qr: string | null
@@ -62,6 +64,7 @@ export const AJUSTES_BASE: Ajustes = {
   lata_nombre: 'Finca lata',
   lata_precio: 30_000,
   lata_desde: 70,
+  cupo_diario: 0,
   nequi_numero: null,
   nequi_titular: null,
   nequi_qr: null,
@@ -175,6 +178,10 @@ export interface Turno {
   hora: string
 }
 
+/** Días que no se pueden elegir: sin cupo o cerrados por el negocio. */
+export type Bloqueo = 'lleno' | 'cerrado'
+export type Bloqueos = Record<string, Bloqueo>
+
 export interface DiaEntrega {
   dia: string
   /** "Hoy", "Mañana" o "Sáb". */
@@ -182,6 +189,8 @@ export interface DiaEntrega {
   /** "19 dic" */
   fecha: string
   turnos: Turno[]
+  /** Si viene, el día se muestra pero no se puede elegir. */
+  bloqueo?: Bloqueo
 }
 
 const NOMBRES_DIA = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
@@ -195,7 +204,7 @@ export function minimoEntrega(ahora: number, a: Ajustes): number {
  * Días con al menos un turno válido y sus turnos: dentro del horario de
  * entrega y con las horas de anticipación que toma preparar la lechona.
  */
-export function diasDeEntrega(ahora: number, a: Ajustes): DiaEntrega[] {
+export function diasDeEntrega(ahora: number, a: Ajustes, bloqueos: Bloqueos = {}): DiaEntrega[] {
   const minimo = minimoEntrega(ahora, a)
   const hoy = diaColombia(ahora)
   const manana = sumarDias(hoy, 1)
@@ -216,16 +225,22 @@ export function diasDeEntrega(ahora: number, a: Ajustes): DiaEntrega[] {
       nombre: dia === hoy ? 'Hoy' : dia === manana ? 'Mañana' : NOMBRES_DIA[semana],
       fecha: `${d} ${MESES[m - 1]}`,
       turnos,
+      ...(bloqueos[dia] ? { bloqueo: bloqueos[dia] } : {}),
     })
   }
   return dias
 }
 
-/** ¿Sigue siendo válida esta hora de entrega? (el tiempo pasa mientras el cliente llena el pedido) */
-export function entregaValida(iso: string | null, ahora: number, a: Ajustes): boolean {
+/** Primer día que el cliente sí puede elegir. */
+export function primerDiaLibre(dias: DiaEntrega[]): DiaEntrega | undefined {
+  return dias.find((d) => !d.bloqueo)
+}
+
+/** ¿Sigue siendo válida esta hora de entrega? (el tiempo pasa y los días se llenan mientras el cliente llena el pedido) */
+export function entregaValida(iso: string | null, ahora: number, a: Ajustes, bloqueos: Bloqueos = {}): boolean {
   if (!iso) return false
   const ms = Date.parse(iso)
-  return diasDeEntrega(ahora, a).some((d) => d.turnos.some((t) => t.ms === ms))
+  return diasDeEntrega(ahora, a, bloqueos).some((d) => !d.bloqueo && d.turnos.some((t) => t.ms === ms))
 }
 
 // ---------------------------------------------------------------------------

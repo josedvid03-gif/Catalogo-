@@ -44,7 +44,23 @@ API), directo desde Supabase y sin intermediario: hace falta verificar la empres
 registrar el número y aprobar las plantillas. En **Ajustes** se cambia a mano el **envío** ($30.000), los precios, la Finca lata,
 los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, los horarios y la vigencia.
 
-Seguridad: los precios, el envío, la Finca lata y la hora mínima **se vuelven a calcular en el servidor**
+**Cocina (pestaña Cocina)**:
+
+- **Qué preparar**: cada lechona con la hora a la que hay que empezarla (entrega − 14 horas), de ahora
+  hasta mañana, en orden. Las que ya debían haber empezado salen en rojo, y las de pago sin confirmar
+  llevan aviso. **Empezar** la pasa a *Preparando*; **Lista, despachar** la pasa a *En camino* (y en
+  Mensajes aparece el aviso para el cliente).
+- **Calendario del mes**: cuántas lechonas hay cada día y, si hay cupo, en colores: café con pedidos,
+  amarillo casi lleno, rojo lleno, rayado cerrado.
+- **Detalle del día**: total de lechonas y personas, cuántas de cada tamaño, Finca latas y la lista por
+  hora con cuándo empezar cada una. Desde ahí se **cierra un día** (festivo, descanso) o se vuelve a abrir.
+  Cerrar un día no cancela los pedidos que ya tiene: solo deja de recibir nuevos.
+- **Cupo diario** (en Ajustes → Horarios): máximo de lechonas por día de entrega; 0 = sin límite. Los días
+  llenos le salen al cliente como **Agotado** y los cerrados como **Cerrado**, sin poder elegirlos. El
+  servidor también lo revisa, de a un pedido a la vez por día: dos clientes no se pueden quedar con el
+  último cupo. Un pedido cancelado libera su cupo.
+
+Seguridad: los precios, el envío, la Finca lata, la hora mínima, el cupo y los días cerrados **se vuelven a calcular en el servidor**
 (`crear_pedido`), así que nadie puede cambiar lo que paga. Los comprobantes van a un espacio **privado**:
 el cliente solo puede subir; solo el equipo los ve.
 
@@ -97,7 +113,9 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
 | `src/lib/reglas.ts` | Precios, cotización, Finca lata, vigencia, hora de Colombia y horarios válidos |
 | `src/lib/reglas.test.ts` | Pruebas de esas reglas (`npm test`) |
 | `src/pages/Pedido.tsx` | Los 3 pasos del cliente y la confirmación |
-| `src/pages/Admin.tsx` | Panel: pedidos en vivo y ajustes |
+| `src/pages/Admin.tsx` | Panel: pedidos en vivo, mensajes y ajustes |
+| `src/pages/Cocina.tsx` | Panel: qué preparar, calendario y cupo por día |
+| `src/lib/cocina.ts` | Hora de empezar cada lechona, resumen por día y calendario (con pruebas) |
 | `src/lib/ubicacion.ts` | Enlaces de Google Maps/Waze y lectura de direcciones de Bogotá (con pruebas) |
 | `src/components/Mapa.tsx` | Mapa para marcar el punto de entrega (OpenStreetMap) |
 | `src/lib/avisos.ts` | Qué mensaje le toca a cada cliente y su texto (con pruebas) |
@@ -107,6 +125,6 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
 
 ## Siguientes fases
 
-- **Fase 2 · Cocina**: calendario de pedidos, tope de lechonas por día (los días llenos dejan de aparecer
-  al cliente), qué preparar y a qué hora empezar cada una.
+- ~~**Fase 2 · Cocina**~~: lista (ver arriba). Para activarla en un proyecto que ya existía, vuelve a correr
+  `supabase/schema.sql` completo en el SQL Editor: agrega el cupo y los días cerrados sin borrar nada.
 - **Fase 3 · Rutas**: rutas de entrega, asignación de conductores y acceso para que marquen entregado.

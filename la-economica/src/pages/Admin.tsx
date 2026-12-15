@@ -5,6 +5,7 @@ import { AJUSTES_BASE, cop, enlaceWhatsapp, fechaHoraLarga, diaColombia, instant
 import { Campo, Copiar } from '../components/Comunes'
 import { enlaceMaps, enlaceMapsTexto, enlaceWaze, enlaceWazeTexto } from '../lib/ubicacion'
 import { avisosPendientes, NOMBRE_AVISO, type Aviso, type AvisoEnviado, type PedidoAviso } from '../lib/avisos'
+import { Cocina } from './Cocina'
 
 const ESTADOS = [
   ['nuevo', 'Nuevo'],
@@ -118,7 +119,7 @@ function Login() {
 }
 
 function Panel({ email }: { email: string }) {
-  const [pestana, setPestana] = useState<'pedidos' | 'mensajes' | 'ajustes'>('pedidos')
+  const [pestana, setPestana] = useState<'pedidos' | 'cocina' | 'mensajes' | 'ajustes'>('pedidos')
   const avisos = useAvisos()
   return (
     <div className="admin">
@@ -128,6 +129,9 @@ function Panel({ email }: { email: string }) {
         <nav>
           <button className={pestana === 'pedidos' ? 'sel' : ''} onClick={() => setPestana('pedidos')}>
             Pedidos
+          </button>
+          <button className={pestana === 'cocina' ? 'sel' : ''} onClick={() => setPestana('cocina')}>
+            Cocina
           </button>
           <button className={pestana === 'mensajes' ? 'sel' : ''} onClick={() => setPestana('mensajes')}>
             Mensajes
@@ -142,6 +146,7 @@ function Panel({ email }: { email: string }) {
         </button>
       </header>
       {pestana === 'pedidos' && <Pedidos avisos={avisos} />}
+      {pestana === 'cocina' && <Cocina alCambiar={avisos.recargar} irAAjustes={() => setPestana('ajustes')} />}
       {pestana === 'mensajes' && <Mensajes avisos={avisos} />}
       {pestana === 'ajustes' && <AjustesForm />}
     </div>
@@ -498,7 +503,7 @@ type Texto = keyof Pick<
 >
 type Numero = keyof Pick<
   Ajustes,
-  'envio' | 'anticipacion_horas' | 'hora_desde' | 'hora_hasta' | 'intervalo_min' | 'dias_adelante' | 'vigencia_dias' | 'lata_precio' | 'lata_desde'
+  'envio' | 'anticipacion_horas' | 'hora_desde' | 'hora_hasta' | 'intervalo_min' | 'dias_adelante' | 'vigencia_dias' | 'lata_precio' | 'lata_desde' | 'cupo_diario'
 >
 
 interface TamanoFila extends Tamano {
@@ -569,6 +574,7 @@ function AjustesForm() {
           hora_hasta: a.hora_hasta,
           intervalo_min: a.intervalo_min,
           dias_adelante: a.dias_adelante,
+          cupo_diario: a.cupo_diario,
           vigencia_dias: a.vigencia_dias,
           incluye: a.incluye.trim(),
           lata_nombre: a.lata_nombre.trim() || 'Finca lata',
@@ -621,6 +627,13 @@ function AjustesForm() {
           </select>
         </Campo>
         {num('dias_adelante', 'Hasta cuántos días adelante se puede pedir')}
+        {num(
+          'cupo_diario',
+          'Máximo de lechonas por día',
+          a.cupo_diario > 0
+            ? `Cuando un día llega a ${a.cupo_diario}, los clientes lo ven "Agotado". 0 = sin límite.`
+            : 'Hoy: sin límite. Escribe cuántas lechonas alcanzan a preparar en un día.',
+        )}
       </div>
 
       <div className="tarjeta">

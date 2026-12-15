@@ -1,7 +1,7 @@
 // Pruebas de las reglas del negocio: `npm test`
 import assert from 'node:assert/strict'
 import {
-  AJUSTES_BASE as A, TAMANOS_BASE, cop, cotizar, diasDeEntrega, entregaValida, celularValido,
+  AJUSTES_BASE as A, TAMANOS_BASE, cop, cotizar, diasDeEntrega, entregaValida, primerDiaLibre, celularValido,
   instanteColombia, diaColombia, horaTexto, fechaCorta,
 } from './reglas.ts'
 
@@ -110,6 +110,22 @@ prueba('días hacia adelante y fin de mes / año', () => {
   assert.deepEqual(dias.map((d) => d.dia), ['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'])
   assert.equal(dias[1].fecha, '1 ene')
   assert.equal(dias[1].nombre, 'Vie')
+})
+
+prueba('días sin cupo o cerrados: se ven pero no se pueden elegir', () => {
+  const ahora = Date.parse('2026-12-15T10:00:00-05:00')
+  const bloqueos = { '2026-12-16': 'lleno', '2026-12-17': 'cerrado' } as const
+  const dias = diasDeEntrega(ahora, A, bloqueos)
+  assert.equal(dias[0].dia, '2026-12-16')
+  assert.equal(dias[0].bloqueo, 'lleno')
+  assert.equal(dias[1].bloqueo, 'cerrado')
+  assert.equal(dias[2].bloqueo, undefined)
+  assert.equal(primerDiaLibre(dias)?.dia, '2026-12-18')
+  const iso16 = new Date(Date.parse('2026-12-16T10:00:00-05:00')).toISOString()
+  const iso18 = new Date(Date.parse('2026-12-18T10:00:00-05:00')).toISOString()
+  assert.equal(entregaValida(iso16, ahora, A), true)
+  assert.equal(entregaValida(iso16, ahora, A, bloqueos), false)
+  assert.equal(entregaValida(iso18, ahora, A, bloqueos), true)
 })
 
 prueba('fecha corta en hora de Colombia', () => {
