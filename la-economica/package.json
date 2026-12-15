@@ -11,6 +11,8 @@
     "test": "node --experimental-strip-types src/lib/reglas.test.ts && node --experimental-strip-types src/lib/ubicacion.test.ts && node --experimental-strip-types src/lib/avisos.test.ts"
   },
   "dependencies": {
+    "@fontsource-variable/outfit": "^5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@supabase/supabase-js": "^2.118.0",
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
