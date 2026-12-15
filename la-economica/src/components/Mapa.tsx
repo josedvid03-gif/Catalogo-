@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { buscarDireccion, CENTRO_BOGOTA, enBogota, type Punto } from '../lib/ubicacion'
+import { buscarDireccion, CENTRO_BOGOTA, enBogota, leerDireccion, type Punto } from '../lib/ubicacion'
 
 const PIN = L.divIcon({
   className: 'pin-mapa',
@@ -134,7 +134,9 @@ export default function Mapa({
       texto:
         h.precision === 'cruce'
           ? `Te pusimos en ${h.texto}. Arrastra el pin hasta la puerta exacta.`
-          : `Encontramos ${h.precision === 'calle' ? 'la calle' : 'el barrio'} (${h.texto}), no la casa: acerca el mapa y mueve el pin a la puerta.`,
+          : h.precision === 'barrio' && !leerDireccion(direccion)
+            ? `No entendimos la dirección, solo el barrio (${h.texto}). Escríbela como "Carrera 19 # 70A-90", o acerca el mapa y toca la puerta.`
+            : `Encontramos ${h.precision === 'calle' ? 'la calle' : 'el barrio'} (${h.texto}), no la casa: acerca el mapa y mueve el pin a la puerta.`,
     })
   }
 

@@ -32,6 +32,14 @@ const casos: [string, Partial<ReturnType<typeof leerDireccion>>][] = [
   ['Diagonal 45 b # 12-30', { via: 'Diagonal', numero: '45B', cruce: '12' }],
   ['tv 93 # 63-10', { via: 'Transversal', numero: '93', cruce: '63' }],
   ['Cl. 80 n° 20-15', { via: 'Calle', numero: '80', cruce: '20' }],
+  // Sin guion entre el cruce y la placa, como se escribe a menudo en el celular.
+  ['Carrera 19 # 70 A 90', { via: 'Carrera', numero: '19', cruce: '70A', placa: '90' }],
+  ['Carrera 19 # 70A 90', { via: 'Carrera', numero: '19', cruce: '70A', placa: '90' }],
+  ['Calle 80 # 20 15', { via: 'Calle', numero: '80', cruce: '20', placa: '15' }],
+  ['cra 19 70a 90', { via: 'Carrera', numero: '19', cruce: '70A', placa: '90' }],
+  ['Calle 80 # 20 B 15 sur', { via: 'Calle', numero: '80', cruce: '20B', placa: '15', cruceSur: true }],
+  // Sin placa: igual sirve para la esquina.
+  ['Calle 80 # 20', { via: 'Calle', numero: '80', cruce: '20', placa: '' }],
 ]
 prueba('lee direcciones de Bogotá escritas de muchas formas', () => {
   for (const [texto, esperado] of casos) {

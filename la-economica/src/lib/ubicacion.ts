@@ -73,7 +73,7 @@ function limpiarNumero(n: string): string {
     .trim()
 }
 
-/** Lee "Cra 20 # 80-15 sur", "Calle 80 No. 20 - 15", "AK 68 #10-20"… o null si no se entiende. */
+/** Lee "Cra 20 # 80-15 sur", "Calle 80 No. 20 - 15", "Carrera 19 # 70 A 90"… o null si no se entiende. */
 export function leerDireccion(texto: string): DireccionBogota | null {
   const t = texto
     .normalize('NFD')
@@ -87,7 +87,8 @@ export function leerDireccion(texto: string): DireccionBogota | null {
       NUMERO +
       String.raw`\s*(sur)?\s*(?:#|no\.?|n°|nº|num\.?|numero)?\s*` +
       NUMERO +
-      String.raw`\s*[-–]\s*(\d{1,3})[a-z]?\s*(sur)?`,
+      // El guion y la placa son opcionales: "70 A 90", "70A-90" y "70A" valen.
+      String.raw`(?:\s*[-–]?\s*(\d{1,3})[a-z]?)?\s*(sur)?`,
     'i',
   )
   const m = t.match(re)
@@ -102,7 +103,7 @@ export function leerDireccion(texto: string): DireccionBogota | null {
     cruce: limpiarNumero(m[4]),
     // "Carrera 20 # 40-15 Sur" → la que cruza es la Calle 40 Sur.
     cruceSur: Boolean(m[6]),
-    placa: m[5],
+    placa: m[5] ?? '',
   }
 }
 
