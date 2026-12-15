@@ -1425,12 +1425,20 @@ h3 {
     width: 100%;
     margin-left: 0;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
+    grid-template-columns: repeat(5, auto);
+    justify-content: space-between;
+    gap: 2px;
   }
   .admin-cabecera nav button {
-    padding: 7px 4px;
+    padding: 7px 6px;
     text-align: center;
+    font-size: 0.88rem;
+  }
+  .admin-cabecera .globo {
+    margin-left: 3px;
+    min-width: 17px;
+    height: 17px;
+    font-size: 0.68rem;
   }
   .admin-cabecera .btn-enlace {
     margin-left: auto;
@@ -1815,4 +1823,283 @@ h3 {
 .cerrar-dia .btn {
   padding: 10px 14px;
   font-size: 0.92rem;
+}
+
+/* ---------- Rutas (panel) ---------- */
+
+.fecha-ruta {
+  margin-left: auto;
+  border: 1.5px solid var(--borde);
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #fff;
+  font-size: 0.9rem;
+}
+
+.titulo-dia {
+  font-size: 1.25rem;
+  color: var(--marron);
+}
+
+.rutas .tarjeta > .sutil,
+.rutas .titulo-dia {
+  margin: 0;
+}
+
+.ruta-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ruta-acciones .btn {
+  padding: 10px 14px;
+  font-size: 0.92rem;
+}
+
+.sin-asignar {
+  border-color: #f0c75e;
+  background: #fffaf0;
+}
+
+.paradas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.parada {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  border: 1.5px solid var(--borde);
+  border-radius: 14px;
+  padding: 10px 12px;
+  background: #fffdf9;
+}
+
+.parada.estado-entregado {
+  opacity: 0.6;
+}
+
+.parada-num {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--marron);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-family: var(--letra-titulo);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.estado-entregado .parada-num {
+  background: var(--verde);
+}
+
+.parada-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.92rem;
+}
+
+.parada-info .sutil {
+  font-size: 0.82rem;
+}
+
+.parada-linea {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.parada-hora {
+  font-family: var(--letra-titulo);
+  font-weight: 600;
+  font-size: 1.05rem;
+  color: var(--marron);
+}
+
+.chip-estado {
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 8px;
+  background: var(--crema);
+  color: var(--marron);
+  white-space: nowrap;
+}
+
+.chip-estado.estado-nuevo {
+  background: #fff1cc;
+  color: #8a5a00;
+}
+
+.chip-estado.estado-en_camino {
+  background: #e4edfb;
+  color: #1d4f9e;
+}
+
+.chip-estado.estado-entregado {
+  background: #e7f6ec;
+  color: #17643a;
+}
+
+.parada-controles {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.btn-mover {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1.5px solid var(--borde);
+  background: #fff;
+  color: var(--marron);
+  font-weight: 700;
+}
+
+.btn-mover:disabled {
+  opacity: 0.35;
+}
+
+.select-conductor {
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid var(--borde);
+  border-radius: 10px;
+  padding: 7px 8px;
+  background: #fff;
+  font-size: 0.9rem;
+}
+
+.lista-conductores {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lista-conductores li {
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fff;
+}
+
+.lista-conductores li.inactivo {
+  opacity: 0.6;
+}
+
+.lista-conductores .btn {
+  padding: 8px 12px;
+  font-size: 0.88rem;
+}
+
+.nuevo-conductor {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+}
+
+.nuevo-conductor input {
+  min-width: 0;
+  font-size: 16px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--borde);
+  border-radius: 12px;
+  background: #fffdf9;
+}
+
+.nuevo-conductor .btn {
+  padding: 10px 14px;
+}
+
+/* ---------- Página del conductor ---------- */
+
+.conductor .filtros {
+  justify-content: center;
+}
+
+.entregas-conductor {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.entrega-c p {
+  margin: 0;
+}
+
+.entrega-c.estado-en_camino {
+  border-color: #9dbbea;
+  box-shadow: 0 0 0 3px rgba(42, 111, 219, 0.12);
+}
+
+.entrega-c.estado-entregado {
+  opacity: 0.65;
+}
+
+.entrega-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.entrega-hora {
+  font-family: var(--letra-titulo);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--marron);
+}
+
+.entrega-dist {
+  margin-left: auto;
+  font-size: 0.8rem;
+}
+
+.entrega-que {
+  font-family: var(--letra-titulo);
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+.entrega-botones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.entrega-botones .btn {
+  padding: 11px 8px;
+  font-size: 0.95rem;
+}
+
+.entrega-hecha {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--verde);
+  font-weight: 700;
 }

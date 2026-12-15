@@ -127,6 +127,47 @@ create table if not exists public.avisos_enviados (
 );
 
 -- ---------------------------------------------------------------------
+--  Fase 3 · Conductores y rutas. Cada conductor entra con un enlace privado
+--  (/conductor/<token>), sin cuenta ni contraseña. Cambiar el token apaga
+--  el enlace viejo.
+-- ---------------------------------------------------------------------
+create table if not exists public.conductores (
+  id         uuid primary key default gen_random_uuid(),
+  nombre     text not null check (length(btrim(nombre)) between 2 and 60),
+  celular    text not null,
+  activo     boolean not null default true,
+  token      text not null unique
+             default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')
+             check (length(token) >= 32),
+  created_at timestamptz not null default now()
+);
+
+alter table public.pedidos add column if not exists conductor_id uuid references public.conductores(id) on delete set null;
+alter table public.pedidos add column if not exists orden_ruta integer;      -- orden de la parada en la ruta del día
+alter table public.pedidos add column if not exists entregado_at timestamptz;
+create index if not exists pedidos_conductor_idx on public.pedidos(conductor_id, entrega);
+
+-- Hora real de entrega: se anota sola al pasar a "entregado".
+create or replace function public.anotar_entregado()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.estado = 'entregado' and old.estado is distinct from 'entregado' then
+    new.entregado_at := now();
+  elsif new.estado <> 'entregado' then
+    new.entregado_at := null;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists pedidos_entregado_at on public.pedidos;
+create trigger pedidos_entregado_at
+  before update of estado on public.pedidos
+  for each row execute function public.anotar_entregado();
+
+-- ---------------------------------------------------------------------
 --  Lo que ve el cliente: ajustes públicos, tamaños y la hora del servidor
 --  (así los horarios salen bien aunque el reloj del celular esté corrido).
 -- ---------------------------------------------------------------------
@@ -327,7 +368,89 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
---  Seguridad: el público solo usa info_publica() y crear_pedido().
+--  Página del conductor: sus entregas de hoy y mañana, y marcar
+--  "salí" (en camino) o "entregado". Solo con un enlace activo.
+-- ---------------------------------------------------------------------
+create or replace function public.conductor_entregas(p_token text)
+returns json
+language sql stable security definer
+set search_path = public
+as $$
+  with c as (
+    select * from public.conductores
+    where token = p_token and activo and length(coalesce(p_token, '')) >= 32
+  ),
+  hoy as (
+    select ((now() at time zone 'America/Bogota')::date)::timestamp at time zone 'America/Bogota' as inicio
+  )
+  select json_build_object(
+    'ahora', now(),
+    'conductor', c.nombre,
+    'negocio', (select nombre_negocio from public.ajustes where id = 1),
+    'whatsapp_negocio', (select whatsapp from public.ajustes where id = 1),
+    'entregas', coalesce((
+      select json_agg(json_build_object(
+        'id', p.id, 'numero', p.numero, 'entrega', p.entrega, 'personas', p.personas,
+        'lata_nombre', p.lata_nombre, 'lata_precio', p.lata_precio,
+        'cliente_nombre', p.cliente_nombre, 'cliente_celular', p.cliente_celular,
+        'direccion', p.direccion, 'barrio', p.barrio, 'indicaciones', p.indicaciones,
+        'lat', p.lat, 'lng', p.lng, 'estado', p.estado, 'orden_ruta', p.orden_ruta,
+        'entregado_at', p.entregado_at)
+        order by (p.entrega at time zone 'America/Bogota')::date, p.orden_ruta nulls last, p.entrega, p.numero)
+      from public.pedidos p, hoy
+      where p.conductor_id = c.id
+        and p.estado <> 'cancelado'
+        and p.entrega >= hoy.inicio
+        and p.entrega < hoy.inicio + interval '2 days'
+    ), '[]'::json))
+  from c;
+$$;
+
+create or replace function public.conductor_marcar(p_token text, p_pedido uuid, p_estado text)
+returns json
+language plpgsql volatile security definer
+set search_path = public
+as $$
+declare
+  c public.conductores;
+  p public.pedidos;
+begin
+  select * into c from public.conductores
+  where token = p_token and activo and length(coalesce(p_token, '')) >= 32;
+  if not found then
+    raise exception 'Este enlace ya no sirve. Pide uno nuevo a la lechonería.' using errcode = 'P0001';
+  end if;
+  select * into p from public.pedidos where id = p_pedido and conductor_id = c.id for update;
+  if not found then
+    raise exception 'Esta entrega ya no está asignada a ti.' using errcode = 'P0001';
+  end if;
+  if p_estado = 'en_camino' then
+    if p.estado = 'entregado' then
+      -- Deshacer un "entregado" tocado por error, solo en los primeros 15 minutos.
+      if p.entregado_at < now() - interval '15 minutes' then
+        raise exception 'Ya pasaron más de 15 minutos: pide a la lechonería que lo corrija.' using errcode = 'P0001';
+      end if;
+    elsif p.estado not in ('confirmado', 'preparando', 'en_camino') then
+      raise exception 'Este pedido todavía no tiene el pago confirmado. Llama a la lechonería.' using errcode = 'P0001';
+    end if;
+  elsif p_estado = 'entregado' then
+    if p.estado not in ('confirmado', 'preparando', 'en_camino', 'entregado') then
+      raise exception 'Este pedido todavía no tiene el pago confirmado. Llama a la lechonería.' using errcode = 'P0001';
+    end if;
+  else
+    raise exception 'Estado no válido' using errcode = 'P0001';
+  end if;
+  update public.pedidos set estado = p_estado where id = p.id and estado <> p_estado returning * into p;
+  if not found then
+    select * into p from public.pedidos where id = p_pedido;
+  end if;
+  return json_build_object('id', p.id, 'estado', p.estado, 'entregado_at', p.entregado_at);
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+--  Seguridad: el público solo usa info_publica() y crear_pedido(); los
+--  conductores, conductor_entregas() y conductor_marcar() con su enlace.
 --  El equipo (correos en "equipo") ve y cambia todo desde /admin.
 -- ---------------------------------------------------------------------
 alter table public.equipo  enable row level security;
@@ -336,12 +459,13 @@ alter table public.tamanos enable row level security;
 alter table public.pedidos enable row level security;
 alter table public.avisos_enviados enable row level security;
 alter table public.dias_cerrados enable row level security;
+alter table public.conductores enable row level security;
 
 do $$
 declare
   t text;
 begin
-  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos', 'avisos_enviados', 'dias_cerrados']
+  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos', 'avisos_enviados', 'dias_cerrados', 'conductores']
   loop
     execute format('drop policy if exists "solo equipo" on public.%I', t);
     execute format(
@@ -359,6 +483,8 @@ revoke execute on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
 grant execute on function public.info_publica() to anon;
 grant execute on function public.crear_pedido(jsonb) to anon;
+grant execute on function public.conductor_entregas(text) to anon;
+grant execute on function public.conductor_marcar(text, uuid, text) to anon;
 
 -- ---------------------------------------------------------------------
 --  Archivos
@@ -405,7 +531,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['pedidos', 'avisos_enviados', 'dias_cerrados']
+  foreach t in array array['pedidos', 'avisos_enviados', 'dias_cerrados', 'conductores']
   loop
     if not exists (
       select 1 from pg_publication_tables

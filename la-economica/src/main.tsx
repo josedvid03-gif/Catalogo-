@@ -7,6 +7,7 @@ import '@fontsource-variable/plus-jakarta-sans'
 import './styles.css'
 
 const Admin = lazy(() => import('./pages/Admin'))
+const Conductor = lazy(() => import('./pages/Conductor'))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -14,6 +15,7 @@ createRoot(document.getElementById('root')!).render(
       <Suspense fallback={<div className="cargando">Cargando…</div>}>
         <Routes>
           <Route path="/admin/*" element={<Admin />} />
+          <Route path="/conductor/:token" element={<Conductor />} />
           <Route path="*" element={<Pedido />} />
         </Routes>
       </Suspense>

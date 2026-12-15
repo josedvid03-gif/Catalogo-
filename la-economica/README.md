@@ -60,9 +60,24 @@ los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, l
   servidor también lo revisa, de a un pedido a la vez por día: dos clientes no se pueden quedar con el
   último cupo. Un pedido cancelado libera su cupo.
 
+**Rutas y conductores (pestaña Rutas)**:
+
+- Se elige el día (Hoy, Mañana o una fecha) y se ven las entregas **sin conductor** con un selector para asignarlas.
+- Cada conductor tiene su tarjeta con las paradas numeradas, la distancia desde la anterior, flechas para
+  cambiar el orden y **Ordenar por hora y cercanía** (por hora de entrega y, dentro de la misma hora, la más cercana).
+- **Enviar ruta** abre WhatsApp con la lista de paradas y su enlace; **Ruta en Maps** abre toda la ruta en Google Maps.
+- **Conductores**: se agregan con nombre y celular. Cada uno tiene un **enlace privado** (`/conductor/…`) sin
+  cuenta ni contraseña. Si se pierde o se comparte, **Cambiar enlace** deja inservible el anterior;
+  **Apagar** lo desactiva sin borrarlo.
+- **Página del conductor**: entregas de hoy y mañana en orden, con Google Maps, Waze, llamar y WhatsApp al
+  cliente. **Salí hacia allá** pasa el pedido a *En camino* y **Entregado** lo cierra (con 15 minutos para
+  deshacer). El panel lo ve en vivo y en Mensajes aparece el aviso para el cliente. Si el pago no está
+  confirmado, no puede despacharlo.
+
 Seguridad: los precios, el envío, la Finca lata, la hora mínima, el cupo y los días cerrados **se vuelven a calcular en el servidor**
 (`crear_pedido`), así que nadie puede cambiar lo que paga. Los comprobantes van a un espacio **privado**:
-el cliente solo puede subir; solo el equipo los ve.
+el cliente solo puede subir; solo el equipo los ve. El conductor solo ve, con su enlace, sus propias entregas
+de hoy y mañana, y solo puede marcarlas en camino o entregadas (`conductor_entregas`, `conductor_marcar`).
 
 Stack: React 19 + TypeScript + Vite, Supabase (base de datos, archivos y tiempo real) y Vercel.
 
@@ -116,6 +131,9 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
 | `src/pages/Admin.tsx` | Panel: pedidos en vivo, mensajes y ajustes |
 | `src/pages/Cocina.tsx` | Panel: qué preparar, calendario y cupo por día |
 | `src/lib/cocina.ts` | Hora de empezar cada lechona, resumen por día y calendario (con pruebas) |
+| `src/pages/Rutas.tsx` | Panel: entregas por conductor, orden de la ruta y conductores |
+| `src/pages/Conductor.tsx` | Página del conductor (enlace privado) |
+| `src/lib/rutas.ts` | Orden sugerido, distancias, enlace de ruta y mensaje al conductor (con pruebas) |
 | `src/lib/ubicacion.ts` | Enlaces de Google Maps/Waze y lectura de direcciones de Bogotá (con pruebas) |
 | `src/components/Mapa.tsx` | Mapa para marcar el punto de entrega (OpenStreetMap) |
 | `src/lib/avisos.ts` | Qué mensaje le toca a cada cliente y su texto (con pruebas) |
@@ -127,4 +145,5 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
 
 - ~~**Fase 2 · Cocina**~~: lista (ver arriba). Para activarla en un proyecto que ya existía, vuelve a correr
   `supabase/schema.sql` completo en el SQL Editor: agrega el cupo y los días cerrados sin borrar nada.
-- **Fase 3 · Rutas**: rutas de entrega, asignación de conductores y acceso para que marquen entregado.
+- ~~**Fase 3 · Rutas**~~: lista (ver arriba). Igual que la fase 2: vuelve a correr `supabase/schema.sql`
+  completo; agrega los conductores y las columnas de ruta sin borrar nada.

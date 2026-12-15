@@ -6,6 +6,7 @@ import { Campo, Copiar } from '../components/Comunes'
 import { enlaceMaps, enlaceMapsTexto, enlaceWaze, enlaceWazeTexto } from '../lib/ubicacion'
 import { avisosPendientes, NOMBRE_AVISO, type Aviso, type AvisoEnviado, type PedidoAviso } from '../lib/avisos'
 import { Cocina } from './Cocina'
+import { Rutas } from './Rutas'
 
 const ESTADOS = [
   ['nuevo', 'Nuevo'],
@@ -119,7 +120,7 @@ function Login() {
 }
 
 function Panel({ email }: { email: string }) {
-  const [pestana, setPestana] = useState<'pedidos' | 'cocina' | 'mensajes' | 'ajustes'>('pedidos')
+  const [pestana, setPestana] = useState<'pedidos' | 'cocina' | 'rutas' | 'mensajes' | 'ajustes'>('pedidos')
   const avisos = useAvisos()
   return (
     <div className="admin">
@@ -132,6 +133,9 @@ function Panel({ email }: { email: string }) {
           </button>
           <button className={pestana === 'cocina' ? 'sel' : ''} onClick={() => setPestana('cocina')}>
             Cocina
+          </button>
+          <button className={pestana === 'rutas' ? 'sel' : ''} onClick={() => setPestana('rutas')}>
+            Rutas
           </button>
           <button className={pestana === 'mensajes' ? 'sel' : ''} onClick={() => setPestana('mensajes')}>
             Mensajes
@@ -147,6 +151,7 @@ function Panel({ email }: { email: string }) {
       </header>
       {pestana === 'pedidos' && <Pedidos avisos={avisos} />}
       {pestana === 'cocina' && <Cocina alCambiar={avisos.recargar} irAAjustes={() => setPestana('ajustes')} />}
+      {pestana === 'rutas' && <Rutas />}
       {pestana === 'mensajes' && <Mensajes avisos={avisos} />}
       {pestana === 'ajustes' && <AjustesForm />}
     </div>
