@@ -32,22 +32,28 @@ export interface InfoPublica {
   tamanos: Tamano[]
   /** Días sin cupo o cerrados: se ven pero no se pueden elegir. */
   bloqueos: Bloqueos
+  /** Días a los que les quedan pocos cupos (1 a 3). */
+  cupos: Record<string, number>
+  /** El tamaño (personas) que más se pide, si ya hay datos. */
+  masPedido: number | null
   /** Diferencia entre la hora del servidor y la del celular (ms). */
   desfase: number
 }
 
 export async function cargarInfoPublica(): Promise<InfoPublica> {
-  if (!configurado) return { ajustes: AJUSTES_BASE, tamanos: TAMANOS_BASE, bloqueos: {}, desfase: 0 }
+  if (!configurado) return { ajustes: AJUSTES_BASE, tamanos: TAMANOS_BASE, bloqueos: {}, cupos: {}, masPedido: null, desfase: 0 }
   const antes = Date.now()
   const { data, error } = await supabase.rpc('info_publica')
   if (error) throw error
-  const d = data as { ahora: string; ajustes: Partial<Ajustes> | null; tamanos: Tamano[]; bloqueos?: Bloqueos }
+  const d = data as { ahora: string; ajustes: Partial<Ajustes> | null; tamanos: Tamano[]; bloqueos?: Bloqueos; cupos?: Record<string, number> | null; mas_pedido?: number | null }
   const ida = (Date.now() - antes) / 2
   return {
     // Si la base de datos todavía no tiene el abono, se cobra todo (como antes).
     ajustes: { ...AJUSTES_BASE, abono: 0, ...(d.ajustes ?? {}) },
     tamanos: d.tamanos,
     bloqueos: d.bloqueos ?? {},
+    cupos: d.cupos ?? {},
+    masPedido: d.mas_pedido ?? null,
     desfase: Math.round(Date.parse(d.ahora) + ida - Date.now()),
   }
 }

@@ -3245,3 +3245,92 @@ h3 {
   color: var(--verde);
   font-weight: 700;
 }
+
+/* ---------- Ayudas para decidir (tamaño, cupos, eventos) ---------- */
+
+.tamano-top {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.6rem;
+  font-weight: 700;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--dorado);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(74, 40, 24, 0.25);
+}
+
+.tamano-pp {
+  margin-top: 2px;
+  font-size: 0.66rem;
+  color: var(--gris);
+  white-space: nowrap;
+}
+
+.tamano.sel .tamano-pp {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.tamanos.llamar {
+  animation: llamar 0.9s ease;
+}
+
+@keyframes llamar {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(1.02);
+  }
+}
+
+.evento-grande {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--dorado);
+  background: #fffaf0;
+  color: var(--marron);
+  text-decoration: none;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.evento-grande strong {
+  color: var(--whatsapp);
+  white-space: nowrap;
+}
+
+.dia-cupos {
+  margin-top: 3px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #b4441b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.dia.sel .dia-cupos {
+  color: #f1d49a;
+}
+
+.filtros-pedidos {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.buscar-pedidos {
+  flex: 1 1 200px;
+  min-width: 0;
+  border: 1.5px solid var(--borde);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 0.9rem;
+  background: #fff;
+}

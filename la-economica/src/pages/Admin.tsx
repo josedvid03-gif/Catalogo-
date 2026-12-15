@@ -192,8 +192,25 @@ function Panel({ email }: { email: string }) {
 //  Pedidos (en vivo)
 // ---------------------------------------------------------------------------
 
+/**
+ * Filtro de búsqueda para Supabase: un número busca por N.° de pedido y por
+ * celular; un texto, por nombre, barrio y dirección. Vacío o muy corto: null.
+ */
+function filtroDeBusqueda(texto: string): string | null {
+  const t = texto.trim().replace(/[,()*%\\"]/g, ' ').replace(/\s+/g, ' ').trim()
+  if (t.length < 2) return null
+  const digitos = t.replace(/\D/g, '')
+  if (digitos.length >= 2 && digitos.length === t.replace(/[\s.#-]/g, '').length) {
+    const n = Number(digitos)
+    return [digitos.length <= 7 ? `numero.eq.${n}` : null, `cliente_celular.ilike.*${digitos}*`].filter(Boolean).join(',')
+  }
+  return ['cliente_nombre', 'barrio', 'direccion'].map((c) => `${c}.ilike.*${t}*`).join(',')
+}
+
 function Pedidos({ avisos }: { avisos: Avisos }) {
   const [filtro, setFiltro] = useState<'proximos' | 'todos'>('proximos')
+  const [texto, setTexto] = useState('')
+  const [busqueda, setBusqueda] = useState('')
   const [pedidos, setPedidos] = useState<PedidoFila[] | null>(null)
   const [enlaces, setEnlaces] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
@@ -201,7 +218,11 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
   const cargar = useCallback(async () => {
     try {
       let q = supabase.from('pedidos').select('*')
-      if (filtro === 'proximos') {
+      const filtroBusqueda = filtroDeBusqueda(busqueda)
+      if (filtroBusqueda) {
+        // Buscar en todos los pedidos (no solo los próximos).
+        q = q.or(filtroBusqueda).order('created_at', { ascending: false }).limit(50)
+      } else if (filtro === 'proximos') {
         const inicioHoy = new Date(instanteColombia(diaColombia(Date.now()), 0)).toISOString()
         q = q.gte('entrega', inicioHoy).not('estado', 'in', '(entregado,cancelado)').order('entrega')
       } else {
@@ -222,7 +243,13 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
     } catch (e) {
       setError(mensajeError(e))
     }
-  }, [filtro])
+  }, [filtro, busqueda])
+
+  // Espera a que deje de escribir para buscar.
+  useEffect(() => {
+    const id = setTimeout(() => setBusqueda(texto), 350)
+    return () => clearTimeout(id)
+  }, [texto])
 
   useEffect(() => {
     cargar()
@@ -261,19 +288,36 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
   return (
     <section className="admin-seccion">
       <AvisosPush compacto />
-      <div className="filtros">
-        <button className={filtro === 'proximos' ? 'sel' : ''} onClick={() => setFiltro('proximos')}>
+      <div className="filtros filtros-pedidos">
+        <button className={filtro === 'proximos' && !busqueda ? 'sel' : ''} onClick={() => (setFiltro('proximos'), setTexto(''))}>
           Por entregar
         </button>
-        <button className={filtro === 'todos' ? 'sel' : ''} onClick={() => setFiltro('todos')}>
+        <button className={filtro === 'todos' && !busqueda ? 'sel' : ''} onClick={() => (setFiltro('todos'), setTexto(''))}>
           Todos
         </button>
+        <input
+          type="search"
+          className="buscar-pedidos"
+          placeholder="🔎 Buscar N.°, nombre, celular o barrio"
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
+          aria-label="Buscar pedidos"
+        />
       </div>
+      {filtroDeBusqueda(busqueda) && pedidos && (
+        <p className="sutil">
+          {pedidos.length === 0 ? 'Ningún pedido coincide con' : `${pedidos.length === 50 ? '50 o más' : pedidos.length} ${pedidos.length === 1 ? 'pedido coincide' : 'pedidos coinciden'} con`}{' '}
+          «{busqueda.trim()}».{' '}
+          <button className="btn-enlace" onClick={() => setTexto('')}>
+            Borrar búsqueda
+          </button>
+        </p>
+      )}
       {error && <p className="caja-error">{error}</p>}
       {!pedidos ? (
         <div className="cargando">Cargando pedidos…</div>
       ) : pedidos.length === 0 ? (
-        <p className="vacio">No hay pedidos {filtro === 'proximos' ? 'por entregar' : 'todavía'}.</p>
+        filtroDeBusqueda(busqueda) ? null : <p className="vacio">No hay pedidos {filtro === 'proximos' ? 'por entregar' : 'todavía'}.</p>
       ) : (
         <ul className="lista-pedidos">
           {pedidos.map((p) => (

@@ -237,3 +237,11 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
 - **Cliente** (`/seguimiento/<codigo>`): cuando va en camino ve «Juan está a 2,3 km de tu casa» y cuántas entregas tiene antes. Nunca ve el punto exacto del conductor.
 - Límite: una página web no manda la ubicación con el celular bloqueado o con Waze encima. Para eso, la ubicación en tiempo real de WhatsApp.
 - Requiere volver a correr `supabase/schema.sql` (tabla `conductores_ubicacion`).
+
+## Ayudas para decidir (auditoría 2)
+
+- Cada tamaño muestra el precio por persona («$ 4.800 c/u») y el más pedido de los últimos 6 meses lleva «⭐ Más pedido» (`info_publica().mas_pedido`, con al menos 3 pedidos).
+- Los días de entrega con 1 a 3 cupos libres dicen «¡Queda 1!» / «Quedan 2» (`info_publica().cupos`, según el cupo diario de Ajustes).
+- Debajo de los tamaños: «¿Más de 150 personas o un evento de empresa? Cotiza por WhatsApp».
+- En el paso 1, el botón de abajo («Elige un tamaño ↓») baja hasta los tamaños.
+- Panel → Pedidos: buscador por N.°, nombre, celular, barrio o dirección (busca en todos los pedidos).

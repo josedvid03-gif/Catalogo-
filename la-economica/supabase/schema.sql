@@ -232,10 +232,31 @@ as $$
     select dia, 'cerrado' as motivo from cerrados
     union all
     select dia, 'lleno' from llenos where dia not in (select dia from cerrados)
+  ),
+  -- Días a los que les quedan pocos cupos (1 a 3): la página dice "Quedan 2".
+  pocos as (
+    select (p.entrega at time zone 'America/Bogota')::date as dia, r.cupo_diario - count(*) as quedan
+    from public.pedidos p, rango r
+    where r.cupo_diario > 0
+      and p.estado <> 'cancelado'
+      and p.entrega >= r.desde::timestamp at time zone 'America/Bogota'
+      and p.entrega < (r.hasta + 1)::timestamp at time zone 'America/Bogota'
+    group by 1, r.cupo_diario
+    having r.cupo_diario - count(*) between 1 and 3
   )
   select json_build_object(
     'ahora', now(),
     'bloqueos', coalesce((select json_object_agg(dia::text, motivo) from bloqueos), '{}'::json),
+    'cupos', coalesce((select json_object_agg(dia::text, quedan) from pocos where dia not in (select dia from cerrados)), '{}'::json),
+    -- El tamaño que más se ha pedido en los últimos 6 meses (con al menos 3 pedidos), para marcarlo "Más pedido".
+    'mas_pedido', (
+      select p.personas from public.pedidos p
+      join public.tamanos t on t.personas = p.personas and t.activo
+      where p.estado <> 'cancelado' and p.created_at > now() - interval '180 days'
+      group by p.personas
+      having count(*) >= 3
+      order by count(*) desc, p.personas
+      limit 1),
     'ajustes', (
       select json_build_object(
         'nombre_negocio', nombre_negocio, 'whatsapp', whatsapp, 'envio', envio, 'abono', abono,

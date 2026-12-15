@@ -374,7 +374,7 @@ function PasoTamano({
     <>
       <Portada abono={a.abono} envio={a.envio} />
       <section className="intro">
-        <h2>¿Para cuántas personas es la lechona?</h2>
+        <h2 id="tamanos">¿Para cuántas personas es la lechona?</h2>
         <p>{a.incluye} Envío a toda Bogotá por {cop(a.envio)}.</p>
       </section>
 
@@ -393,6 +393,8 @@ function PasoTamano({
               <span className="tamano-num">{t.personas}</span>
               <span className="tamano-pers">personas</span>
               <span className="tamano-precio">{cop(t.precio)}</span>
+              <span className="tamano-pp">{cop(Math.round(t.precio / t.personas / 100) * 100)} c/u</span>
+              {info.masPedido === t.personas && <span className="tamano-top">⭐ Más pedido</span>}
               {t.personas >= a.lata_desde && a.lata_precio > 0 && (
                 <span className="tamano-extra">+ {a.lata_nombre}</span>
               )}
@@ -400,6 +402,20 @@ function PasoTamano({
           )
         })}
       </div>
+
+      {a.whatsapp && info.tamanos.length > 0 && (
+        <a
+          className="evento-grande"
+          href={enlaceWhatsapp(
+            a.whatsapp,
+            `Hola, quiero cotizar una lechona para un evento de más de ${info.tamanos[info.tamanos.length - 1].personas} personas.`,
+          )}
+          target="_blank"
+          rel="noreferrer"
+        >
+          🎉 ¿Más de {info.tamanos[info.tamanos.length - 1].personas} personas o un evento de empresa? <strong>Cotiza por WhatsApp</strong>
+        </a>
+      )}
 
       {primerDia && (
         <p className="nota-produccion">
@@ -412,9 +428,15 @@ function PasoTamano({
 
       <Barra
         total={cot?.total ?? null}
-        texto={cot ? 'Continuar' : 'Elige un tamaño'}
-        deshabilitado={!cot}
-        onClick={seguir}
+        texto={cot ? 'Continuar' : 'Elige un tamaño ↓'}
+        onClick={() => {
+          if (cot) return seguir()
+          const t = document.querySelector('.tamanos')
+          t?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          t?.classList.remove('llamar')
+          void (t as HTMLElement | null)?.offsetWidth
+          t?.classList.add('llamar')
+        }}
       />
     </>
   )
@@ -590,7 +612,13 @@ function PasoEntrega({
                   >
                     <span className="dia-nombre">{d.nombre}</span>
                     <span className="dia-fecha">{d.fecha}</span>
-                    {d.bloqueo && <span className="dia-bloqueo">{d.bloqueo === 'lleno' ? 'Agotado' : 'Cerrado'}</span>}
+                    {d.bloqueo ? (
+                      <span className="dia-bloqueo">{d.bloqueo === 'lleno' ? 'Agotado' : 'Cerrado'}</span>
+                    ) : (
+                      info.cupos[d.dia] > 0 && (
+                        <span className="dia-cupos">{info.cupos[d.dia] === 1 ? '¡Queda 1!' : `Quedan ${info.cupos[d.dia]}`}</span>
+                      )
+                    )}
                   </button>
                 )
               })}
