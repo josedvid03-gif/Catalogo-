@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { cop } from '../lib/reglas'
 
 const FOTOS = [
-  { src: '/fotos/piel.webp', alt: 'Lechona entera recién salida del horno' },
-  { src: '/fotos/servida.webp', alt: 'Lechona abierta con arroz, arveja y carne de cerdo' },
   { src: '/fotos/crocante.webp', alt: 'Cuero crocante de la lechona' },
+  { src: '/fotos/servida.webp', alt: 'Lechona abierta con arroz, arveja y carne de cerdo' },
+  { src: '/fotos/piel.webp', alt: 'Lechona entera recién salida del horno' },
   { src: '/fotos/horno.webp', alt: 'Lechonas horneándose' },
 ]
 
