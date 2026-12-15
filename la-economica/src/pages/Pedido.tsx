@@ -453,7 +453,12 @@ function PasoEntrega({
   const errores = {
     nombre: b.nombre.trim().length < 2 ? 'Escribe tu nombre' : null,
     celular: !celularValido(b.celular) ? 'Escribe un celular de 10 dígitos (ej. 300 123 4567)' : null,
-    direccion: b.direccion.trim().length < 5 ? 'Escribe la dirección completa' : null,
+    direccion:
+      b.direccion.trim().length < 5
+        ? 'Escribe la dirección completa'
+        : /#\s*$/.test(b.direccion)
+          ? 'Completa el número de la casa después del #'
+          : null,
     ubicacion: b.lat == null && !mapaFallo ? 'Marca en el mapa el lugar de entrega' : null,
     entrega: !elegidaVale ? 'Elige el día y la hora de entrega' : null,
   }

@@ -73,21 +73,31 @@ export default function Mapa({
     const mio = ++turno.current
     const libre = (k: 'direccion' | 'barrio') => !escrito.current[k].trim() || escrito.current[k] === puesto.current[k]
     if (!libre('direccion') && !libre('barrio')) return
+    const conDireccion = libre('direccion')
+    setAviso({ tipo: 'ok', texto: '✓ Ubicación marcada. Buscando la dirección de este punto…' })
     const d = await direccionDelPunto(p)
     if (mio !== turno.current) return // ya movieron el pin otra vez
     const cambio: { direccion?: string; barrio?: string } = {}
     if (d.direccion && libre('direccion')) cambio.direccion = puesto.current.direccion = d.direccion
     if (d.barrio && libre('barrio')) cambio.barrio = puesto.current.barrio = d.barrio
-    if (!cambio.direccion && !cambio.barrio) return
-    completarRef.current?.(cambio)
-    setAviso({
-      tipo: 'ok',
-      texto: cambio.direccion
-        ? d.exacta
-          ? `✓ Ubicación marcada y escribimos la dirección (${cambio.direccion}). Revísala por si acaso.`
-          : `✓ Ubicación marcada. Escribimos la dirección aproximada (${cambio.direccion}): revisa el número de la casa.`
-        : `✓ Ubicación marcada. Escribimos el barrio (${cambio.barrio}).`,
-    })
+    if (cambio.direccion || cambio.barrio) completarRef.current?.(cambio)
+    setAviso(
+      cambio.direccion
+        ? {
+            tipo: d.soloVia ? 'info' : 'ok',
+            texto: d.exacta
+              ? `✓ Ubicación marcada y escribimos la dirección (${cambio.direccion}). Revísala por si acaso.`
+              : d.soloVia
+                ? `✓ Ubicación marcada. Escribimos la vía (${cambio.direccion.replace(/ # $/, '')}): completa arriba el número de la casa.`
+                : `✓ Ubicación marcada. Escribimos la dirección aproximada (${cambio.direccion}): revisa el número de la casa.`,
+          }
+        : conDireccion
+          ? {
+              tipo: 'info',
+              texto: `✓ Ubicación marcada${cambio.barrio ? ` y escribimos el barrio (${cambio.barrio})` : ''}. No pudimos leer la dirección de este punto: escríbela arriba (ej. Calle 71 # 19-05).`,
+            }
+          : { tipo: 'ok', texto: '✓ Ubicación marcada. Si no es la puerta exacta, arrastra el pin.' },
+    )
   }
 
   // Crear el mapa una sola vez.

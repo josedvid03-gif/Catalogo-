@@ -134,6 +134,25 @@ async function conTiempo(url: string, init: RequestInit = {}, ms = 9000): Promis
   }
 }
 
+/** Servidores públicos de Overpass: si uno está ocupado o tarda, se prueba el siguiente. */
+const OVERPASS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+]
+
+async function overpass<T>(consulta: string): Promise<T | null> {
+  for (const url of OVERPASS) {
+    try {
+      const r = await conTiempo(url, { method: 'POST', body: new URLSearchParams({ data: consulta }) }, 10_000)
+      if (r.ok) return (await r.json()) as T
+    } catch {
+      // Sin respuesta a tiempo: el siguiente servidor.
+    }
+  }
+  return null
+}
+
 /** Esquina de dos vías, con el mapa libre de OpenStreetMap (Overpass). */
 async function buscarEsquina(d: DireccionBogota): Promise<Hallazgo | null> {
   const esCalle = d.via === 'Calle' || d.via === 'Diagonal'
@@ -145,13 +164,8 @@ async function buscarEsquina(d: DireccionBogota): Promise<Hallazgo | null> {
     `way["highway"]["name"~"${principal}",i]${caja}->.a;` +
     `way["highway"]["name"~"${cruce}",i]${caja}->.c;` +
     `node(w.a)(w.c);out 1;`
-  const r = await conTiempo('https://overpass-api.de/api/interpreter', {
-    method: 'POST',
-    body: new URLSearchParams({ data: q }),
-  })
-  if (!r.ok) return null
-  const j = (await r.json()) as { elements?: { lat: number; lon: number }[] }
-  const n = j.elements?.[0]
+  const j = await overpass<{ elements?: { lat: number; lon: number }[] }>(q)
+  const n = j?.elements?.[0]
   if (!n) return null
   const nombreCruce = `${esCalle ? 'Carrera' : 'Calle'} ${d.cruce}${d.cruceSur ? ' Sur' : ''}`
   return {
@@ -343,8 +357,9 @@ export function direccionAproximada(p: Punto, vias: ViaCercana[]): string | null
 export interface DireccionDelPunto {
   direccion: string | null
   barrio: string | null
-  /** true si la dirección salió de una placa registrada; false si es una estimación. */
+  /** Cómo salió: placa registrada, estimada con las vías alrededor, o solo el nombre de la vía. */
   exacta: boolean
+  soloVia?: boolean
 }
 
 /** Barrio útil de la respuesta de Nominatim (sin "UPZ …" ni la localidad). */
@@ -376,10 +391,8 @@ export async function direccionDelPunto(p: Punto): Promise<DireccionDelPunto> {
         `[out:json][timeout:8];` +
         `way(around:180,${lat},${lng})["highway"]["name"~"^(Avenida )?(Calle|Carrera|Diagonal|Transversal) ",i];` +
         `out geom;`
-      const r = await conTiempo('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }) })
-      if (!r.ok) return []
-      const j = (await r.json()) as { elements?: { tags?: { name?: string }; geometry?: { lat: number; lon: number }[] }[] }
-      return (j.elements ?? [])
+      const j = await overpass<{ elements?: { tags?: { name?: string }; geometry?: { lat: number; lon: number }[] }[] }>(q)
+      return (j?.elements ?? [])
         .filter((e) => e.tags?.name && e.geometry?.length)
         .map((e) => ({ name: e.tags!.name!, geometry: e.geometry! }))
     } catch {
@@ -394,5 +407,10 @@ export async function direccionDelPunto(p: Punto): Promise<DireccionDelPunto> {
     const n = leerNombreVia(a.road)!
     return { direccion: `${n.via} ${n.numero}${n.sur ? ' Sur' : ''} # ${placa.replace(/\s+/g, '').toUpperCase()}`, barrio, exacta: true }
   }
-  return { direccion: direccionAproximada(p, v), barrio, exacta: false }
+  const estimada = direccionAproximada(p, v)
+  if (estimada) return { direccion: estimada, barrio, exacta: false }
+  // Sin vías que se crucen cerca: al menos el nombre de la vía, para que el cliente complete el número.
+  const n = a?.road ? leerNombreVia(a.road) : null
+  if (n) return { direccion: `${n.via} ${n.numero}${n.sur ? ' Sur' : ''} # `, barrio, exacta: false, soloVia: true }
+  return { direccion: null, barrio, exacta: false }
 }
