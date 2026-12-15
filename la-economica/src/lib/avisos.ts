@@ -4,7 +4,7 @@
  * más adelante esta misma lista se puede mandar sola con la API de WhatsApp de Meta.
  * Sin dependencias, para probarla sola (npm test).
  */
-import { cop, fechaHoraLarga } from './reglas.ts'
+import { cop, fechaHoraLarga, saldoPendiente } from './reglas.ts'
 import { codigoValido, enlaceSeguimiento } from './seguimiento.ts'
 
 export type TipoAviso = 'recibido' | 'confirmado' | 'recordatorio' | 'en_camino' | 'entregado' | 'cancelado'
@@ -32,6 +32,9 @@ export interface PedidoAviso {
   estado: 'nuevo' | 'confirmado' | 'preparando' | 'en_camino' | 'entregado' | 'cancelado'
   /** Código del enlace de seguimiento del cliente. */
   codigo?: string | null
+  /** Lo que pagó al pedir; sin el dato, pagó todo. */
+  abono?: number | null
+  saldo_pagado_at?: string | null
 }
 
 export interface AvisoEnviado {
@@ -75,6 +78,7 @@ function textoBase(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
   const lugar = [p.direccion, p.barrio].filter(Boolean).join(', ')
   // "10:00 a. m." ya termina en punto: no se le pone otro.
   const fechaPunto = fecha.endsWith('.') ? fecha : `${fecha}.`
+  const saldo = saldoPendiente(p)
   switch (tipo) {
     case 'recibido':
       return (
@@ -82,6 +86,13 @@ function textoBase(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
         `entrega el ${fechaPunto} Estamos revisando tu comprobante y en un momento te confirmamos. 🐷`
       )
     case 'confirmado':
+      if (saldo > 0) {
+        return (
+          `¡Listo, ${nombre}! ✅ Confirmamos tu abono de ${cop(p.abono ?? 0)}. Tu lechona para ${p.personas} personas ` +
+          `queda agendada para el ${fecha} en ${lugar}. El saldo de ${cop(saldo)} lo pagas al recibir, en efectivo o por Nequi. ` +
+          `Si necesitas cambiar algo, escríbenos por aquí.`
+        )
+      }
       return (
         `¡Listo, ${nombre}! ✅ Confirmamos tu pago de ${cop(p.total)}. Tu lechona para ${p.personas} personas ` +
         `queda agendada para el ${fecha} en ${lugar}. Si necesitas cambiar algo, escríbenos por aquí.`
@@ -89,10 +100,14 @@ function textoBase(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
     case 'recordatorio':
       return (
         `Hola ${nombre}, te recordamos que tu lechona para ${p.personas} personas llega el ${fecha} a ${lugar}. ` +
-        `¿Habrá alguien para recibirla? 🐷`
+        `¿Habrá alguien para recibirla? 🐷` +
+        (saldo > 0 ? ` Ten listo el saldo de ${cop(saldo)} (efectivo o Nequi).` : '')
       )
     case 'en_camino':
-      return `¡${nombre}, tu lechona va en camino! 🚗 Llega en un rato a ${lugar}. Ten a la mano a quien la va a recibir.`
+      return (
+        `¡${nombre}, tu lechona va en camino! 🚗 Llega en un rato a ${lugar}. Ten a la mano a quien la va a recibir.` +
+        (saldo > 0 ? ` Recuerda tener listo el saldo de ${cop(saldo)} (efectivo o Nequi).` : '')
+      )
     case 'entregado':
       return `¡Gracias por tu pedido, ${nombre}! 🙏 Esperamos que disfruten la lechona. Si te gustó, recomiéndanos con tus amigos. 🐷`
     case 'cancelado':

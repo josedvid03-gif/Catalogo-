@@ -44,7 +44,8 @@ export async function cargarInfoPublica(): Promise<InfoPublica> {
   const d = data as { ahora: string; ajustes: Partial<Ajustes> | null; tamanos: Tamano[]; bloqueos?: Bloqueos }
   const ida = (Date.now() - antes) / 2
   return {
-    ajustes: { ...AJUSTES_BASE, ...(d.ajustes ?? {}) },
+    // Si la base de datos todavía no tiene el abono, se cobra todo (como antes).
+    ajustes: { ...AJUSTES_BASE, abono: 0, ...(d.ajustes ?? {}) },
     tamanos: d.tamanos,
     bloqueos: d.bloqueos ?? {},
     desfase: Math.round(Date.parse(d.ahora) + ida - Date.now()),
@@ -67,6 +68,8 @@ export interface PedidoCreado {
   lng: number | null
   /** Código del enlace de seguimiento (los pedidos de antes de la fase 4 no lo traen). */
   codigo?: string
+  /** Lo que pagó al pedir (abono o todo). Sin el dato: pagó todo. */
+  abono?: number
 }
 
 /** Achica las fotos grandes del celular antes de subirlas (el PDF va tal cual). */

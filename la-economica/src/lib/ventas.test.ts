@@ -97,7 +97,26 @@ prueba('archivo para Excel: punto y coma, tildes y comillas', () => {
   const csv = csvVentas([p({ cliente_nombre: 'Ana "La Mona"; Pérez' })])
   assert.ok(csv.startsWith('﻿Número;Pedido hecho;Entrega'))
   const fila = csv.split('\r\n')[1]
-  assert.equal(fila, '1001;2026-12-10 09:00;2026-12-15 12:00;"Ana ""La Mona""; Pérez";3001234567;Kennedy;50;410000;0;30000;440000;Nequi;Pago confirmado')
+  assert.equal(fila, '1001;2026-12-10 09:00;2026-12-15 12:00;"Ana ""La Mona""; Pérez";3001234567;Kennedy;50;410000;0;30000;440000;440000;0;Nequi;;Pago confirmado')
+  const conAbono = csvVentas([p({ abono: 50000, saldo_metodo: 'efectivo', saldo_pagado_at: '2026-12-15T12:30:00-05:00' })]).split('\r\n')[1]
+  assert.ok(conAbono.endsWith(';440000;50000;390000;Nequi;Sí (efectivo);Pago confirmado'))
+})
+
+prueba('saldos por cobrar y efectivo cobrado', () => {
+  const r = rangoPeriodo('semana', '2026-12-15')
+  const s = resumenVentas(
+    [
+      p({ abono: 50000 }), // falta cobrar 390.000
+      p({ numero: 1002, abono: 50000, saldo_metodo: 'efectivo', saldo_pagado_at: '2026-12-15T12:30:00-05:00', estado: 'entregado' }),
+      p({ numero: 1003, abono: 50000, saldo_metodo: 'nequi', saldo_pagado_at: '2026-12-15T12:30:00-05:00', estado: 'entregado' }),
+      p({ numero: 1004 }), // pagó todo
+      p({ numero: 1005, abono: 50000, estado: 'nuevo' }), // sin confirmar: no cuenta
+    ],
+    r,
+  )
+  assert.deepEqual(s.porCobrar, { n: 1, total: 390000 })
+  assert.deepEqual(s.efectivo, { n: 1, total: 390000 })
+  assert.equal(s.ventas, 4 * 440000, 'la venta es el total del pedido, se haya cobrado o no el saldo')
 })
 
 console.log(`\n${n} pruebas de ventas pasaron`)

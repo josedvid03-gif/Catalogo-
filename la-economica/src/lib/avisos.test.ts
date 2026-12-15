@@ -80,4 +80,14 @@ prueba('el enlace de seguimiento va en los mensajes que lo necesitan', () => {
   assert.ok(l[0].texto.includes(`/seguimiento/${c}`))
 })
 
+prueba('con abono, los mensajes recuerdan el saldo por cobrar', () => {
+  const conAbono = p({ estado: 'confirmado', abono: 50000 })
+  assert.match(textoAviso('confirmado', conAbono, 'X'), /Confirmamos tu abono de \$ 50\.000.*El saldo de \$ 390\.000 lo pagas al recibir/)
+  assert.match(textoAviso('en_camino', conAbono, 'X'), /saldo de \$ 390\.000/)
+  assert.match(textoAviso('recordatorio', conAbono, 'X'), /saldo de \$ 390\.000/)
+  const cobrado = p({ estado: 'en_camino', abono: 50000, saldo_pagado_at: '2026-12-18T12:00:00-05:00' })
+  assert.doesNotMatch(textoAviso('en_camino', cobrado, 'X'), /saldo/)
+  assert.match(textoAviso('confirmado', p({ estado: 'confirmado' }), 'X'), /Confirmamos tu pago de \$ 440\.000/)
+})
+
 console.log(`\n${n} pruebas de mensajes pasaron`)

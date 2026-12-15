@@ -68,6 +68,18 @@ prueba('mensaje de la ruta para el conductor', () => {
   assert.match(t, /^Hola Juan 👋 Tu ruta de La Económica para miércoles 16 de diciembre:/)
   assert.match(t, /1\. 9:00\sa\.\sm\. · Lechona 70 personas \+ Finca lata · Calle 80 # 20-15, Kennedy · Ana \(N\.° \d+\)/)
   assert.ok(t.endsWith('https://x.co/conductor/abc'))
+  assert.doesNotMatch(t, /Cobrar/, 'sin saldo no hay nada que cobrar')
+})
+
+prueba('la ruta dice cuánto cobrar en cada parada y en total', () => {
+  const a = parada('09:00', null, null, { total: 440000, abono: 50000 })
+  const b = parada('11:00', null, null, { total: 320000, abono: 50000 })
+  const c = parada('12:00', null, null, { total: 500000, abono: 50000, saldo_pagado_at: '2026-12-16T10:00:00-05:00' })
+  const t = textoRuta('Juan', 'hoy', [a, b, c], 'https://x.co/c')
+  assert.match(t, /^1\. .*· 💵 Cobrar \$ 390\.000$/m)
+  assert.match(t, /^2\. .*· 💵 Cobrar \$ 270\.000$/m)
+  assert.doesNotMatch(t.split('\n').find((l) => l.startsWith('3.'))!, /Cobrar/)
+  assert.match(t, /💵 Total a cobrar: \$ 660\.000/)
 })
 
 prueba('enlace del conductor: 64 caracteres al azar', () => {

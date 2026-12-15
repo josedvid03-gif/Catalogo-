@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { configurado, mensajeError, supabase } from '../lib/supabase'
-import { diaColombia, enlaceWhatsapp, fechaLarga, horaTexto } from '../lib/reglas'
+import { NOMBRE_METODO_SALDO, cop, diaColombia, enlaceWhatsapp, fechaLarga, horaTexto, saldoDe, type MetodoSaldo } from '../lib/reglas'
 import { distanciaKm, enlaceRutaMaps, enlacesParada, punto, queLleva, textoDistancia, type Parada } from '../lib/rutas'
 
 interface Entrega extends Parada {
@@ -75,6 +75,21 @@ export default function Conductor() {
   )
   const cuantas = (d: string) => (datos?.entregas ?? []).filter((e) => diaColombia(Date.parse(e.entrega)) === d).length
 
+  const cobrar = async (e: Entrega, metodo: MetodoSaldo | null) => {
+    setOcupado(e.id)
+    try {
+      const { data, error } = await supabase.rpc('conductor_cobrar', { p_token: token, p_pedido: e.id, p_metodo: metodo })
+      if (error) throw error
+      const r = data as { saldo_metodo: string | null; saldo_pagado_at: string | null }
+      setDatos((d) => d && { ...d, entregas: d.entregas.map((x) => (x.id === e.id ? { ...x, ...r } : x)) })
+    } catch (err) {
+      alert(mensajeError(err))
+      cargar()
+    } finally {
+      setOcupado(null)
+    }
+  }
+
   const marcar = async (e: Entrega, nuevo: 'en_camino' | 'entregado') => {
     setOcupado(e.id)
     try {
@@ -118,6 +133,11 @@ export default function Conductor() {
   const pendientes = lista.filter((e) => e.estado !== 'entregado')
   const ruta = enlaceRutaMaps(pendientes)
   const negocio = datos.negocio || 'La Económica'
+  const saldo = (e: Entrega) => (e.total == null ? 0 : saldoDe({ total: e.total, abono: e.abono }))
+  const porCobrar = lista.filter((e) => !e.saldo_pagado_at).reduce((s, e) => s + saldo(e), 0)
+  const cobrados = lista.filter((e) => e.saldo_pagado_at)
+  const efectivo = cobrados.filter((e) => e.saldo_metodo === 'efectivo').reduce((s, e) => s + saldo(e), 0)
+  const otros = cobrados.filter((e) => e.saldo_metodo !== 'efectivo').reduce((s, e) => s + saldo(e), 0)
 
   return (
     <Marco>
@@ -143,6 +163,21 @@ export default function Conductor() {
           <p className="sutil centro">
             {fechaLarga(Date.parse(lista[0].entrega))} · {pendientes.length === 0 ? '¡Todas entregadas! 🎉' : `${pendientes.length} por entregar`}
           </p>
+          {(porCobrar > 0 || cobrados.length > 0) && (
+            <div className="tarjeta caja-cobros">
+              {porCobrar > 0 && (
+                <p>
+                  💵 Por cobrar: <strong>{cop(porCobrar)}</strong>
+                </p>
+              )}
+              {efectivo > 0 && (
+                <p>
+                  Efectivo en tu bolsillo: <strong>{cop(efectivo)}</strong> <span className="sutil">(entrégalo en la lechonería)</span>
+                </p>
+              )}
+              {otros > 0 && <p className="sutil">Pagado por Nequi o transferencia: {cop(otros)}</p>}
+            </div>
+          )}
           {ruta && (
             <a className="btn btn-mapa btn-bloque" href={ruta} target="_blank" rel="noreferrer">
               🗺️ Ver la ruta completa en Google Maps
@@ -156,6 +191,9 @@ export default function Conductor() {
               const nombre = e.cliente_nombre.split(' ')[0]
               const hecha = e.estado === 'entregado'
               const puedeDeshacer = hecha && e.entregado_at && Date.parse(e.entregado_at) > ahora - DESHACER_MIN * 60_000
+              const s = saldo(e)
+              const falta = s > 0 && !e.saldo_pagado_at
+              const puedeDeshacerCobro = e.saldo_pagado_at && Date.parse(e.saldo_pagado_at) > ahora - DESHACER_MIN * 60_000
               return (
                 <li key={e.id} className={`tarjeta entrega-c estado-${e.estado}`}>
                   <div className="entrega-cabeza">
@@ -183,6 +221,36 @@ export default function Conductor() {
                   {e.estado === 'nuevo' && (
                     <p className="caja-error">⚠️ Este pedido aún no tiene el pago confirmado. Llama a la lechonería antes de entregarlo.</p>
                   )}
+                  {s > 0 &&
+                    (e.saldo_pagado_at ? (
+                      <div className="cobro-c cobrado">
+                        <span>
+                          ✓ Cobrado {cop(s)}
+                          {e.saldo_metodo ? ` en ${NOMBRE_METODO_SALDO[e.saldo_metodo as MetodoSaldo] ?? e.saldo_metodo}` : ''}
+                        </span>
+                        {puedeDeshacerCobro && !hecha && (
+                          <button className="btn-enlace" onClick={() => cobrar(e, null)} disabled={ocupado === e.id}>
+                            Deshacer
+                          </button>
+                        )}
+                      </div>
+                    ) : e.estado === 'en_camino' ? (
+                      <div className="cobro-c">
+                        <p className="cobro-c-titulo">
+                          💵 Cobra <strong>{cop(s)}</strong>
+                        </p>
+                        <p className="sutil">¿Cómo te pagó?</p>
+                        <div className="cobro-c-botones">
+                          {(['efectivo', 'nequi', 'transferencia'] as const).map((m) => (
+                            <button key={m} className="btn btn-secundario" disabled={ocupado === e.id} onClick={() => cobrar(e, m)}>
+                              {m === 'efectivo' ? '💵 Efectivo' : m === 'nequi' ? '📱 Nequi' : '🏦 Transf.'}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      !hecha && <p className="cobro-aviso">💵 Al entregar cobras {cop(s)}</p>
+                    ))}
                   {!hecha && (
                     <div className="entrega-botones">
                       <a className="btn btn-mapa" href={maps} target="_blank" rel="noreferrer">
@@ -214,13 +282,16 @@ export default function Conductor() {
                       )}
                     </div>
                   ) : e.estado === 'en_camino' ? (
-                    <button
-                      className="btn btn-whatsapp btn-bloque"
-                      disabled={ocupado === e.id}
-                      onClick={() => confirm(`¿Entregaste la lechona N.° ${e.numero} a ${nombre}?`) && marcar(e, 'entregado')}
-                    >
-                      {ocupado === e.id ? 'Guardando…' : '✓ Entregado'}
-                    </button>
+                    <>
+                      <button
+                        className="btn btn-whatsapp btn-bloque"
+                        disabled={ocupado === e.id || falta}
+                        onClick={() => confirm(`¿Entregaste la lechona N.° ${e.numero} a ${nombre}?`) && marcar(e, 'entregado')}
+                      >
+                        {ocupado === e.id ? 'Guardando…' : '✓ Entregado'}
+                      </button>
+                      {falta && <p className="campo-ayuda centro">Primero anota cómo te pagó el saldo.</p>}
+                    </>
                   ) : (
                     <button
                       className="btn btn-primario btn-bloque"

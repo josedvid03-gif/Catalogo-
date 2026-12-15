@@ -2,7 +2,7 @@
  * Rutas de entrega: orden sugerido de las paradas, distancias y enlaces de
  * Google Maps y WhatsApp. Sin dependencias, para probarlo solo (npm test).
  */
-import { horaTexto } from './reglas.ts'
+import { cop, horaTexto, saldoPendiente } from './reglas.ts'
 import { enlaceMaps, enlaceMapsTexto, enlaceWaze, enlaceWazeTexto, type Punto } from './ubicacion.ts'
 
 export interface Parada {
@@ -21,6 +21,16 @@ export interface Parada {
   lng: number | null
   estado: string
   orden_ruta: number | null
+  /** Para saber cuánto cobrar al entregar (sin el dato: nada). */
+  total?: number
+  abono?: number | null
+  saldo_metodo?: string | null
+  saldo_pagado_at?: string | null
+}
+
+/** Lo que el conductor cobra en esta parada (0 si ya está pagado). */
+export function porCobrar(p: Pick<Parada, 'total' | 'abono' | 'saldo_pagado_at'>): number {
+  return p.total == null ? 0 : saldoPendiente({ total: p.total, abono: p.abono, saldo_pagado_at: p.saldo_pagado_at })
 }
 
 export function punto(p: Pick<Parada, 'lat' | 'lng'>): Punto | null {
@@ -122,8 +132,12 @@ export function textoRuta(conductor: string, fecha: string, paradas: Parada[], e
     '',
     ...paradas.map((p, i) => {
       const lata = p.lata_precio > 0 ? ` + ${p.lata_nombre ?? 'Finca lata'}` : ''
-      return `${i + 1}. ${horaTexto(Date.parse(p.entrega))} · Lechona ${p.personas} personas${lata} · ${[p.direccion, p.barrio].filter(Boolean).join(', ')} · ${p.cliente_nombre.split(' ')[0]} (N.° ${p.numero})`
+      const cobro = porCobrar(p) > 0 ? ` · 💵 Cobrar ${cop(porCobrar(p))}` : ''
+      return `${i + 1}. ${horaTexto(Date.parse(p.entrega))} · Lechona ${p.personas} personas${lata} · ${[p.direccion, p.barrio].filter(Boolean).join(', ')} · ${p.cliente_nombre.split(' ')[0]} (N.° ${p.numero})${cobro}`
     }),
+    ...(paradas.some((p) => porCobrar(p) > 0)
+      ? ['', `💵 Total a cobrar: ${cop(paradas.reduce((s, p) => s + porCobrar(p), 0))} (efectivo o Nequi). Anota cada cobro en tu enlace.`]
+      : []),
     '',
     `Abre tus entregas aquí (Maps, Waze, llamar al cliente y marcar entregado):`,
     enlace,

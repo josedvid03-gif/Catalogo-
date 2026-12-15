@@ -3,7 +3,7 @@
  * para Excel. Cuenta por el DÍA DE ENTREGA (cuando se vende la lechona).
  * Sin dependencias, para probarlo solo (npm test).
  */
-import { diaColombia } from './reglas.ts'
+import { diaColombia, saldoDe } from './reglas.ts'
 
 export type TipoPeriodo = 'semana' | 'mes' | 'anio'
 
@@ -30,6 +30,10 @@ export interface PedidoVenta {
   envio: number
   total: number
   metodo_pago: 'nequi' | 'transferencia'
+  /** Lo que pagó al pedir; sin el dato, pagó todo. */
+  abono?: number | null
+  saldo_metodo?: 'efectivo' | 'nequi' | 'transferencia' | null
+  saldo_pagado_at?: string | null
   estado: 'nuevo' | 'confirmado' | 'preparando' | 'en_camino' | 'entregado' | 'cancelado'
 }
 
@@ -105,6 +109,10 @@ export interface Resumen {
   latas: Suma
   porConfirmar: Suma
   cancelados: Suma
+  /** Saldos de pedidos vendidos que todavía no se cobran. */
+  porCobrar: Suma
+  /** Saldos cobrados en efectivo (plata que traen los conductores). */
+  efectivo: Suma
   porTamano: (Suma & { personas: number })[]
   metodos: Record<PedidoVenta['metodo_pago'], Suma>
   barrios: { barrio: string; n: number }[]
@@ -157,12 +165,19 @@ export function resumenVentas(pedidos: PedidoVenta[], r: Rango): Resumen {
     envios: vendidos.reduce((s, p) => s + p.envio, 0),
     latas: { n: latas.length, total: latas.reduce((s, p) => s + p.lata_precio, 0) },
     porConfirmar: suma(dentro.filter((p) => p.estado === 'nuevo')),
+    porCobrar: sumaSaldos(vendidos.filter((p) => !p.saldo_pagado_at)),
+    efectivo: sumaSaldos(vendidos.filter((p) => p.saldo_pagado_at && p.saldo_metodo === 'efectivo')),
     cancelados: suma(dentro.filter((p) => p.estado === 'cancelado')),
     porTamano: [...tamanos].map(([personas, s]) => ({ personas, ...s })).sort((a, b) => a.personas - b.personas),
     metodos,
     barrios: [...barrios.values()].sort((a, b) => b.n - a.n || a.barrio.localeCompare(b.barrio, 'es')).slice(0, 5),
     barras: barras(vendidos, r),
   }
+}
+
+function sumaSaldos(ps: PedidoVenta[]): Suma {
+  const con = ps.filter((p) => saldoDe(p) > 0)
+  return { n: con.length, total: con.reduce((s, p) => s + saldoDe(p), 0) }
 }
 
 function barras(vendidos: PedidoVenta[], r: Rango): Barra[] {
@@ -232,7 +247,7 @@ export function csvVentas(pedidos: PedidoVenta[]): string {
     return `${d} ${h}`
   }
   const filas = [
-    ['Número', 'Pedido hecho', 'Entrega', 'Cliente', 'Celular', 'Barrio', 'Personas', 'Lechona', 'Finca lata', 'Envío', 'Total', 'Pago', 'Estado'],
+    ['Número', 'Pedido hecho', 'Entrega', 'Cliente', 'Celular', 'Barrio', 'Personas', 'Lechona', 'Finca lata', 'Envío', 'Total', 'Abono', 'Saldo', 'Pago', 'Saldo cobrado', 'Estado'],
     ...[...pedidos]
       .sort((a, b) => a.entrega.localeCompare(b.entrega) || a.numero - b.numero)
       .map((p) => [
@@ -247,7 +262,10 @@ export function csvVentas(pedidos: PedidoVenta[]): string {
         p.lata_precio,
         p.envio,
         p.total,
+        p.abono ?? p.total,
+        saldoDe(p),
         p.metodo_pago === 'nequi' ? 'Nequi' : 'Transferencia',
+        saldoDe(p) === 0 ? '' : p.saldo_pagado_at ? `Sí (${p.saldo_metodo ?? ''})` : 'No',
         NOMBRE_ESTADO[p.estado],
       ]),
   ]

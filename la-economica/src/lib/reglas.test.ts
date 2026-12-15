@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {
   AJUSTES_BASE as A, TAMANOS_BASE, cop, cotizar, diasDeEntrega, entregaValida, primerDiaLibre, celularValido,
-  instanteColombia, diaColombia, horaTexto, fechaCorta,
+  instanteColombia, diaColombia, horaTexto, fechaCorta, valorAbono, pagoAhora, saldoDe, saldoPendiente,
 } from './reglas.ts'
 
 let n = 0
@@ -136,6 +136,20 @@ prueba('celular colombiano', () => {
   assert.equal(celularValido('300 123 4567'), true)
   assert.equal(celularValido('+57 300 123 4567'), true)
   assert.equal(celularValido('1234567'), false)
+})
+
+prueba('abono de $50.000 y saldo al recibir', () => {
+  assert.equal(A.abono, 50000)
+  const total = cotizar(t(50), A, 0).total // 410.000 + 30.000
+  assert.equal(valorAbono(total, A), 50000)
+  assert.equal(pagoAhora(total, A, 'abono'), 50000)
+  assert.equal(pagoAhora(total, A, 'total'), 440000)
+  assert.equal(valorAbono(40000, A), 40000, 'si el abono alcanza para todo, se paga todo')
+  assert.equal(valorAbono(total, { abono: 0 }), total, 'abono 0 = pago completo')
+  assert.equal(saldoDe({ total, abono: 50000 }), 390000)
+  assert.equal(saldoDe({ total }), 0, 'pedidos de antes del abono pagaron todo')
+  assert.equal(saldoPendiente({ total, abono: 50000, saldo_pagado_at: '2026-12-15T10:00:00Z' }), 0)
+  assert.equal(saldoPendiente({ total, abono: 50000, saldo_pagado_at: null }), 390000)
 })
 
 console.log(`\n${n} pruebas pasaron`)

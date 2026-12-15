@@ -74,6 +74,23 @@ los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, l
   deshacer). El panel lo ve en vivo y en Mensajes aparece el aviso para el cliente. Si el pago no está
   confirmado, no puede despacharlo.
 
+**Abono para separar el pedido**: el cliente separa su lechona con un **abono** (de fábrica $50.000; se cambia en
+Ajustes → "Abono para separar el pedido", 0 = se paga todo antes) o, si quiere, paga todo. El resto se paga
+**al recibir**, en efectivo o por Nequi. Así aparece en todas partes:
+
+- **Cliente**: la cotización dice cuánto es el abono y el saldo; en el pago elige *Abono* o *Todo*; la
+  confirmación, el PDF, el WhatsApp y la página de seguimiento muestran el saldo por pagar.
+- **Mensajes**: *confirmado* dice "Confirmamos tu abono… el saldo de $X lo pagas al recibir"; el
+  recordatorio y *en camino* recuerdan tener listo el saldo.
+- **Conductor**: cada entrega dice cuánto cobrar. Al llegar anota cómo le pagaron (efectivo, Nequi o
+  transferencia) y solo entonces puede marcar *Entregado*. Arriba ve cuánto le falta cobrar y cuánto
+  efectivo trae para entregar en la lechonería. La ruta que se le manda por WhatsApp dice cuánto cobrar en
+  cada parada y en total.
+- **Panel**: cada pedido dice "saldo por cobrar" o "cobrado en efectivo/Nequi"; se puede marcar a mano (por
+  ejemplo si el cliente transfirió directo) y deshacer. Rutas muestra cuánto cobra cada conductor.
+- **Ventas**: suma el valor total de los pedidos confirmados y muestra aparte los saldos por cobrar y lo
+  cobrado en efectivo. El archivo de Excel trae abono, saldo y si ya se cobró.
+
 **Aviso de pedido nuevo (todo el panel)**: cuando entra un pedido suena una campanita, vibra (Android), sale
 un aviso arriba con el número, el cliente, el tamaño y la entrega, y la pestaña del navegador dice
 "(1) Pedido nuevo". El aviso se quita con **Ya lo vi** o solo, cuando alguien del equipo le cambia el estado.
@@ -98,6 +115,8 @@ Seguridad: los precios, el envío, la Finca lata, la hora mínima, el cupo y los
 el cliente solo puede subir; solo el equipo los ve. El conductor solo ve, con su enlace, sus propias entregas
 de hoy y mañana, y solo puede marcarlas en camino o entregadas (`conductor_entregas`, `conductor_marcar`).
 El cliente, con el código de su pedido, solo ve el estado de ese pedido (`seguimiento`), sin su celular ni el comprobante.
+El abono también lo calcula el servidor: el cliente no puede escoger un abono menor. El conductor solo anota el cobro
+de sus entregas confirmadas (`conductor_cobrar`) y puede deshacerlo en los primeros 15 minutos.
 
 Stack: React 19 + TypeScript + Vite, Supabase (base de datos, archivos y tiempo real) y Vercel.
 
@@ -174,5 +193,7 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
   completo; agrega los conductores y las columnas de ruta sin borrar nada.
 - ~~**Fase 4 · Aviso, seguimiento y ventas**~~: lista (ver arriba). También hay que volver a correr
   `supabase/schema.sql`: le da su código de seguimiento a cada pedido, también a los que ya existían.
+- ~~**Fase 5 · Abono**~~: lista (ver arriba). Vuelve a correr `supabase/schema.sql`: los pedidos que ya
+  existían quedan como pagados completos.
 - Más adelante: avisos con el celular bloqueado (notificaciones push) y mensajes automáticos con la API de
   WhatsApp de Meta.

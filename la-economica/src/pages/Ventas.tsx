@@ -16,7 +16,7 @@ import {
 } from '../lib/ventas'
 
 const COLUMNAS =
-  'numero, created_at, entrega, cliente_nombre, cliente_celular, barrio, personas, precio_lechona, lata_nombre, lata_precio, envio, total, metodo_pago, estado'
+  'numero, created_at, entrega, cliente_nombre, cliente_celular, barrio, personas, precio_lechona, lata_nombre, lata_precio, envio, total, abono, saldo_metodo, saldo_pagado_at, metodo_pago, estado'
 
 const FRENTE_A: Record<TipoPeriodo, string> = { semana: 'frente a la semana anterior', mes: 'frente al mes anterior', anio: 'frente al año anterior' }
 const SIN_ANTES: Record<TipoPeriodo, string> = { semana: 'la semana anterior', mes: 'el mes anterior', anio: 'el año anterior' }
@@ -117,7 +117,7 @@ export function Ventas() {
       ) : (
         <>
           <div className="tarjeta venta-principal">
-            <span className="venta-etiqueta">Vendido (pagos confirmados)</span>
+            <span className="venta-etiqueta">Vendido (abono o pago confirmado)</span>
             <strong className="venta-cifra">{cop(r.ventas)}</strong>
             <Comparacion actual={r.ventas} anterior={antes.ventas} tipo={rango.tipo} />
             <div className="venta-datos">
@@ -136,6 +136,22 @@ export function Ventas() {
                 <span>Envíos cobrados</span>
                 <span>{cop(r.envios)}</span>
               </li>
+              {r.porCobrar.n > 0 && (
+                <li className="pendiente">
+                  <span>Saldos por cobrar al entregar</span>
+                  <span>
+                    {r.porCobrar.n} · {cop(r.porCobrar.total)}
+                  </span>
+                </li>
+              )}
+              {r.efectivo.n > 0 && (
+                <li>
+                  <span>Saldos cobrados en efectivo</span>
+                  <span>
+                    {r.efectivo.n} · {cop(r.efectivo.total)}
+                  </span>
+                </li>
+              )}
               {r.porConfirmar.n > 0 && (
                 <li className="pendiente">
                   <span>Pago sin confirmar (no cuenta)</span>
@@ -198,7 +214,7 @@ export function Ventas() {
 
           {r.lechonas > 0 && (
             <div className="tarjeta">
-              <h3>Cómo pagaron</h3>
+              <h3>Cómo pagaron al pedir</h3>
               <ul className="venta-lineas">
                 {(['nequi', 'transferencia'] as const).map((m) => (
                   <li key={m}>
@@ -231,8 +247,8 @@ export function Ventas() {
             ⬇ Descargar para Excel
           </button>
           <p className="campo-ayuda">
-            Cuenta por el <strong>día de entrega</strong>. Solo suman los pedidos con pago confirmado (en preparación, en camino o
-            entregados también). El archivo trae todos los pedidos del periodo, con su estado.
+            Cuenta por el <strong>día de entrega</strong>. Suma el valor total de los pedidos con el abono o el pago confirmado (en
+            preparación, en camino o entregados también), aunque el saldo se cobre al entregar. El archivo trae todos los pedidos del periodo, con su estado.
           </p>
         </>
       )}

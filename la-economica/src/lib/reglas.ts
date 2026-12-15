@@ -25,6 +25,8 @@ export interface Ajustes {
   lata_desde: number
   /** Máximo de lechonas por día de entrega (0 = sin límite). */
   cupo_diario: number
+  /** Abono para separar el pedido; el resto se paga al recibir (0 = se paga todo antes). */
+  abono: number
   nequi_numero: string | null
   nequi_titular: string | null
   nequi_qr: string | null
@@ -65,6 +67,7 @@ export const AJUSTES_BASE: Ajustes = {
   lata_precio: 30_000,
   lata_desde: 70,
   cupo_diario: 0,
+  abono: 50_000,
   nequi_numero: null,
   nequi_titular: null,
   nequi_qr: null,
@@ -114,6 +117,42 @@ export function cotizar(t: Tamano, a: Ajustes, ahora: number): Cotizacion {
     total: lineas.reduce((s, l) => s + l.valor, 0),
     vigenteHasta: ahora + a.vigencia_dias * 86_400_000,
   }
+}
+
+// ---------------------------------------------------------------------------
+//  Abono y saldo: el pedido se separa con el abono y el resto se paga al recibir
+// ---------------------------------------------------------------------------
+
+/** Qué paga el cliente al pedir: solo el abono o todo. */
+export type Pago = 'abono' | 'total'
+
+/** Cómo se pagó el saldo al recibir. */
+export type MetodoSaldo = 'efectivo' | 'nequi' | 'transferencia'
+
+export const NOMBRE_METODO_SALDO: Record<MetodoSaldo, string> = {
+  efectivo: 'efectivo',
+  nequi: 'Nequi',
+  transferencia: 'transferencia',
+}
+
+/** El abono que separa el pedido. Si no hay abono o alcanza para todo, es el total. */
+export function valorAbono(total: number, a: Pick<Ajustes, 'abono'>): number {
+  return a.abono > 0 && a.abono < total ? a.abono : total
+}
+
+/** Lo que el cliente paga ahora, según lo que eligió. */
+export function pagoAhora(total: number, a: Pick<Ajustes, 'abono'>, pago: Pago): number {
+  return pago === 'total' ? total : valorAbono(total, a)
+}
+
+/** Saldo del pedido (lo que falta después del abono). Los pedidos de antes del abono no traen el dato: pagaron todo. */
+export function saldoDe(p: { total: number; abono?: number | null }): number {
+  return Math.max(0, p.total - (p.abono ?? p.total))
+}
+
+/** Saldo que todavía falta cobrar (0 si ya se cobró o si pagó todo). */
+export function saldoPendiente(p: { total: number; abono?: number | null; saldo_pagado_at?: string | null }): number {
+  return p.saldo_pagado_at ? 0 : saldoDe(p)
 }
 
 // ---------------------------------------------------------------------------

@@ -15,6 +15,9 @@ export interface DatosSeguimiento {
   personas: number
   lata_nombre: string | null
   total: number
+  /** Lo que pagó al pedir (sin el dato: todo). */
+  abono?: number
+  saldo_pagado?: boolean
   direccion: string
   barrio: string | null
   nombre: string

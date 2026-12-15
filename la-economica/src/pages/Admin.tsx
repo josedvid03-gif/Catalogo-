@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { configurado, mensajeError, supabase, urlPublica } from '../lib/supabase'
-import { AJUSTES_BASE, cop, enlaceWhatsapp, fechaHoraLarga, diaColombia, instanteColombia, type Ajustes, type Tamano } from '../lib/reglas'
+import {
+  AJUSTES_BASE, NOMBRE_METODO_SALDO, cop, enlaceWhatsapp, fechaHoraLarga, diaColombia, instanteColombia, saldoDe,
+  type Ajustes, type MetodoSaldo, type Tamano,
+} from '../lib/reglas'
 import { Campo, Copiar } from '../components/Comunes'
 import { enlaceMaps, enlaceMapsTexto, enlaceWaze, enlaceWazeTexto } from '../lib/ubicacion'
 import { avisosPendientes, NOMBRE_AVISO, type Aviso, type AvisoEnviado, type PedidoAviso } from '../lib/avisos'
@@ -43,6 +46,9 @@ interface PedidoFila {
   comprobante: string | null
   estado: Estado
   codigo?: string | null
+  abono?: number | null
+  saldo_metodo?: MetodoSaldo | null
+  saldo_pagado_at?: string | null
 }
 
 export default function Admin() {
@@ -239,6 +245,17 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
     avisos.recargar()
   }
 
+  const cambiarCobro = async (p: PedidoFila, metodo: MetodoSaldo | null) => {
+    const cambio = { saldo_metodo: metodo, saldo_pagado_at: metodo ? new Date().toISOString() : null }
+    setPedidos((ps) => ps?.map((x) => (x.id === p.id ? { ...x, ...cambio } : x)) ?? null)
+    const { error } = await supabase.from('pedidos').update(cambio).eq('id', p.id)
+    if (error) {
+      setError(mensajeError(error))
+      cargar()
+    }
+    avisos.recargar()
+  }
+
   return (
     <section className="admin-seccion">
       <div className="filtros">
@@ -276,6 +293,7 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
                   {p.lata_precio > 0 && ` + ${p.lata_nombre} ${cop(p.lata_precio)}`} + envío {cop(p.envio)})
                 </span>
               </p>
+              <Cobro p={p} cambiar={(m) => cambiarCobro(p, m)} />
               <p>
                 📍 {[p.direccion, p.barrio].filter(Boolean).join(', ')}
                 {p.indicaciones && <span className="sutil"> · {p.indicaciones}</span>}
@@ -323,6 +341,36 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
         </ul>
       )}
     </section>
+  )
+}
+
+/** Abono y saldo del pedido: cuánto falta cobrar al entregar y cómo se cobró. */
+function Cobro({ p, cambiar }: { p: PedidoFila; cambiar: (m: MetodoSaldo | null) => void }) {
+  const saldo = saldoDe(p)
+  if (saldo === 0) return <p className="cobro cobro-listo">💳 Pagó todo al pedir</p>
+  if (p.saldo_pagado_at) {
+    return (
+      <p className="cobro cobro-listo">
+        ✓ Saldo de {cop(saldo)} cobrado
+        {p.saldo_metodo ? ` en ${NOMBRE_METODO_SALDO[p.saldo_metodo]}` : ''} · {horaCorta(p.saldo_pagado_at)}{' '}
+        <button className="btn-enlace" onClick={() => cambiar(null)}>
+          Deshacer
+        </button>
+      </p>
+    )
+  }
+  return (
+    <div className="cobro cobro-pendiente">
+      <span>
+        💵 Abono {cop(p.abono ?? 0)} · <strong>saldo por cobrar {cop(saldo)}</strong>
+      </span>
+      <select value="" onChange={(e) => e.target.value && cambiar(e.target.value as MetodoSaldo)} aria-label="Marcar saldo cobrado">
+        <option value="">Marcar saldo cobrado…</option>
+        <option value="efectivo">Cobrado en efectivo</option>
+        <option value="nequi">Pagó por Nequi</option>
+        <option value="transferencia">Pagó por transferencia</option>
+      </select>
+    </div>
   )
 }
 
@@ -533,7 +581,8 @@ type Texto = keyof Pick<
 >
 type Numero = keyof Pick<
   Ajustes,
-  'envio' | 'anticipacion_horas' | 'hora_desde' | 'hora_hasta' | 'intervalo_min' | 'dias_adelante' | 'vigencia_dias' | 'lata_precio' | 'lata_desde' | 'cupo_diario'
+  | 'envio' | 'anticipacion_horas' | 'hora_desde' | 'hora_hasta' | 'intervalo_min' | 'dias_adelante' | 'vigencia_dias'
+  | 'lata_precio' | 'lata_desde' | 'cupo_diario' | 'abono'
 >
 
 interface TamanoFila extends Tamano {
@@ -605,6 +654,7 @@ function AjustesForm() {
           intervalo_min: a.intervalo_min,
           dias_adelante: a.dias_adelante,
           cupo_diario: a.cupo_diario,
+          abono: a.abono,
           vigencia_dias: a.vigencia_dias,
           incluye: a.incluye.trim(),
           lata_nombre: a.lata_nombre.trim() || 'Finca lata',
@@ -640,6 +690,13 @@ function AjustesForm() {
         <h3>Pedidos y envío</h3>
         {txt('whatsapp', 'WhatsApp que recibe los pedidos', 'Ej. 300 123 4567')}
         {num('envio', 'Envío en Bogotá ($)', `Hoy: ${cop(a.envio)}`)}
+        {num(
+          'abono',
+          'Abono para separar el pedido ($)',
+          a.abono > 0
+            ? `El cliente paga ${cop(a.abono)} (o todo, si quiere) y el resto al recibir. 0 = se paga todo antes.`
+            : 'Hoy: el cliente paga todo al pedir. Escribe el valor del abono para separar con abono.',
+        )}
         {num('vigencia_dias', 'Días de vigencia de la cotización')}
         {txt('incluye', 'Qué incluye la lechona')}
       </div>

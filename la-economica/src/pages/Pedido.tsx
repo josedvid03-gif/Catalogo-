@@ -1,7 +1,7 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   celularValido, cop, cotizar, diasDeEntrega, enlaceWhatsapp, entregaValida, fechaCorta, fechaHoraLarga, primerDiaLibre,
-  soloDigitos, type Cotizacion, type Tamano,
+  soloDigitos, valorAbono, pagoAhora, saldoDe, type Cotizacion, type Pago, type Tamano,
 } from '../lib/reglas'
 import {
   cargarInfoPublica, configurado, crearPedido, mensajeError, subirComprobante, urlPublica,
@@ -29,6 +29,8 @@ interface Borrador {
   lng: number | null
   entrega: string | null
   metodo: Metodo | null
+  /** Pagar solo el abono (el resto al recibir) o todo. */
+  pago: Pago
 }
 
 interface Confirmado {
@@ -48,6 +50,7 @@ const VACIO: Borrador = {
   lng: null,
   entrega: null,
   metodo: null,
+  pago: 'abono',
 }
 
 const CLAVE_BORRADOR = 'la-economica:borrador'
@@ -224,6 +227,7 @@ function Pasos({ actual, irA }: { actual: 1 | 2 | 3; irA: (p: 1 | 2 | 3) => void
 
 function Barra({
   total,
+  etiqueta = 'Total',
   texto,
   onClick,
   deshabilitado,
@@ -231,6 +235,7 @@ function Barra({
   ocupado,
 }: {
   total: number | null
+  etiqueta?: string
   texto: string
   onClick: () => void
   deshabilitado?: boolean
@@ -240,7 +245,7 @@ function Barra({
   return (
     <div className="barra">
       <div className="barra-total">
-        <span>Total</span>
+        <span>{etiqueta}</span>
         <strong>{total != null ? cop(total) : '—'}</strong>
       </div>
       <button
@@ -259,6 +264,7 @@ function Barra({
 
 function ResumenCotizacion({ cot, info, b, compacto }: { cot: Cotizacion; info: InfoPublica; b?: Borrador; compacto?: boolean }) {
   const [creando, setCreando] = useState(false)
+  const abono = valorAbono(cot.total, info.ajustes)
   return (
     <section className="tarjeta resumen" aria-label="Cotización">
       <h3>Tu cotización</h3>
@@ -277,6 +283,12 @@ function ResumenCotizacion({ cot, info, b, compacto }: { cot: Cotizacion; info: 
         <span>Total</span>
         <strong>{cop(cot.total)}</strong>
       </div>
+      {abono < cot.total && (
+        <p className="abono-nota">
+          Separas tu pedido con un abono de <strong>{cop(abono)}</strong>. El resto, <strong>{cop(cot.total - abono)}</strong>, lo
+          pagas al recibir.
+        </p>
+      )}
       <p className="vigencia">
         Cotización vigente {info.ajustes.vigencia_dias} días: hasta el <strong>{fechaCorta(cot.vigenteHasta)}</strong>
       </p>
@@ -294,6 +306,7 @@ function ResumenCotizacion({ cot, info, b, compacto }: { cot: Cotizacion; info: 
               vigenteHasta: cot.vigenteHasta,
               lineas: cot.lineas,
               total: cot.total,
+              abono,
               entrega: b?.entrega ? Date.parse(b.entrega) : null,
               cliente:
                 b && b.nombre && b.direccion
@@ -620,6 +633,10 @@ function PasoPago({
   const [error, setError] = useState<string | null>(null)
   const [intento, setIntento] = useState(false)
   const qr = urlPublica(a.nequi_qr)
+  const abono = valorAbono(cot.total, a)
+  const hayAbono = abono < cot.total
+  const pago: Pago = hayAbono ? b.pago : 'total'
+  const ahoraPaga = pagoAhora(cot.total, a, pago)
 
   useEffect(() => {
     if (!archivo || !archivo.type.startsWith('image/')) {
@@ -666,6 +683,7 @@ function PasoPago({
         entrega: b.entrega,
         metodo_pago: b.metodo,
         comprobante: ruta,
+        pago,
       })
       listo({ pedido, cliente, whatsapp: a.whatsapp })
     } catch (e) {
@@ -689,7 +707,16 @@ function PasoPago({
       <section className="intro">
         <h1>Paga y envía tu pedido</h1>
         <p>
-          Paga <strong>{cop(cot.total)}</strong> por Nequi o transferencia y sube el comprobante.
+          {hayAbono ? (
+            <>
+              Separa tu lechona con un abono de <strong>{cop(abono)}</strong> (o paga todo) por Nequi o transferencia y sube el
+              comprobante.
+            </>
+          ) : (
+            <>
+              Paga <strong>{cop(cot.total)}</strong> por Nequi o transferencia y sube el comprobante.
+            </>
+          )}
         </p>
       </section>
 
@@ -705,8 +732,38 @@ function PasoPago({
         </button>
       </section>
 
+      {hayAbono && (
+        <section className="tarjeta">
+          <h3>1. ¿Cuánto pagas ahora?</h3>
+          <div className="metodos opciones-pago" role="radiogroup" aria-label="Cuánto pagas ahora">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={pago === 'abono'}
+              className={`metodo${pago === 'abono' ? ' sel' : ''}`}
+              onClick={() => cambiar({ pago: 'abono' })}
+            >
+              <span className="opcion-titulo">Abono</span>
+              <strong className="opcion-valor">{cop(abono)}</strong>
+              <span className="opcion-nota">El resto ({cop(cot.total - abono)}) al recibir</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={pago === 'total'}
+              className={`metodo${pago === 'total' ? ' sel' : ''}`}
+              onClick={() => cambiar({ pago: 'total' })}
+            >
+              <span className="opcion-titulo">Todo</span>
+              <strong className="opcion-valor">{cop(cot.total)}</strong>
+              <span className="opcion-nota">No pagas nada al recibir</span>
+            </button>
+          </div>
+        </section>
+      )}
+
       <section className="tarjeta" id="zona-metodo">
-        <h3>1. ¿Cómo vas a pagar?</h3>
+        <h3>{hayAbono ? '2' : '1'}. ¿Cómo vas a pagar?</h3>
         <div className="metodos" role="radiogroup" aria-label="Método de pago">
           {(['nequi', 'transferencia'] as const).map((m) => (
             <button
@@ -775,15 +832,15 @@ function PasoPago({
 
         {b.metodo && !sinDatos && (
           <div className="dato valor">
-            <span>Valor a pagar</span>
-            <strong>{cop(cot.total)}</strong>
-            <Copiar texto={String(cot.total)} etiqueta="Copiar valor" />
+            <span>{pago === 'abono' && hayAbono ? 'Valor del abono' : 'Valor a pagar'}</span>
+            <strong>{cop(ahoraPaga)}</strong>
+            <Copiar texto={String(ahoraPaga)} etiqueta="Copiar valor" />
           </div>
         )}
       </section>
 
       <section className="tarjeta" id="zona-comprobante">
-        <h3>2. Sube el comprobante</h3>
+        <h3>{hayAbono ? '3' : '2'}. Sube el comprobante</h3>
         <label className={`subir${archivo ? ' con-archivo' : ''}${intento && !archivo ? ' con-error' : ''}`}>
           <input
             type="file"
@@ -820,7 +877,8 @@ function PasoPago({
       </p>
 
       <Barra
-        total={cot.total}
+        total={ahoraPaga}
+        etiqueta={hayAbono && pago === 'abono' ? 'Abono' : 'Total'}
         texto="Enviar pedido por WhatsApp"
         whatsapp
         ocupado={ocupado}
@@ -844,6 +902,8 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
     { concepto: 'Envío en Bogotá', valor: p.envio },
   ]
   const enlace = c.whatsapp && info ? enlaceWhatsapp(c.whatsapp, mensajePedido(p, c.cliente, info.ajustes)) : null
+  const saldo = saldoDe(p)
+  const pagado = p.abono ?? p.total
 
   return (
     <div className="confirmacion">
@@ -871,6 +931,21 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
           <span>Total</span>
           <strong>{cop(p.total)}</strong>
         </div>
+        {saldo > 0 && (
+          <ul className="lineas abono-lineas">
+            <li>
+              <span>Abono pagado</span>
+              <span>{cop(pagado)}</span>
+            </li>
+            <li className="saldo">
+              <span>
+                Saldo al recibir
+                <small>En efectivo o por Nequi, cuando te entreguemos la lechona</small>
+              </span>
+              <span>{cop(saldo)}</span>
+            </li>
+          </ul>
+        )}
         <dl className="detalle">
           <dt>Entrega</dt>
           <dd>{fechaHoraLarga(Date.parse(p.entrega))}</dd>
@@ -887,7 +962,10 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
             )}
           </dd>
           <dt>Pago</dt>
-          <dd>{c.cliente.metodo === 'nequi' ? 'Nequi' : 'Transferencia'} · comprobante recibido</dd>
+          <dd>
+            {c.cliente.metodo === 'nequi' ? 'Nequi' : 'Transferencia'} · {saldo > 0 ? 'abono' : 'pago completo'}, comprobante
+            recibido
+          </dd>
         </dl>
         <p className="vigencia">
           Cotización vigente hasta el <strong>{fechaCorta(Date.parse(p.vigente_hasta))}</strong>
@@ -923,6 +1001,8 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
                 vigenteHasta: Date.parse(p.vigente_hasta),
                 lineas,
                 total: p.total,
+                abono: pagado,
+                pagado: true,
                 entrega: Date.parse(p.entrega),
                 metodo: c.cliente.metodo,
                 cliente: c.cliente,

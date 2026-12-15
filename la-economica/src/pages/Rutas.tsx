@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { mensajeError, supabase } from '../lib/supabase'
-import { celularValido, diaColombia, enlaceWhatsapp, fechaLarga, horaTexto, instanteColombia } from '../lib/reglas'
+import { celularValido, cop, diaColombia, enlaceWhatsapp, fechaLarga, horaTexto, instanteColombia, saldoDe } from '../lib/reglas'
 import { NOMBRE_ESTADO, type EstadoPedido } from '../lib/cocina'
 import {
-  distanciaKm, enlaceRutaMaps, ordenarRuta, ordenSugerido, punto, queLleva, textoDistancia, textoRuta, tokenNuevo,
+  distanciaKm, enlaceRutaMaps, ordenarRuta, ordenSugerido, porCobrar, punto, queLleva, textoDistancia, textoRuta, tokenNuevo,
   type Parada,
 } from '../lib/rutas'
 import { Copiar } from '../components/Comunes'
 
 const DIA = 86_400_000
 const COLUMNAS =
-  'id, numero, entrega, personas, lata_nombre, lata_precio, cliente_nombre, cliente_celular, direccion, barrio, indicaciones, lat, lng, estado, orden_ruta, conductor_id'
+  'id, numero, entrega, personas, lata_nombre, lata_precio, cliente_nombre, cliente_celular, direccion, barrio, indicaciones, lat, lng, estado, orden_ruta, conductor_id, total, abono, saldo_metodo, saldo_pagado_at'
 
 interface Conductor {
   id: string
@@ -183,6 +183,8 @@ export function Rutas() {
         const pendientes = lista.filter((p) => p.estado !== 'entregado')
         const maps = enlaceRutaMaps(pendientes)
         const texto = textoRuta(c.nombre, titulo, lista, enlaceConductor(c.token), negocio)
+        const aCobrar = lista.reduce((s, p) => s + porCobrar(p), 0)
+        const cobrado = lista.filter((p) => p.saldo_pagado_at && p.total != null).reduce((s, p) => s + saldoDe({ total: p.total!, abono: p.abono }), 0)
         return (
           <div key={c.id} className="tarjeta ruta">
             <div className="cocina-titulo">
@@ -192,6 +194,16 @@ export function Rutas() {
                 {lista.length - pendientes.length > 0 && ` · ${lista.length - pendientes.length} entregada${lista.length - pendientes.length === 1 ? '' : 's'}`}
               </span>
             </div>
+            {(aCobrar > 0 || cobrado > 0) && (
+              <p className="ruta-cobro">
+                {aCobrar > 0 && (
+                  <span>
+                    💵 Por cobrar: <strong>{cop(aCobrar)}</strong>
+                  </span>
+                )}
+                {cobrado > 0 && <span className="sutil">✓ Ya cobró {cop(cobrado)}</span>}
+              </p>
+            )}
             <div className="ruta-acciones">
               <a className="btn btn-whatsapp" href={enlaceWhatsapp(c.celular, texto)} target="_blank" rel="noreferrer">
                 Enviar ruta
@@ -246,6 +258,7 @@ function ParadaAdmin({ p, n, distancia, children }: { p: ParadaFila; n?: number;
         <span>
           {queLleva(p)} · N.° {p.numero}
         </span>
+        {porCobrar(p) > 0 && <span className="parada-cobro">💵 Cobrar {cop(porCobrar(p))}</span>}
         <span className="sutil">
           📍 {[p.direccion, p.barrio].filter(Boolean).join(', ')}
           {!punto(p) && ' (sin punto en el mapa)'}

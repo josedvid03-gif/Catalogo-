@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { configurado, mensajeError, supabase } from '../lib/supabase'
-import { cop, enlaceWhatsapp, fechaHoraLarga, horaTexto } from '../lib/reglas'
+import { cop, enlaceWhatsapp, fechaHoraLarga, horaTexto, saldoDe } from '../lib/reglas'
 import { codigoValido, mensajeSeguimiento, pasosSeguimiento, type DatosSeguimiento } from '../lib/seguimiento'
 
 const ICONO: Record<DatosSeguimiento['estado'], string> = {
@@ -86,6 +86,7 @@ export default function Seguimiento() {
   const m = mensajeSeguimiento(datos)
   const pasos = pasosSeguimiento(datos.estado)
   const cancelado = datos.estado === 'cancelado'
+  const saldo = saldoDe(datos)
 
   return (
     <Marco>
@@ -128,6 +129,20 @@ export default function Seguimiento() {
           <dd>{[datos.direccion, datos.barrio].filter(Boolean).join(', ')}</dd>
           <dt>Total</dt>
           <dd>{cop(datos.total)}</dd>
+          {saldo > 0 && !cancelado && (
+            <>
+              <dt>Abono</dt>
+              <dd>{cop(datos.abono ?? 0)} pagado</dd>
+              <dt>Saldo</dt>
+              <dd>
+                {datos.saldo_pagado ? (
+                  <>{cop(saldo)} · pagado ✓</>
+                ) : (
+                  <strong>{cop(saldo)} al recibir (efectivo o Nequi)</strong>
+                )}
+              </dd>
+            </>
+          )}
         </dl>
       </section>
 

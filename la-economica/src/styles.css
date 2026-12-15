@@ -2608,3 +2608,167 @@ h3 {
   min-width: 1.5em;
   font-weight: 700;
 }
+
+/* ---------- Abono y saldo ---------- */
+
+.abono-nota {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--rosa-claro);
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.opciones-pago .metodo {
+  padding: 12px 8px;
+  text-align: center;
+}
+
+.opcion-titulo {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dorado-texto);
+}
+
+.opcion-valor {
+  font-size: 1.3rem;
+  color: var(--marron);
+  font-variant-numeric: tabular-nums;
+}
+
+.opcion-nota {
+  font-family: var(--letra);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--gris);
+  line-height: 1.3;
+}
+
+.abono-lineas {
+  margin-top: 10px;
+}
+
+.abono-lineas .saldo {
+  font-weight: 700;
+  color: var(--marron);
+}
+
+.abono-lineas .saldo small {
+  font-weight: 500;
+}
+
+/* Panel: cobro del saldo en cada pedido */
+.cobro {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.cobro-listo {
+  color: var(--verde);
+}
+
+.cobro-pendiente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #fff6e4;
+  border: 1px solid #ecd9ac;
+  text-align: left;
+}
+
+.cobro-pendiente select {
+  width: auto;
+  padding: 6px 8px;
+  font-size: 0.88rem;
+}
+
+/* Rutas */
+.ruta-cobro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 10px;
+}
+
+.parada-cobro {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff6e4;
+  border: 1px solid #ecd9ac;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--dorado-texto);
+}
+
+/* Conductor */
+.caja-cobros {
+  text-align: center;
+  background: #fff6e4;
+  border-color: #ecd9ac;
+}
+
+.caja-cobros p {
+  margin: 2px 0;
+}
+
+.cobro-c {
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff6e4;
+  border: 1.5px solid var(--dorado);
+  text-align: center;
+}
+
+.cobro-c p {
+  margin: 0 0 6px;
+}
+
+.cobro-c-titulo {
+  font-family: var(--letra-titulo);
+  font-size: 1.25rem;
+}
+
+.cobro-c-botones {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.cobro-c-botones .btn {
+  padding: 10px 4px;
+  font-size: 0.9rem;
+}
+
+.cobro-c.cobrado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #bfe3cd;
+  background: #effaf3;
+  color: var(--verde);
+  font-weight: 700;
+  text-align: left;
+}
+
+.cobro-aviso {
+  margin: 8px 0;
+  font-weight: 700;
+  color: var(--dorado-texto);
+}
+
+.abono-nota strong,
+.cobro strong,
+.intro strong {
+  white-space: nowrap;
+}

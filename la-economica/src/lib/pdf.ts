@@ -10,6 +10,10 @@ export interface DatosPdf {
   cliente?: { nombre: string; celular: string; direccion: string; barrio?: string; indicaciones?: string }
   entrega?: number | null
   metodo?: 'nequi' | 'transferencia' | null
+  /** Abono que separa el pedido (si es menor que el total, el resto se paga al recibir). */
+  abono?: number
+  /** true en el PDF del pedido ya hecho: el abono ya se pagó. */
+  pagado?: boolean
 }
 
 // jsPDF trae letras con tildes y ñ (WinAnsi); se cambian espacios raros por normales.
@@ -145,7 +149,22 @@ export async function descargarPdf(d: DatosPdf) {
   doc.setTextColor(...marron)
   texto('TOTAL', M + 4, y + 8.2)
   texto(cop(d.total), W - M - 4, y + 8.2, { align: 'right' })
-  y += 22
+  y += 12
+  if (d.abono != null && d.abono < d.total) {
+    doc.setFontSize(11)
+    doc.setTextColor(...tinta)
+    for (const [c, v] of [
+      [d.pagado ? 'Abono pagado' : 'Abono para separar el pedido', d.abono],
+      ['Saldo: se paga al recibir', d.total - d.abono],
+    ] as const) {
+      y += 7
+      doc.setFont('helvetica', c.startsWith('Saldo') ? 'bold' : 'normal')
+      texto(c, M + 4, y)
+      texto(cop(v), W - M - 4, y, { align: 'right' })
+    }
+    y += 3
+  }
+  y += 10
 
   // Cómo pagar
   const a = d.ajustes
@@ -178,6 +197,9 @@ export async function descargarPdf(d: DatosPdf) {
   doc.setTextColor(...gris)
   doc.setFontSize(9)
   const notas = [
+    ...(d.abono != null && d.abono < d.total
+      ? [`El pedido se separa con un abono de ${cop(d.abono)}. El saldo se paga al recibir, en efectivo o por Nequi.`]
+      : []),
     `Cada lechona se prepara con ${a.anticipacion_horas} horas de anticipación.`,
     `Envío a cualquier barrio de Bogotá: ${cop(a.envio)}.`,
     `Precios en pesos colombianos. Cotización válida hasta el ${fechaCorta(d.vigenteHasta)}.`,

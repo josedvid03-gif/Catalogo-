@@ -1,4 +1,4 @@
-import { cop, fechaCorta, fechaHoraLarga, type Ajustes } from './reglas'
+import { cop, fechaCorta, fechaHoraLarga, saldoDe, type Ajustes } from './reglas'
 import type { PedidoCreado } from './supabase'
 import { enlaceMaps, enlaceWaze } from './ubicacion'
 import { codigoValido, enlaceSeguimiento } from './seguimiento'
@@ -21,6 +21,7 @@ export function mensajePedido(p: PedidoCreado, c: DatosCliente, a: Ajustes, orig
     ...(p.lata_precio > 0 ? [`• ${p.lata_nombre || 'Finca lata'}: ${cop(p.lata_precio)}`] : []),
     `• Envío en Bogotá: ${cop(p.envio)}`,
     `*Total: ${cop(p.total)}*`,
+    ...(saldoDe(p) > 0 ? [`💵 Abono: ${cop(p.abono ?? p.total)} · *Saldo al recibir: ${cop(saldoDe(p))}*`] : []),
     `_${a.incluye}_`,
     '',
     `📅 *Entrega:* ${fechaHoraLarga(Date.parse(p.entrega))}`,
@@ -31,7 +32,7 @@ export function mensajePedido(p: PedidoCreado, c: DatosCliente, a: Ajustes, orig
       : []),
     `👤 ${c.nombre} · ${c.celular}`,
     '',
-    `💳 Pagué por *${c.metodo === 'nequi' ? 'Nequi' : 'transferencia'}* y subí el comprobante en la página.`,
+    `💳 Pagué ${saldoDe(p) > 0 ? 'el abono' : 'el total'} por *${c.metodo === 'nequi' ? 'Nequi' : 'transferencia'}* y subí el comprobante en la página.`,
     `Cotización vigente hasta el ${fechaCorta(Date.parse(p.vigente_hasta))}.`,
     ...(codigoValido(p.codigo) && origen ? ['', `🔎 Cómo va mi pedido: ${enlaceSeguimiento(p.codigo, origen)}`] : []),
   ]

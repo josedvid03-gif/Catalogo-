@@ -57,6 +57,8 @@ create table if not exists public.ajustes (
 insert into public.ajustes (id) values (1) on conflict (id) do nothing;
 -- Fase 2: máximo de lechonas por día de entrega (0 = sin límite).
 alter table public.ajustes add column if not exists cupo_diario integer not null default 0 check (cupo_diario between 0 and 500);
+-- Fase 5: abono para separar el pedido; el resto se paga al recibir (0 = se paga todo antes).
+alter table public.ajustes add column if not exists abono integer not null default 50000 check (abono >= 0);
 
 -- Días en que no se hacen entregas (festivos, descanso…). El equipo los cierra desde el calendario.
 create table if not exists public.dias_cerrados (
@@ -115,6 +117,14 @@ create index if not exists pedidos_celular_idx on public.pedidos(cliente_celular
 -- Los pedidos que ya existían reciben cada uno su propio código al azar.
 alter table public.pedidos add column if not exists codigo text
   not null default replace(gen_random_uuid()::text, '-', '') unique;
+-- Fase 5: lo que el cliente pagó al pedir (abono o todo) y el cobro del saldo al entregar.
+-- Los pedidos de antes del abono pagaron todo: su abono es el total.
+alter table public.pedidos add column if not exists abono integer;
+update public.pedidos set abono = total where abono is null;
+alter table public.pedidos alter column abono set not null;
+alter table public.pedidos add column if not exists saldo_metodo text
+  check (saldo_metodo in ('efectivo', 'nequi', 'transferencia'));
+alter table public.pedidos add column if not exists saldo_pagado_at timestamptz;
 
 -- ---------------------------------------------------------------------
 --  Mensajes de WhatsApp a clientes que el administrador ya envió (o decidió
@@ -213,7 +223,7 @@ as $$
     'bloqueos', coalesce((select json_object_agg(dia::text, motivo) from bloqueos), '{}'::json),
     'ajustes', (
       select json_build_object(
-        'nombre_negocio', nombre_negocio, 'whatsapp', whatsapp, 'envio', envio,
+        'nombre_negocio', nombre_negocio, 'whatsapp', whatsapp, 'envio', envio, 'abono', abono,
         'anticipacion_horas', anticipacion_horas, 'hora_desde', hora_desde, 'hora_hasta', hora_hasta,
         'intervalo_min', intervalo_min, 'dias_adelante', dias_adelante, 'vigencia_dias', vigencia_dias,
         'incluye', incluye, 'lata_nombre', lata_nombre, 'lata_precio', lata_precio, 'lata_desde', lata_desde,
@@ -247,6 +257,10 @@ declare
   v_barrio   text := nullif(btrim(coalesce(p ->> 'barrio', '')), '');
   v_ind      text := nullif(btrim(coalesce(p ->> 'indicaciones', '')), '');
   v_metodo   text := p ->> 'metodo_pago';
+  -- Sin el dato (página vieja abierta), el cliente pagó todo.
+  v_pago     text := coalesce(p ->> 'pago', 'total');
+  v_total    integer;
+  v_abono    integer;
   v_comp     text := nullif(p ->> 'comprobante', '');
   v_lat      double precision;
   v_lng      double precision;
@@ -289,6 +303,9 @@ begin
 
   if v_metodo is null or v_metodo not in ('nequi', 'transferencia') then
     raise exception 'Elige cómo vas a pagar' using errcode = 'P0001';
+  end if;
+  if v_pago not in ('abono', 'total') then
+    raise exception 'Elige si pagas el abono o todo' using errcode = 'P0001';
   end if;
 
   select * into t from public.tamanos where personas = (p ->> 'personas')::integer and activo;
@@ -353,13 +370,15 @@ begin
     v_lata   := a.lata_precio;
     v_lata_n := a.lata_nombre;
   end if;
+  v_total := t.precio + v_lata + a.envio;
+  v_abono := case when v_pago = 'abono' and a.abono > 0 and a.abono < v_total then a.abono else v_total end;
 
   insert into public.pedidos (
     cliente_nombre, cliente_celular, direccion, barrio, indicaciones, lat, lng, entrega, personas,
-    precio_lechona, lata_nombre, lata_precio, envio, total, metodo_pago, comprobante, vigente_hasta)
+    precio_lechona, lata_nombre, lata_precio, envio, total, abono, metodo_pago, comprobante, vigente_hasta)
   values (
     v_nombre, v_celular, v_dir, v_barrio, v_ind, v_lat, v_lng, v_entrega, t.personas,
-    t.precio, v_lata_n, v_lata, a.envio, t.precio + v_lata + a.envio, v_metodo, v_comp,
+    t.precio, v_lata_n, v_lata, a.envio, v_total, v_abono, v_metodo, v_comp,
     now() + make_interval(days => a.vigencia_dias))
   returning * into r;
 
@@ -367,7 +386,7 @@ begin
     'id', r.id, 'numero', r.numero, 'creado', r.created_at, 'entrega', r.entrega,
     'personas', r.personas, 'precio_lechona', r.precio_lechona, 'lata_nombre', r.lata_nombre,
     'lata_precio', r.lata_precio, 'envio', r.envio, 'total', r.total, 'vigente_hasta', r.vigente_hasta,
-    'lat', r.lat, 'lng', r.lng, 'codigo', r.codigo);
+    'lat', r.lat, 'lng', r.lng, 'codigo', r.codigo, 'abono', r.abono);
 end;
 $$;
 
@@ -399,7 +418,8 @@ as $$
         'cliente_nombre', p.cliente_nombre, 'cliente_celular', p.cliente_celular,
         'direccion', p.direccion, 'barrio', p.barrio, 'indicaciones', p.indicaciones,
         'lat', p.lat, 'lng', p.lng, 'estado', p.estado, 'orden_ruta', p.orden_ruta,
-        'entregado_at', p.entregado_at)
+        'entregado_at', p.entregado_at, 'total', p.total, 'abono', p.abono,
+        'saldo_metodo', p.saldo_metodo, 'saldo_pagado_at', p.saldo_pagado_at)
         order by (p.entrega at time zone 'America/Bogota')::date, p.orden_ruta nulls last, p.entrega, p.numero)
       from public.pedidos p, hoy
       where p.conductor_id = c.id
@@ -452,6 +472,46 @@ begin
 end;
 $$;
 
+-- Fase 5: el conductor anota que cobró el saldo (efectivo, Nequi o
+-- transferencia). Con p_metodo vacío lo deshace, solo en los primeros 15 minutos.
+create or replace function public.conductor_cobrar(p_token text, p_pedido uuid, p_metodo text)
+returns json
+language plpgsql volatile security definer
+set search_path = public
+as $$
+declare
+  c public.conductores;
+  p public.pedidos;
+begin
+  select * into c from public.conductores
+  where token = p_token and activo and length(coalesce(p_token, '')) >= 32;
+  if not found then
+    raise exception 'Este enlace ya no sirve. Pide uno nuevo a la lechonería.' using errcode = 'P0001';
+  end if;
+  select * into p from public.pedidos where id = p_pedido and conductor_id = c.id for update;
+  if not found then
+    raise exception 'Esta entrega ya no está asignada a ti.' using errcode = 'P0001';
+  end if;
+  if p_metodo is null or p_metodo = '' then
+    if p.saldo_pagado_at is not null then
+      if p.saldo_pagado_at < now() - interval '15 minutes' then
+        raise exception 'Ya pasaron más de 15 minutos: pide a la lechonería que lo corrija.' using errcode = 'P0001';
+      end if;
+      update public.pedidos set saldo_metodo = null, saldo_pagado_at = null where id = p.id returning * into p;
+    end if;
+  elsif p_metodo not in ('efectivo', 'nequi', 'transferencia') then
+    raise exception 'Forma de pago no válida' using errcode = 'P0001';
+  elsif p.estado in ('nuevo', 'cancelado') then
+    raise exception 'Este pedido no está confirmado. Llama a la lechonería.' using errcode = 'P0001';
+  elsif p.abono >= p.total then
+    raise exception 'Este pedido ya está pagado completo: no hay nada que cobrar.' using errcode = 'P0001';
+  elsif p.saldo_pagado_at is null then
+    update public.pedidos set saldo_metodo = p_metodo, saldo_pagado_at = now() where id = p.id returning * into p;
+  end if;
+  return json_build_object('id', p.id, 'saldo_metodo', p.saldo_metodo, 'saldo_pagado_at', p.saldo_pagado_at);
+end;
+$$;
+
 -- ---------------------------------------------------------------------
 --  Fase 4 · Seguimiento: el cliente ve cómo va su pedido con su código
 --  privado (sin teléfono, sin comprobante, sin datos del conductor salvo
@@ -472,6 +532,8 @@ as $$
     'personas', p.personas,
     'lata_nombre', p.lata_nombre,
     'total', p.total,
+    'abono', p.abono,
+    'saldo_pagado', p.saldo_pagado_at is not null,
     'direccion', p.direccion,
     'barrio', p.barrio,
     'nombre', split_part(btrim(p.cliente_nombre), ' ', 1),
@@ -488,7 +550,7 @@ $$;
 
 -- ---------------------------------------------------------------------
 --  Seguridad: el público solo usa info_publica() y crear_pedido(); los
---  conductores, conductor_entregas() y conductor_marcar() con su enlace;
+--  conductores, conductor_entregas(), conductor_marcar() y conductor_cobrar() con su enlace;
 --  el cliente, seguimiento() con el código de su pedido.
 --  El equipo (correos en "equipo") ve y cambia todo desde /admin.
 -- ---------------------------------------------------------------------
@@ -525,6 +587,7 @@ grant execute on function public.crear_pedido(jsonb) to anon;
 grant execute on function public.conductor_entregas(text) to anon;
 grant execute on function public.conductor_marcar(text, uuid, text) to anon;
 grant execute on function public.seguimiento(text) to anon;
+grant execute on function public.conductor_cobrar(text, uuid, text) to anon;
 
 -- ---------------------------------------------------------------------
 --  Archivos
