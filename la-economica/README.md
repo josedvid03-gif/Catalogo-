@@ -52,7 +52,7 @@ Stack: React 19 + TypeScript + Vite, Supabase (base de datos, archivos y tiempo 
 
 ## Puesta en marcha
 
-### 1. Supabase (proyecto nuevo, aparte del de Alma Fuerte)
+### 1. Supabase
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
 2. **SQL Editor → New query**: pega todo `supabase/schema.sql` y dale **Run** (se puede repetir sin perder datos).
@@ -66,9 +66,10 @@ Stack: React 19 + TypeScript + Vite, Supabase (base de datos, archivos y tiempo 
 
 ### 2. Vercel
 
-1. **Add New → Project** e importa este repositorio.
-2. **Root Directory**: `la-economica` (el resto del repositorio es Alma Fuerte).
-3. **Environment Variables**: `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` con los datos del paso anterior.
+1. **Add New → Project** e importa el repositorio `la-economica`.
+2. **Framework Preset**: Vite (lo detecta solo). **Root Directory**: déjalo como viene.
+3. **Environment Variables**: `VITE_SUPABASE_URL` (la Project URL) y `VITE_SUPABASE_ANON_KEY` (la clave
+   *publishable* `sb_publishable_…` o la *anon public*; nunca la *secret* ni la *service_role*).
 4. Deploy. Luego entra a `tu-dominio/admin` → **Ajustes** y llena el WhatsApp, Nequi (número y QR) y la
    cuenta bancaria. Hasta que no estén, la página le dice al cliente que los pida por WhatsApp.
 
