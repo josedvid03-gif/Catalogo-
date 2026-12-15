@@ -69,4 +69,15 @@ prueba('pedidos cerrados hace más de 3 días ya no generan mensajes', () => {
   assert.deepEqual(avisosPendientes([viejo], [], ahora, 'X'), [])
 })
 
+prueba('el enlace de seguimiento va en los mensajes que lo necesitan', () => {
+  const c = 'b'.repeat(32)
+  const conCodigo = p({ codigo: c, estado: 'confirmado' })
+  const t = textoAviso('confirmado', conCodigo, 'X', 'https://la-economica.vercel.app')
+  assert.ok(t.endsWith(`Mira cómo va tu pedido aquí: https://la-economica.vercel.app/seguimiento/${c}`))
+  assert.ok(!textoAviso('entregado', conCodigo, 'X', 'https://x.co').includes('/seguimiento/'))
+  assert.ok(!textoAviso('confirmado', p({ estado: 'confirmado' }), 'X', 'https://x.co').includes('/seguimiento/'), 'sin código, sin enlace')
+  const l = avisosPendientes([conCodigo], [], ahora, 'X', 'https://x.co')
+  assert.ok(l[0].texto.includes(`/seguimiento/${c}`))
+})
+
 console.log(`\n${n} pruebas de mensajes pasaron`)

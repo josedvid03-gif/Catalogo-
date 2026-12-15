@@ -111,6 +111,10 @@ alter table public.pedidos add column if not exists lng double precision;
 
 create index if not exists pedidos_entrega_idx on public.pedidos(entrega);
 create index if not exists pedidos_celular_idx on public.pedidos(cliente_celular, created_at);
+-- Fase 4: código privado para que el cliente siga su pedido (/seguimiento/<codigo>).
+-- Los pedidos que ya existían reciben cada uno su propio código al azar.
+alter table public.pedidos add column if not exists codigo text
+  not null default replace(gen_random_uuid()::text, '-', '') unique;
 
 -- ---------------------------------------------------------------------
 --  Mensajes de WhatsApp a clientes que el administrador ya envió (o decidió
@@ -363,7 +367,7 @@ begin
     'id', r.id, 'numero', r.numero, 'creado', r.created_at, 'entrega', r.entrega,
     'personas', r.personas, 'precio_lechona', r.precio_lechona, 'lata_nombre', r.lata_nombre,
     'lata_precio', r.lata_precio, 'envio', r.envio, 'total', r.total, 'vigente_hasta', r.vigente_hasta,
-    'lat', r.lat, 'lng', r.lng);
+    'lat', r.lat, 'lng', r.lng, 'codigo', r.codigo);
 end;
 $$;
 
@@ -449,8 +453,43 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+--  Fase 4 · Seguimiento: el cliente ve cómo va su pedido con su código
+--  privado (sin teléfono, sin comprobante, sin datos del conductor salvo
+--  su nombre cuando ya va en camino).
+-- ---------------------------------------------------------------------
+create or replace function public.seguimiento(p_codigo text)
+returns json
+language sql stable security definer
+set search_path = public
+as $$
+  select json_build_object(
+    'ahora', now(),
+    'numero', p.numero,
+    'estado', p.estado,
+    'creado', p.created_at,
+    'entrega', p.entrega,
+    'entregado_at', p.entregado_at,
+    'personas', p.personas,
+    'lata_nombre', p.lata_nombre,
+    'total', p.total,
+    'direccion', p.direccion,
+    'barrio', p.barrio,
+    'nombre', split_part(btrim(p.cliente_nombre), ' ', 1),
+    'conductor', case when p.estado in ('en_camino', 'entregado') then split_part(btrim(c.nombre), ' ', 1) end,
+    'negocio', a.nombre_negocio,
+    'whatsapp_negocio', a.whatsapp)
+  from public.pedidos p
+  cross join public.ajustes a
+  left join public.conductores c on c.id = p.conductor_id
+  where a.id = 1
+    and length(coalesce(p_codigo, '')) >= 32
+    and p.codigo = p_codigo;
+$$;
+
+-- ---------------------------------------------------------------------
 --  Seguridad: el público solo usa info_publica() y crear_pedido(); los
---  conductores, conductor_entregas() y conductor_marcar() con su enlace.
+--  conductores, conductor_entregas() y conductor_marcar() con su enlace;
+--  el cliente, seguimiento() con el código de su pedido.
 --  El equipo (correos en "equipo") ve y cambia todo desde /admin.
 -- ---------------------------------------------------------------------
 alter table public.equipo  enable row level security;
@@ -485,6 +524,7 @@ grant execute on function public.info_publica() to anon;
 grant execute on function public.crear_pedido(jsonb) to anon;
 grant execute on function public.conductor_entregas(text) to anon;
 grant execute on function public.conductor_marcar(text, uuid, text) to anon;
+grant execute on function public.seguimiento(text) to anon;
 
 -- ---------------------------------------------------------------------
 --  Archivos

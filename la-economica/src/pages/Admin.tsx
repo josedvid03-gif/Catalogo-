@@ -7,6 +7,9 @@ import { enlaceMaps, enlaceMapsTexto, enlaceWaze, enlaceWazeTexto } from '../lib
 import { avisosPendientes, NOMBRE_AVISO, type Aviso, type AvisoEnviado, type PedidoAviso } from '../lib/avisos'
 import { Cocina } from './Cocina'
 import { Rutas } from './Rutas'
+import { Ventas } from './Ventas'
+import { AvisoNuevos, useAlertaPedidos } from '../components/AlertaPedidos'
+import { codigoValido, enlaceSeguimiento } from '../lib/seguimiento'
 
 const ESTADOS = [
   ['nuevo', 'Nuevo'],
@@ -39,6 +42,7 @@ interface PedidoFila {
   metodo_pago: 'nequi' | 'transferencia'
   comprobante: string | null
   estado: Estado
+  codigo?: string | null
 }
 
 export default function Admin() {
@@ -119,40 +123,58 @@ function Login() {
   )
 }
 
+type Pestana = 'pedidos' | 'cocina' | 'rutas' | 'mensajes' | 'ventas' | 'ajustes'
+
+const PESTANAS: [Pestana, string, string][] = [
+  ['pedidos', '📋', 'Pedidos'],
+  ['cocina', '🔥', 'Cocina'],
+  ['rutas', '🚚', 'Rutas'],
+  ['mensajes', '💬', 'Mensajes'],
+  ['ventas', '📊', 'Ventas'],
+  ['ajustes', '⚙️', 'Ajustes'],
+]
+
 function Panel({ email }: { email: string }) {
-  const [pestana, setPestana] = useState<'pedidos' | 'cocina' | 'rutas' | 'mensajes' | 'ajustes'>('pedidos')
+  const [pestana, setPestana] = useState<Pestana>('pedidos')
   const avisos = useAvisos()
+  const alerta = useAlertaPedidos()
   return (
     <div className="admin">
       <header className="admin-cabecera">
         <img src="/logo-192.png" alt="" width="38" height="38" />
         <strong>La Económica</strong>
         <nav>
-          <button className={pestana === 'pedidos' ? 'sel' : ''} onClick={() => setPestana('pedidos')}>
-            Pedidos
-          </button>
-          <button className={pestana === 'cocina' ? 'sel' : ''} onClick={() => setPestana('cocina')}>
-            Cocina
-          </button>
-          <button className={pestana === 'rutas' ? 'sel' : ''} onClick={() => setPestana('rutas')}>
-            Rutas
-          </button>
-          <button className={pestana === 'mensajes' ? 'sel' : ''} onClick={() => setPestana('mensajes')}>
-            Mensajes
-            {avisos.pendientes.length > 0 && <span className="globo">{avisos.pendientes.length}</span>}
-          </button>
-          <button className={pestana === 'ajustes' ? 'sel' : ''} onClick={() => setPestana('ajustes')}>
-            Ajustes
-          </button>
+          {PESTANAS.map(([clave, icono, nombre]) => (
+            <button key={clave} className={pestana === clave ? 'sel' : ''} onClick={() => setPestana(clave)}>
+              <span className="pestana-icono" aria-hidden="true">
+                {icono}
+              </span>
+              <span className="pestana-nombre">
+                {nombre}
+                {clave === 'mensajes' && avisos.pendientes.length > 0 && <span className="globo">{avisos.pendientes.length}</span>}
+              </span>
+            </button>
+          ))}
         </nav>
+        <button
+          className={`btn-campana${alerta.sonido ? '' : ' apagada'}`}
+          onClick={alerta.alternarSonido}
+          title={alerta.sonido ? 'Sonido de pedidos nuevos: encendido (toca para apagar)' : 'Sonido de pedidos nuevos: apagado (toca para encender)'}
+          aria-label={alerta.sonido ? 'Apagar el sonido de pedidos nuevos' : 'Encender el sonido de pedidos nuevos'}
+          aria-pressed={alerta.sonido}
+        >
+          {alerta.sonido ? '🔔' : '🔕'}
+        </button>
         <button className="btn-enlace" onClick={() => supabase.auth.signOut()} title={email}>
           Salir
         </button>
       </header>
+      <AvisoNuevos alerta={alerta} ver={() => setPestana('pedidos')} />
       {pestana === 'pedidos' && <Pedidos avisos={avisos} />}
       {pestana === 'cocina' && <Cocina alCambiar={avisos.recargar} irAAjustes={() => setPestana('ajustes')} />}
       {pestana === 'rutas' && <Rutas />}
       {pestana === 'mensajes' && <Mensajes avisos={avisos} />}
+      {pestana === 'ventas' && <Ventas />}
       {pestana === 'ajustes' && <AjustesForm />}
     </div>
   )
@@ -292,6 +314,9 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
                 >
                   Escribir
                 </a>
+                {codigoValido(p.codigo) && (
+                  <Copiar texto={enlaceSeguimiento(p.codigo, window.location.origin)} etiqueta="🔗 Enlace de seguimiento" />
+                )}
               </div>
             </li>
           ))}
@@ -330,7 +355,7 @@ function useAvisos(): Avisos {
       const desde = new Date(Date.now() - 4 * 86_400_000).toISOString()
       const r1 = await supabase
         .from('pedidos')
-        .select('id, numero, created_at, cliente_nombre, cliente_celular, direccion, barrio, entrega, personas, total, estado')
+        .select('*')
         .or(`entrega.gte.${desde},created_at.gte.${desde}`)
       if (r1.error) throw r1.error
       const ps = r1.data as PedidoAviso[]
@@ -373,7 +398,7 @@ function useAvisos(): Avisos {
     }
   }, [recargar])
 
-  const pendientes = useMemo(() => avisosPendientes(pedidos, enviados, reloj, negocio), [pedidos, enviados, reloj, negocio])
+  const pendientes = useMemo(() => avisosPendientes(pedidos, enviados, reloj, negocio, window.location.origin), [pedidos, enviados, reloj, negocio])
   const porId = useMemo(() => new Map(pedidos.map((p) => [p.id, p])), [pedidos])
 
   const marcar = (a: Aviso, omitido: boolean) => {

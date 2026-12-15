@@ -74,10 +74,30 @@ los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, l
   deshacer). El panel lo ve en vivo y en Mensajes aparece el aviso para el cliente. Si el pago no está
   confirmado, no puede despacharlo.
 
+**Aviso de pedido nuevo (todo el panel)**: cuando entra un pedido suena una campanita, vibra (Android), sale
+un aviso arriba con el número, el cliente, el tamaño y la entrega, y la pestaña del navegador dice
+"(1) Pedido nuevo". El aviso se quita con **Ya lo vi** o solo, cuando alguien del equipo le cambia el estado.
+La 🔔 de arriba prende o apaga el sonido en ese aparato (al prenderla suena una vez de prueba; el navegador
+solo deja sonar después de tocar la página). Funciona con el panel **abierto**: con el celular bloqueado o el
+navegador cerrado no suena; al volver a abrirlo, avisa de lo que llegó mientras tanto.
+
+**Seguimiento del cliente (`/seguimiento/…`)**: cada pedido tiene un enlace privado donde el cliente ve en qué
+va (recibido → pago confirmado → preparando → en camino → entregado), con la fecha, la dirección y un botón
+para escribir por WhatsApp. Se actualiza sola. El enlace sale en la confirmación ("Ver cómo va mi pedido"),
+en el mensaje de WhatsApp del pedido y en los mensajes de *recibido*, *confirmado*, *recordatorio* y
+*en camino*. En cada pedido del panel está **🔗 Enlace de seguimiento** para copiarlo.
+
+**Ventas (pestaña Ventas)**: por semana, mes o año (con ‹ › para ver los anteriores): total vendido y cuánto
+cambió frente al periodo anterior, lechonas, personas, venta promedio, Finca latas, envíos, pagos sin
+confirmar y cancelados; gráfica por día (o por mes en el año), ventas por tamaño, Nequi o transferencia y
+barrios que más piden. **Descargar para Excel** baja todos los pedidos del periodo. Cuenta por el **día de
+entrega** y solo suma los pedidos con el pago confirmado.
+
 Seguridad: los precios, el envío, la Finca lata, la hora mínima, el cupo y los días cerrados **se vuelven a calcular en el servidor**
 (`crear_pedido`), así que nadie puede cambiar lo que paga. Los comprobantes van a un espacio **privado**:
 el cliente solo puede subir; solo el equipo los ve. El conductor solo ve, con su enlace, sus propias entregas
 de hoy y mañana, y solo puede marcarlas en camino o entregadas (`conductor_entregas`, `conductor_marcar`).
+El cliente, con el código de su pedido, solo ve el estado de ese pedido (`seguimiento`), sin su celular ni el comprobante.
 
 Stack: React 19 + TypeScript + Vite, Supabase (base de datos, archivos y tiempo real) y Vercel.
 
@@ -134,6 +154,11 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
 | `src/pages/Rutas.tsx` | Panel: entregas por conductor, orden de la ruta y conductores |
 | `src/pages/Conductor.tsx` | Página del conductor (enlace privado) |
 | `src/lib/rutas.ts` | Orden sugerido, distancias, enlace de ruta y mensaje al conductor (con pruebas) |
+| `src/pages/Seguimiento.tsx` | Página del cliente para ver cómo va su pedido |
+| `src/lib/seguimiento.ts` | Pasos del pedido y textos para el cliente (con pruebas) |
+| `src/pages/Ventas.tsx` | Panel: reporte de ventas y archivo para Excel |
+| `src/lib/ventas.ts` | Periodos, totales, gráfica y archivo CSV (con pruebas) |
+| `src/components/AlertaPedidos.tsx` | Aviso de pedido nuevo con sonido en el panel |
 | `src/lib/ubicacion.ts` | Enlaces de Google Maps/Waze y lectura de direcciones de Bogotá (con pruebas) |
 | `src/components/Mapa.tsx` | Mapa para marcar el punto de entrega (OpenStreetMap) |
 | `src/lib/avisos.ts` | Qué mensaje le toca a cada cliente y su texto (con pruebas) |
@@ -147,3 +172,7 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
   `supabase/schema.sql` completo en el SQL Editor: agrega el cupo y los días cerrados sin borrar nada.
 - ~~**Fase 3 · Rutas**~~: lista (ver arriba). Igual que la fase 2: vuelve a correr `supabase/schema.sql`
   completo; agrega los conductores y las columnas de ruta sin borrar nada.
+- ~~**Fase 4 · Aviso, seguimiento y ventas**~~: lista (ver arriba). También hay que volver a correr
+  `supabase/schema.sql`: le da su código de seguimiento a cada pedido, también a los que ya existían.
+- Más adelante: avisos con el celular bloqueado (notificaciones push) y mensajes automáticos con la API de
+  WhatsApp de Meta.

@@ -8,6 +8,8 @@ import {
   type InfoPublica, type PedidoCreado,
 } from '../lib/supabase'
 import { mensajePedido, type DatosCliente } from '../lib/mensaje'
+import { codigoValido } from '../lib/seguimiento'
+import { Link } from 'react-router-dom'
 import { Campo, Copiar, IconoWhatsapp } from '../components/Comunes'
 import { enlaceMaps } from '../lib/ubicacion'
 
@@ -898,6 +900,12 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
         </a>
       )}
       {enlace && <p className="campo-ayuda centro">¿No se abrió WhatsApp? Toca el botón verde.</p>}
+
+      {codigoValido(p.codigo) && (
+        <Link className="btn btn-secundario btn-bloque" to={`/seguimiento/${p.codigo}`}>
+          🔎 Ver cómo va mi pedido
+        </Link>
+      )}
 
       {info && (
         <button

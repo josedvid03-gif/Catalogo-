@@ -65,6 +65,8 @@ export interface PedidoCreado {
   vigente_hasta: string
   lat: number | null
   lng: number | null
+  /** Código del enlace de seguimiento (los pedidos de antes de la fase 4 no lo traen). */
+  codigo?: string
 }
 
 /** Achica las fotos grandes del celular antes de subirlas (el PDF va tal cual). */

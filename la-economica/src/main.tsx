@@ -8,6 +8,7 @@ import './styles.css'
 
 const Admin = lazy(() => import('./pages/Admin'))
 const Conductor = lazy(() => import('./pages/Conductor'))
+const Seguimiento = lazy(() => import('./pages/Seguimiento'))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -16,6 +17,7 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/admin/*" element={<Admin />} />
           <Route path="/conductor/:token" element={<Conductor />} />
+          <Route path="/seguimiento/:codigo" element={<Seguimiento />} />
           <Route path="*" element={<Pedido />} />
         </Routes>
       </Suspense>

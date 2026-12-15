@@ -1,6 +1,7 @@
 import { cop, fechaCorta, fechaHoraLarga, type Ajustes } from './reglas'
 import type { PedidoCreado } from './supabase'
 import { enlaceMaps, enlaceWaze } from './ubicacion'
+import { codigoValido, enlaceSeguimiento } from './seguimiento'
 
 export interface DatosCliente {
   nombre: string
@@ -12,7 +13,7 @@ export interface DatosCliente {
 }
 
 /** Texto del pedido que le llega al negocio por WhatsApp. */
-export function mensajePedido(p: PedidoCreado, c: DatosCliente, a: Ajustes): string {
+export function mensajePedido(p: PedidoCreado, c: DatosCliente, a: Ajustes, origen = globalThis.location?.origin ?? ''): string {
   const lineas = [
     `🐷 *Pedido N.° ${p.numero} · ${a.nombre_negocio}*`,
     '',
@@ -32,6 +33,7 @@ export function mensajePedido(p: PedidoCreado, c: DatosCliente, a: Ajustes): str
     '',
     `💳 Pagué por *${c.metodo === 'nequi' ? 'Nequi' : 'transferencia'}* y subí el comprobante en la página.`,
     `Cotización vigente hasta el ${fechaCorta(Date.parse(p.vigente_hasta))}.`,
+    ...(codigoValido(p.codigo) && origen ? ['', `🔎 Cómo va mi pedido: ${enlaceSeguimiento(p.codigo, origen)}`] : []),
   ]
   return lineas.join('\n')
 }

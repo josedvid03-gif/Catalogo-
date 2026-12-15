@@ -5,6 +5,7 @@
  * Sin dependencias, para probarla sola (npm test).
  */
 import { cop, fechaHoraLarga } from './reglas.ts'
+import { codigoValido, enlaceSeguimiento } from './seguimiento.ts'
 
 export type TipoAviso = 'recibido' | 'confirmado' | 'recordatorio' | 'en_camino' | 'entregado' | 'cancelado'
 
@@ -29,6 +30,8 @@ export interface PedidoAviso {
   personas: number
   total: number
   estado: 'nuevo' | 'confirmado' | 'preparando' | 'en_camino' | 'entregado' | 'cancelado'
+  /** Código del enlace de seguimiento del cliente. */
+  codigo?: string | null
 }
 
 export interface AvisoEnviado {
@@ -57,7 +60,16 @@ const POR_ESTADO: Record<PedidoAviso['estado'], TipoAviso | null> = {
   cancelado: 'cancelado',
 }
 
-export function textoAviso(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
+/** Los mensajes que llevan el enlace para que el cliente vea cómo va su pedido. */
+const CON_ENLACE: TipoAviso[] = ['recibido', 'confirmado', 'recordatorio', 'en_camino']
+
+export function textoAviso(tipo: TipoAviso, p: PedidoAviso, negocio: string, origen = ''): string {
+  const base = textoBase(tipo, p, negocio)
+  if (!origen || !codigoValido(p.codigo) || !CON_ENLACE.includes(tipo)) return base
+  return `${base}\n\nMira cómo va tu pedido aquí: ${enlaceSeguimiento(p.codigo, origen)}`
+}
+
+function textoBase(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
   const nombre = p.cliente_nombre.trim().split(/\s+/)[0]
   const fecha = fechaHoraLarga(Date.parse(p.entrega))
   const lugar = [p.direccion, p.barrio].filter(Boolean).join(', ')
@@ -99,11 +111,12 @@ export function avisosPendientes(
   enviados: Pick<AvisoEnviado, 'pedido_id' | 'tipo'>[],
   ahora: number,
   negocio: string,
+  origen = '',
 ): Aviso[] {
   const hechos = new Set(enviados.map((e) => `${e.pedido_id}:${e.tipo}`))
   const lista: (Aviso & { orden: number })[] = []
   const agregar = (p: PedidoAviso, tipo: TipoAviso, orden: number) => {
-    if (!hechos.has(`${p.id}:${tipo}`)) lista.push({ pedido: p, tipo, texto: textoAviso(tipo, p, negocio), orden })
+    if (!hechos.has(`${p.id}:${tipo}`)) lista.push({ pedido: p, tipo, texto: textoAviso(tipo, p, negocio, origen), orden })
   }
   for (const p of pedidos) {
     const entrega = Date.parse(p.entrega)

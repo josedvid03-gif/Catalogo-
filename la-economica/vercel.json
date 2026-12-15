@@ -27,6 +27,19 @@
           "value": "no-referrer"
         }
       ]
+    },
+    {
+      "source": "/seguimiento/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
     }
   ]
 }
