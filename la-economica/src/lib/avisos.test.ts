@@ -100,4 +100,12 @@ prueba('agrupa: entregas de hoy y mañana primero, el resto después', () => {
   assert.deepEqual(g.despues.map((x) => x.pedido.numero), [4, 1])
 })
 
+prueba('gracias: pide la opinión, el Instagram y deja el enlace para volver a pedir', () => {
+  const t = textoAviso('entregado', p({ estado: 'entregado' }), 'X', 'https://x.co')
+  assert.ok(t.includes('qué tal les pareció'))
+  assert.ok(t.includes('@lamejor_lechoneria_bogota'))
+  assert.ok(t.endsWith('pide aquí: https://x.co/'))
+  assert.ok(!textoAviso('entregado', p({ estado: 'entregado' }), 'X').includes('pide aquí'))
+})
+
 console.log(`\n${n} pruebas de mensajes pasaron`)

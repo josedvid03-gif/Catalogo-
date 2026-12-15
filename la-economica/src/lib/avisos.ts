@@ -6,6 +6,7 @@
  */
 import { cop, diaColombia, fechaHoraLarga, saldoPendiente } from './reglas.ts'
 import { codigoValido, enlaceSeguimiento } from './seguimiento.ts'
+import { INSTAGRAM } from './redes.ts'
 
 export type TipoAviso = 'recibido' | 'confirmado' | 'recordatorio' | 'en_camino' | 'entregado' | 'cancelado'
 
@@ -68,6 +69,7 @@ const CON_ENLACE: TipoAviso[] = ['recibido', 'confirmado', 'recordatorio', 'en_c
 
 export function textoAviso(tipo: TipoAviso, p: PedidoAviso, negocio: string, origen = ''): string {
   const base = textoBase(tipo, p, negocio)
+  if (tipo === 'entregado') return origen ? `${base}\n\nPara tu próxima celebración, pide aquí: ${origen}/` : base
   if (!origen || !codigoValido(p.codigo) || !CON_ENLACE.includes(tipo)) return base
   return `${base}\n\nMira cómo va tu pedido aquí: ${enlaceSeguimiento(p.codigo, origen)}`
 }
@@ -109,7 +111,11 @@ function textoBase(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
         (saldo > 0 ? ` Recuerda tener listo el saldo de ${cop(saldo)} (efectivo o Nequi).` : '')
       )
     case 'entregado':
-      return `¡Gracias por tu pedido, ${nombre}! 🙏 Esperamos que disfruten la lechona. Si te gustó, recomiéndanos con tus amigos. 🐷`
+      return (
+        `¡Gracias por tu pedido, ${nombre}! 🙏 Esperamos que hayan disfrutado la lechona. ` +
+        `¿Nos cuentas qué tal les pareció? Tu opinión nos ayuda mucho. ` +
+        `Y si subes una foto, etiquétanos en Instagram @${INSTAGRAM} 📸🐷`
+      )
     case 'cancelado':
       return `Hola ${nombre}, tu pedido N.° ${p.numero} quedó cancelado. Si tienes dudas o quieres reprogramarlo, escríbenos por aquí.`
   }
