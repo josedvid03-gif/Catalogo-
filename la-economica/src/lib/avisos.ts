@@ -1,0 +1,125 @@
+/**
+ * Mensajes de WhatsApp para los clientes, según cómo va su pedido.
+ * Por ahora el administrador los envía a mano desde el panel (pestaña Mensajes);
+ * más adelante esta misma lista se puede mandar sola con la API de WhatsApp de Meta.
+ * Sin dependencias, para probarla sola (npm test).
+ */
+import { cop, fechaHoraLarga } from './reglas.ts'
+
+export type TipoAviso = 'recibido' | 'confirmado' | 'recordatorio' | 'en_camino' | 'entregado' | 'cancelado'
+
+export const NOMBRE_AVISO: Record<TipoAviso, string> = {
+  recibido: 'Pedido recibido',
+  confirmado: 'Pago confirmado',
+  recordatorio: 'Recordatorio del día antes',
+  en_camino: 'Va en camino',
+  entregado: 'Gracias por tu compra',
+  cancelado: 'Pedido cancelado',
+}
+
+export interface PedidoAviso {
+  id: string
+  numero: number
+  created_at: string
+  cliente_nombre: string
+  cliente_celular: string
+  direccion: string
+  barrio: string | null
+  entrega: string
+  personas: number
+  total: number
+  estado: 'nuevo' | 'confirmado' | 'preparando' | 'en_camino' | 'entregado' | 'cancelado'
+}
+
+export interface AvisoEnviado {
+  pedido_id: string
+  tipo: TipoAviso
+  enviado_at: string
+  enviado_por: string | null
+  omitido: boolean
+}
+
+export interface Aviso {
+  pedido: PedidoAviso
+  tipo: TipoAviso
+  texto: string
+}
+
+const H = 3_600_000
+
+/** El mensaje que toca según el estado del pedido (solo el más reciente). */
+const POR_ESTADO: Record<PedidoAviso['estado'], TipoAviso | null> = {
+  nuevo: 'recibido',
+  confirmado: 'confirmado',
+  preparando: 'confirmado',
+  en_camino: 'en_camino',
+  entregado: 'entregado',
+  cancelado: 'cancelado',
+}
+
+export function textoAviso(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
+  const nombre = p.cliente_nombre.trim().split(/\s+/)[0]
+  const fecha = fechaHoraLarga(Date.parse(p.entrega))
+  const lugar = [p.direccion, p.barrio].filter(Boolean).join(', ')
+  // "10:00 a. m." ya termina en punto: no se le pone otro.
+  const fechaPunto = fecha.endsWith('.') ? fecha : `${fecha}.`
+  switch (tipo) {
+    case 'recibido':
+      return (
+        `Hola ${nombre} 👋, recibimos tu pedido N.° ${p.numero} en ${negocio}: lechona para ${p.personas} personas, ` +
+        `entrega el ${fechaPunto} Estamos revisando tu comprobante y en un momento te confirmamos. 🐷`
+      )
+    case 'confirmado':
+      return (
+        `¡Listo, ${nombre}! ✅ Confirmamos tu pago de ${cop(p.total)}. Tu lechona para ${p.personas} personas ` +
+        `queda agendada para el ${fecha} en ${lugar}. Si necesitas cambiar algo, escríbenos por aquí.`
+      )
+    case 'recordatorio':
+      return (
+        `Hola ${nombre}, te recordamos que tu lechona para ${p.personas} personas llega el ${fecha} a ${lugar}. ` +
+        `¿Habrá alguien para recibirla? 🐷`
+      )
+    case 'en_camino':
+      return `¡${nombre}, tu lechona va en camino! 🚗 Llega en un rato a ${lugar}. Ten a la mano a quien la va a recibir.`
+    case 'entregado':
+      return `¡Gracias por tu pedido, ${nombre}! 🙏 Esperamos que disfruten la lechona. Si te gustó, recomiéndanos con tus amigos. 🐷`
+    case 'cancelado':
+      return `Hola ${nombre}, tu pedido N.° ${p.numero} quedó cancelado. Si tienes dudas o quieres reprogramarlo, escríbenos por aquí.`
+  }
+}
+
+/**
+ * Mensajes pendientes por enviar, del más urgente al menos urgente.
+ * - Uno por el estado actual del pedido (si ya se mandó o se omitió, no sale).
+ * - El recordatorio, el día antes de la entrega, si el pedido se hizo con más de un día de anticipación.
+ * Los pedidos entregados o cancelados hace más de 3 días ya no generan mensajes.
+ */
+export function avisosPendientes(
+  pedidos: PedidoAviso[],
+  enviados: Pick<AvisoEnviado, 'pedido_id' | 'tipo'>[],
+  ahora: number,
+  negocio: string,
+): Aviso[] {
+  const hechos = new Set(enviados.map((e) => `${e.pedido_id}:${e.tipo}`))
+  const lista: (Aviso & { orden: number })[] = []
+  const agregar = (p: PedidoAviso, tipo: TipoAviso, orden: number) => {
+    if (!hechos.has(`${p.id}:${tipo}`)) lista.push({ pedido: p, tipo, texto: textoAviso(tipo, p, negocio), orden })
+  }
+  for (const p of pedidos) {
+    const entrega = Date.parse(p.entrega)
+    if ((p.estado === 'entregado' || p.estado === 'cancelado') && entrega < ahora - 72 * H) continue
+    const tipo = POR_ESTADO[p.estado]
+    // "Pedido recibido" va primero que todo: el cliente acaba de pagar y espera respuesta.
+    if (tipo) agregar(p, tipo, tipo === 'recibido' ? Date.parse(p.created_at) - 1e13 : entrega)
+    const anticipacion = entrega - Date.parse(p.created_at)
+    if (
+      (p.estado === 'confirmado' || p.estado === 'preparando') &&
+      anticipacion > 30 * H &&
+      entrega > ahora + 2 * H &&
+      entrega <= ahora + 30 * H
+    ) {
+      agregar(p, 'recordatorio', entrega - 0.5)
+    }
+  }
+  return lista.sort((a, b) => a.orden - b.orden).map(({ orden: _o, ...a }) => a)
+}

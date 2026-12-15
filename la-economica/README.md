@@ -21,7 +21,27 @@ Página para que el cliente pida su lechona tolimense desde el celular, en 3 pas
 cambiar el estado (nuevo → pago confirmado → preparando → en camino → entregado), ver el comprobante y
 escribirle al cliente. En cada pedido: **Google Maps**, **Waze**, **Copiar ubicación** y **Enviar al
 conductor** (por WhatsApp, con la dirección, quién recibe y los dos enlaces). El mensaje de WhatsApp del
-pedido también trae los enlaces de Google Maps y Waze. En **Ajustes** se cambia a mano el **envío** ($30.000), los precios, la Finca lata,
+pedido también trae los enlaces de Google Maps y Waze.
+
+**Mensajes a clientes (pestaña Mensajes)**: el panel arma solo los mensajes de WhatsApp que tocan según
+cómo va cada pedido, y el administrador los envía a mano con un toque (se abre el chat con el texto listo,
+que se puede corregir antes). El número en verde dice cuántos faltan. Quedan marcados como enviados para
+todo el equipo, con quién y a qué hora; si uno se marcó por error, se devuelve a pendientes.
+
+| Cuándo | Mensaje |
+| --- | --- |
+| Llega un pedido nuevo | Pedido recibido (estamos revisando tu comprobante) |
+| Pasa a *Pago confirmado* | Pago confirmado, con valor, fecha y dirección |
+| El día antes de la entrega (si pidió con más de un día) | Recordatorio |
+| Pasa a *En camino* | Tu lechona va en camino |
+| Pasa a *Entregado* | Gracias por tu compra |
+| Pasa a *Cancelado* | Pedido cancelado |
+
+Solo sale el mensaje del estado actual: si un pedido pasa de nuevo a en camino sin avisar, no se manda el
+viejo. En la tarjeta de cada pedido también aparece el botón **"💬 Avisar"** cuando hay algo pendiente.
+Más adelante estos mismos mensajes se pueden enviar solos con la API oficial de WhatsApp de Meta (Cloud
+API), directo desde Supabase y sin intermediario: hace falta verificar la empresa en Meta Business,
+registrar el número y aprobar las plantillas. En **Ajustes** se cambia a mano el **envío** ($30.000), los precios, la Finca lata,
 los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, los horarios y la vigencia.
 
 Seguridad: los precios, el envío, la Finca lata y la hora mínima **se vuelven a calcular en el servidor**
@@ -79,6 +99,7 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
 | `src/pages/Admin.tsx` | Panel: pedidos en vivo y ajustes |
 | `src/lib/ubicacion.ts` | Enlaces de Google Maps/Waze y lectura de direcciones de Bogotá (con pruebas) |
 | `src/components/Mapa.tsx` | Mapa para marcar el punto de entrega (OpenStreetMap) |
+| `src/lib/avisos.ts` | Qué mensaje le toca a cada cliente y su texto (con pruebas) |
 | `src/lib/pdf.ts` | PDF de la cotización y del pedido |
 | `src/lib/mensaje.ts` | Mensaje de WhatsApp del pedido |
 | `supabase/schema.sql` | Tablas, precios iniciales, reglas del servidor y permisos |

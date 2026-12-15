@@ -1185,3 +1185,127 @@ h3 {
     display: none;
   }
 }
+
+/* ---------- Mensajes a clientes ---------- */
+
+.globo {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--whatsapp);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+
+.aviso textarea {
+  width: 100%;
+  font-size: 16px;
+  padding: 10px;
+  border: 1.5px solid var(--borde);
+  border-radius: 10px;
+  background: var(--fondo);
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.etiqueta-aviso {
+  font-weight: 700;
+  font-size: 0.85rem;
+  background: var(--rosa-claro);
+  color: var(--marron);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.aviso-recibido {
+  border-left-color: #e0a100;
+}
+
+.aviso-confirmado,
+.aviso-recordatorio {
+  border-left-color: var(--marron);
+}
+
+.aviso-en_camino {
+  border-left-color: #2a6fdb;
+}
+
+.aviso-entregado {
+  border-left-color: var(--verde);
+}
+
+.aviso-cancelado {
+  border-left-color: #999;
+}
+
+.aviso {
+  border-left-width: 6px;
+  border-left-style: solid;
+}
+
+.subtitulo {
+  font-size: 0.95rem;
+  margin-top: 8px;
+}
+
+.lista-enviados {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.lista-enviados li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.lista-enviados .btn-enlace {
+  flex: none;
+  font-size: 0.82rem;
+}
+
+.aviso p {
+  margin: 0;
+}
+
+.admin-cabecera nav button {
+  white-space: nowrap;
+  padding: 6px 8px;
+}
+
+@media (max-width: 420px) {
+  .admin-cabecera {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .admin-cabecera img {
+    width: 32px;
+    height: 32px;
+  }
+  .admin-cabecera nav {
+    gap: 2px;
+  }
+  .admin-cabecera nav button {
+    padding: 6px 7px;
+    font-size: 0.92rem;
+  }
+  .admin-cabecera .btn-enlace {
+    font-size: 0.85rem;
+  }
+}

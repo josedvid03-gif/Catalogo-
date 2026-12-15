@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { configurado, mensajeError, supabase, urlPublica } from '../lib/supabase'
 import { AJUSTES_BASE, cop, enlaceWhatsapp, fechaHoraLarga, diaColombia, instanteColombia, type Ajustes, type Tamano } from '../lib/reglas'
 import { Campo, Copiar } from '../components/Comunes'
 import { enlaceMaps, enlaceMapsTexto, enlaceWaze, enlaceWazeTexto } from '../lib/ubicacion'
+import { avisosPendientes, NOMBRE_AVISO, type Aviso, type AvisoEnviado, type PedidoAviso } from '../lib/avisos'
 
 const ESTADOS = [
   ['nuevo', 'Nuevo'],
@@ -117,7 +118,8 @@ function Login() {
 }
 
 function Panel({ email }: { email: string }) {
-  const [pestana, setPestana] = useState<'pedidos' | 'ajustes'>('pedidos')
+  const [pestana, setPestana] = useState<'pedidos' | 'mensajes' | 'ajustes'>('pedidos')
+  const avisos = useAvisos()
   return (
     <div className="admin">
       <header className="admin-cabecera">
@@ -127,6 +129,10 @@ function Panel({ email }: { email: string }) {
           <button className={pestana === 'pedidos' ? 'sel' : ''} onClick={() => setPestana('pedidos')}>
             Pedidos
           </button>
+          <button className={pestana === 'mensajes' ? 'sel' : ''} onClick={() => setPestana('mensajes')}>
+            Mensajes
+            {avisos.pendientes.length > 0 && <span className="globo">{avisos.pendientes.length}</span>}
+          </button>
           <button className={pestana === 'ajustes' ? 'sel' : ''} onClick={() => setPestana('ajustes')}>
             Ajustes
           </button>
@@ -135,7 +141,9 @@ function Panel({ email }: { email: string }) {
           Salir
         </button>
       </header>
-      {pestana === 'pedidos' ? <Pedidos /> : <AjustesForm />}
+      {pestana === 'pedidos' && <Pedidos avisos={avisos} />}
+      {pestana === 'mensajes' && <Mensajes avisos={avisos} />}
+      {pestana === 'ajustes' && <AjustesForm />}
     </div>
   )
 }
@@ -144,7 +152,7 @@ function Panel({ email }: { email: string }) {
 //  Pedidos (en vivo)
 // ---------------------------------------------------------------------------
 
-function Pedidos() {
+function Pedidos({ avisos }: { avisos: Avisos }) {
   const [filtro, setFiltro] = useState<'proximos' | 'todos'>('proximos')
   const [pedidos, setPedidos] = useState<PedidoFila[] | null>(null)
   const [enlaces, setEnlaces] = useState<Record<string, string>>({})
@@ -196,6 +204,7 @@ function Pedidos() {
       setError(mensajeError(error))
       cargar()
     }
+    avisos.recargar()
   }
 
   return (
@@ -251,16 +260,27 @@ function Pedidos() {
                 ) : (
                   <span className="sutil">Sin comprobante</span>
                 )}
+                {avisos.pendientes
+                  .filter((a) => a.pedido.id === p.id)
+                  .map((a) => (
+                    <a
+                      key={a.tipo}
+                      className="btn btn-whatsapp"
+                      href={enlaceWhatsapp(a.pedido.cliente_celular, a.texto)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => avisos.marcar(a, false)}
+                    >
+                      💬 Avisar: {NOMBRE_AVISO[a.tipo]}
+                    </a>
+                  ))}
                 <a
-                  className="btn btn-whatsapp"
-                  href={enlaceWhatsapp(
-                    p.cliente_celular,
-                    `Hola ${p.cliente_nombre.split(' ')[0]}, recibimos tu pedido N.° ${p.numero} de La Económica: lechona para ${p.personas} personas, entrega el ${fechaHoraLarga(Date.parse(p.entrega))}. ¡Gracias!`,
-                  )}
+                  className="btn btn-secundario"
+                  href={enlaceWhatsapp(p.cliente_celular, `Hola ${p.cliente_nombre.split(' ')[0]}, `)}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  WhatsApp
+                  Escribir
                 </a>
               </div>
             </li>
@@ -268,6 +288,203 @@ function Pedidos() {
         </ul>
       )}
     </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+//  Mensajes a clientes: se envían a mano por WhatsApp y quedan marcados
+//  para todo el equipo. (Más adelante: envío automático con la API de Meta.)
+// ---------------------------------------------------------------------------
+
+interface Avisos {
+  pendientes: Aviso[]
+  enviados: AvisoEnviado[]
+  pedidos: Map<string, PedidoAviso>
+  error: string | null
+  cargado: boolean
+  recargar: () => void
+  marcar: (a: Aviso, omitido: boolean) => void
+  desmarcar: (e: AvisoEnviado) => void
+}
+
+function useAvisos(): Avisos {
+  const [pedidos, setPedidos] = useState<PedidoAviso[]>([])
+  const [enviados, setEnviados] = useState<AvisoEnviado[]>([])
+  const [negocio, setNegocio] = useState('La Económica')
+  const [error, setError] = useState<string | null>(null)
+  const [cargado, setCargado] = useState(false)
+  const [reloj, setReloj] = useState(() => Date.now())
+
+  const recargar = useCallback(async () => {
+    try {
+      const desde = new Date(Date.now() - 4 * 86_400_000).toISOString()
+      const r1 = await supabase
+        .from('pedidos')
+        .select('id, numero, created_at, cliente_nombre, cliente_celular, direccion, barrio, entrega, personas, total, estado')
+        .or(`entrega.gte.${desde},created_at.gte.${desde}`)
+      if (r1.error) throw r1.error
+      const ps = r1.data as PedidoAviso[]
+      const ids = ps.map((p) => p.id)
+      const r2 = ids.length
+        ? await supabase.from('avisos_enviados').select('*').in('pedido_id', ids)
+        : { data: [], error: null }
+      if (r2.error) throw r2.error
+      setPedidos(ps)
+      setEnviados(r2.data as AvisoEnviado[])
+      setError(null)
+    } catch (e) {
+      setError(mensajeError(e))
+    } finally {
+      setCargado(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    recargar()
+    supabase
+      .from('ajustes')
+      .select('nombre_negocio')
+      .eq('id', 1)
+      .single()
+      .then(({ data }) => data?.nombre_negocio && setNegocio(data.nombre_negocio))
+    const canal = supabase
+      .channel('avisos-panel')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, () => recargar())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'avisos_enviados' }, () => recargar())
+      .subscribe()
+    // Cada minuto: los recordatorios del día antes aparecen solos.
+    const id = setInterval(() => {
+      setReloj(Date.now())
+      recargar()
+    }, 60_000)
+    return () => {
+      clearInterval(id)
+      supabase.removeChannel(canal)
+    }
+  }, [recargar])
+
+  const pendientes = useMemo(() => avisosPendientes(pedidos, enviados, reloj, negocio), [pedidos, enviados, reloj, negocio])
+  const porId = useMemo(() => new Map(pedidos.map((p) => [p.id, p])), [pedidos])
+
+  const marcar = (a: Aviso, omitido: boolean) => {
+    const fila: AvisoEnviado = { pedido_id: a.pedido.id, tipo: a.tipo, omitido, enviado_at: new Date().toISOString(), enviado_por: null }
+    setEnviados((es) => [...es.filter((e) => !(e.pedido_id === fila.pedido_id && e.tipo === fila.tipo)), fila])
+    supabase
+      .from('avisos_enviados')
+      .upsert({ pedido_id: fila.pedido_id, tipo: fila.tipo, omitido, enviado_at: fila.enviado_at })
+      .then(({ error }) => {
+        if (error) {
+          setError(mensajeError(error))
+          recargar()
+        }
+      })
+  }
+
+  const desmarcar = (e: AvisoEnviado) => {
+    setEnviados((es) => es.filter((x) => !(x.pedido_id === e.pedido_id && x.tipo === e.tipo)))
+    supabase
+      .from('avisos_enviados')
+      .delete()
+      .eq('pedido_id', e.pedido_id)
+      .eq('tipo', e.tipo)
+      .then(({ error }) => {
+        if (error) {
+          setError(mensajeError(error))
+          recargar()
+        }
+      })
+  }
+
+  return { pendientes, enviados, pedidos: porId, error, cargado, recargar, marcar, desmarcar }
+}
+
+function Mensajes({ avisos }: { avisos: Avisos }) {
+  const recientes = avisos.enviados
+    .filter((e) => avisos.pedidos.has(e.pedido_id) && Date.parse(e.enviado_at) > Date.now() - 86_400_000)
+    .sort((a, b) => b.enviado_at.localeCompare(a.enviado_at))
+
+  return (
+    <section className="admin-seccion">
+      <p className="campo-ayuda">
+        Mensajes para los clientes según cómo va su pedido. Toca <strong>Enviar por WhatsApp</strong>: se abre el chat con el
+        mensaje listo, solo dale enviar. Queda marcado para todo el equipo.
+      </p>
+      {avisos.error && <p className="caja-error">{avisos.error}</p>}
+      {!avisos.cargado ? (
+        <div className="cargando">Cargando…</div>
+      ) : avisos.pendientes.length === 0 ? (
+        <p className="ok">✓ Todo al día: no hay mensajes por enviar.</p>
+      ) : (
+        <ul className="lista-pedidos">
+          {avisos.pendientes.map((a) => (
+            <TarjetaAviso key={`${a.pedido.id}:${a.tipo}`} a={a} marcar={avisos.marcar} />
+          ))}
+        </ul>
+      )}
+
+      {recientes.length > 0 && (
+        <>
+          <h3 className="subtitulo">Enviados en las últimas 24 horas</h3>
+          <ul className="lista-enviados">
+            {recientes.map((e) => {
+              const p = avisos.pedidos.get(e.pedido_id)!
+              return (
+                <li key={`${e.pedido_id}:${e.tipo}`}>
+                  <span>
+                    {e.omitido ? '⏭️' : '✓'} N.° {p.numero} · {p.cliente_nombre.split(' ')[0]} · {NOMBRE_AVISO[e.tipo]}
+                    <span className="sutil">
+                      {' '}
+                      · {e.omitido ? 'no se envió' : 'enviado'} {horaCorta(e.enviado_at)}
+                      {e.enviado_por ? ` por ${e.enviado_por.split('@')[0]}` : ''}
+                    </span>
+                  </span>
+                  <button className="btn-enlace" onClick={() => avisos.desmarcar(e)}>
+                    Volver a pendientes
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}
+
+function horaCorta(iso: string) {
+  return new Date(iso).toLocaleTimeString('es-CO', { timeZone: 'America/Bogota', hour: 'numeric', minute: '2-digit' })
+}
+
+function TarjetaAviso({ a, marcar }: { a: Aviso; marcar: (a: Aviso, omitido: boolean) => void }) {
+  const [texto, setTexto] = useState(a.texto)
+  const p = a.pedido
+  return (
+    <li className={`tarjeta aviso aviso-${a.tipo}`}>
+      <div className="pedido-cabeza">
+        <span className="etiqueta-aviso">{NOMBRE_AVISO[a.tipo]}</span>
+        <span className="sutil">N.° {p.numero}</span>
+      </div>
+      <p>
+        <strong>{p.cliente_nombre}</strong> · {p.cliente_celular}
+        <br />
+        <span className="sutil">Entrega: {fechaHoraLarga(Date.parse(p.entrega))}</span>
+      </p>
+      <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={6} aria-label="Mensaje" />
+      <div className="pedido-acciones">
+        <a
+          className="btn btn-whatsapp"
+          href={enlaceWhatsapp(p.cliente_celular, texto)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => marcar({ ...a, texto }, false)}
+        >
+          Enviar por WhatsApp
+        </a>
+        <button className="btn btn-secundario" onClick={() => marcar(a, true)}>
+          No hace falta
+        </button>
+      </div>
+    </li>
   )
 }
 

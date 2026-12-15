@@ -104,6 +104,20 @@ create index if not exists pedidos_entrega_idx on public.pedidos(entrega);
 create index if not exists pedidos_celular_idx on public.pedidos(cliente_celular, created_at);
 
 -- ---------------------------------------------------------------------
+--  Mensajes de WhatsApp a clientes que el administrador ya envió (o decidió
+--  no enviar). Los pendientes se calculan en el panel (pestaña Mensajes).
+-- ---------------------------------------------------------------------
+create table if not exists public.avisos_enviados (
+  pedido_id   uuid not null references public.pedidos(id) on delete cascade,
+  tipo        text not null
+              check (tipo in ('recibido', 'confirmado', 'recordatorio', 'en_camino', 'entregado', 'cancelado')),
+  omitido     boolean not null default false,
+  enviado_at  timestamptz not null default now(),
+  enviado_por text default (auth.jwt() ->> 'email'),
+  primary key (pedido_id, tipo)
+);
+
+-- ---------------------------------------------------------------------
 --  Lo que ve el cliente: ajustes públicos, tamaños y la hora del servidor
 --  (así los horarios salen bien aunque el reloj del celular esté corrido).
 -- ---------------------------------------------------------------------
@@ -269,12 +283,13 @@ alter table public.equipo  enable row level security;
 alter table public.ajustes enable row level security;
 alter table public.tamanos enable row level security;
 alter table public.pedidos enable row level security;
+alter table public.avisos_enviados enable row level security;
 
 do $$
 declare
   t text;
 begin
-  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos']
+  foreach t in array array['equipo', 'ajustes', 'tamanos', 'pedidos', 'avisos_enviados']
   loop
     execute format('drop policy if exists "solo equipo" on public.%I', t);
     execute format(
@@ -335,13 +350,18 @@ create policy "equipo borra comprobantes" on storage.objects for delete to authe
 --  Pedidos en vivo en el panel (todos los celulares ven lo mismo al instante)
 -- ---------------------------------------------------------------------
 do $$
+declare
+  t text;
 begin
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'pedidos'
-  ) then
-    alter publication supabase_realtime add table public.pedidos;
-  end if;
+  foreach t in array array['pedidos', 'avisos_enviados']
+  loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
 exception when undefined_object then
   null;  -- el proyecto no tiene la publicación de tiempo real; el panel recarga solo
 end;
