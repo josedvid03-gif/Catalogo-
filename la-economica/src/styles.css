@@ -1620,6 +1620,22 @@ h3 {
   padding: 2px 8px;
 }
 
+.chip-compras {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--marron);
+  background: var(--crema);
+  border-radius: 999px;
+  padding: 2px 8px;
+  align-self: flex-start;
+}
+
+.chip-compras.ya {
+  background: #e6f4ea;
+  color: #1d6b38;
+}
+
 /* Calendario */
 
 .calendario-cabeza {
@@ -2914,4 +2930,10 @@ h3 {
   flex-direction: column;
   gap: 12px;
   padding: 0 16px 16px;
+}
+
+/* Instalar el panel como app */
+.instalar {
+  gap: 8px;
+  background: var(--crema);
 }

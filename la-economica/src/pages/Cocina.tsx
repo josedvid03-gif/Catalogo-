@@ -26,6 +26,7 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
   const [pedidos, setPedidos] = useState<PedidoCocina[] | null>(null)
   const [cerrados, setCerrados] = useState<Cerrado[]>([])
   const [horas, setHoras] = useState(14)
+  const [compras, setCompras] = useState(2)
   const [cupo, setCupo] = useState(0)
   const [error, setError] = useState<string | null>(null)
 
@@ -45,14 +46,16 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
           .lt('entrega', new Date(hasta).toISOString())
           .order('entrega'),
         supabase.from('dias_cerrados').select('dia, motivo').gte('dia', diaColombia(desde)).lt('dia', diaColombia(hasta)),
-        supabase.from('ajustes').select('anticipacion_horas, cupo_diario').eq('id', 1).single(),
+        supabase.from('ajustes').select('*').eq('id', 1).single(),
       ])
       if (r1.error) throw r1.error
       if (r2.error) throw r2.error
       if (r3.error) throw r3.error
       setPedidos(r1.data as PedidoCocina[])
       setCerrados(r2.data as Cerrado[])
-      setHoras(r3.data.anticipacion_horas)
+      // horas_cocina llega al volver a correr schema.sql; antes de eso se usa la anticipación.
+      setHoras(r3.data.horas_cocina ?? r3.data.anticipacion_horas)
+      setCompras(r3.data.horas_compras ?? 0)
       setCupo(r3.data.cupo_diario ?? 0)
       setError(null)
     } catch (e) {
@@ -78,7 +81,7 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
     }
   }, [cargar])
 
-  const tareas = useMemo(() => tareasCocina(pedidos ?? [], reloj, horas), [pedidos, reloj, horas])
+  const tareas = useMemo(() => tareasCocina(pedidos ?? [], reloj, horas, compras), [pedidos, reloj, horas, compras])
   const porDia = useMemo(() => resumenPorDia(pedidos ?? []), [pedidos])
   const cerradoPorDia = useMemo(() => new Map(cerrados.map((c) => [c.dia, c])), [cerrados])
 
@@ -123,7 +126,10 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
       <div className="tarjeta">
         <div className="cocina-titulo">
           <h3>🔥 Qué preparar</h3>
-          <span className="sutil">Hasta mañana · se empieza {horas} h antes de la entrega</span>
+          <span className="sutil">
+            Hasta mañana · {compras > 0 && `${compras} h de compras + `}
+            {horas} h de cocina antes de la entrega
+          </span>
         </div>
         {tareas.porEmpezar.length === 0 && tareas.enPreparacion.length === 0 ? (
           <p className="ok">✓ Nada por empezar hasta mañana.</p>
@@ -256,7 +262,7 @@ function TareaFila({
           </>
         ) : (
           <>
-            <span>{t.atrasada ? '⚠️ Debía empezar' : 'Empezar'}</span>
+            <span>{t.atrasada ? '⚠️ Debía empezar' : 'Cocinar'}</span>
             <strong>{cuandoCorto(t.inicio, ahora)}</strong>
           </>
         )}
@@ -270,6 +276,11 @@ function TareaFila({
           {p.barrio ? ` · ${p.barrio}` : ''}
           {!enHorno && ` · entrega ${cuandoCorto(t.entrega, ahora)}`}
         </span>
+        {!enHorno && t.compras < t.inicio && (
+          <span className={t.compras <= ahora && !t.atrasada ? 'chip-compras ya' : 'chip-compras'}>
+            🛒 {t.compras <= ahora && !t.atrasada ? 'Hora de comprar' : `Compras ${cuandoCorto(t.compras, ahora)}`}
+          </span>
+        )}
         {t.sinPago && <span className="chip-aviso">Pago sin confirmar</span>}
       </div>
       {enHorno ? (
@@ -356,7 +367,7 @@ function DetalleDia({
                     <span className="sutil">
                       {NOMBRE_ESTADO[p.estado]}
                       {(p.estado === 'nuevo' || p.estado === 'confirmado') &&
-                        ` · empezar ${cuandoCorto(inicioPreparacion(entrega, horas), ahora)}`}
+                        ` · cocinar ${cuandoCorto(inicioPreparacion(entrega, horas), ahora)}`}
                     </span>
                   </span>
                 </li>

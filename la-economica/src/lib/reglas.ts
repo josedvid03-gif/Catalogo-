@@ -13,7 +13,12 @@ export interface Ajustes {
   nombre_negocio: string
   whatsapp: string | null
   envio: number
+  /** Mínimo de horas entre el pedido y la entrega (compras + cocina + margen). */
   anticipacion_horas: number
+  /** Horas de cocina: se empieza a cocinar esto antes de la entrega. */
+  horas_cocina: number
+  /** Horas de compras antes de empezar a cocinar. */
+  horas_compras: number
   hora_desde: number
   hora_hasta: number
   intervalo_min: number
@@ -56,7 +61,9 @@ export const AJUSTES_BASE: Ajustes = {
   nombre_negocio: 'La Mejor Lechonería',
   whatsapp: null,
   envio: 30_000,
-  anticipacion_horas: 14,
+  anticipacion_horas: 18,
+  horas_cocina: 14,
+  horas_compras: 2,
   hora_desde: 8,
   hora_hasta: 18,
   intervalo_min: 60,

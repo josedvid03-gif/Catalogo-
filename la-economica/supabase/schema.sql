@@ -33,7 +33,7 @@ create table if not exists public.ajustes (
   nombre_negocio     text    not null default 'La Mejor Lechonería',
   whatsapp           text,                                       -- número que recibe los pedidos
   envio              integer not null default 30000 check (envio >= 0),
-  anticipacion_horas integer not null default 14 check (anticipacion_horas between 0 and 240),
+  anticipacion_horas integer not null default 18 check (anticipacion_horas between 0 and 240),
   hora_desde         integer not null default 8  check (hora_desde between 0 and 23),
   hora_hasta         integer not null default 18 check (hora_hasta between 0 and 23),  -- última hora de entrega
   intervalo_min      integer not null default 60 check (intervalo_min in (30, 60, 120)),
@@ -61,6 +61,19 @@ update public.ajustes set nombre_negocio = 'La Mejor Lechonería' where nombre_n
 alter table public.ajustes add column if not exists cupo_diario integer not null default 0 check (cupo_diario between 0 and 500);
 -- Fase 5: abono para separar el pedido; el resto se paga al recibir (0 = se paga todo antes).
 alter table public.ajustes add column if not exists abono integer not null default 50000 check (abono >= 0);
+-- Cocina: 14 h cocinando y 2 h de compras antes. Al cliente se le piden 18 h de anticipación.
+-- La primera vez que se agregan estas columnas, la anticipación de 14 h (la de antes) pasa a 18 h;
+-- después se cambia solo desde Ajustes.
+alter table public.ajustes alter column anticipacion_horas set default 18;
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'ajustes' and column_name = 'horas_cocina') then
+    alter table public.ajustes add column horas_cocina integer not null default 14 check (horas_cocina between 0 and 240);
+    update public.ajustes set anticipacion_horas = 18 where anticipacion_horas = 14;
+  end if;
+end $$;
+alter table public.ajustes add column if not exists horas_compras integer not null default 2 check (horas_compras between 0 and 48);
 
 -- Días en que no se hacen entregas (festivos, descanso…). El equipo los cierra desde el calendario.
 create table if not exists public.dias_cerrados (

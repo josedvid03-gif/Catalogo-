@@ -1,9 +1,12 @@
 // Pruebas de las reglas del negocio: `npm test`
 import assert from 'node:assert/strict'
 import {
-  AJUSTES_BASE as A, TAMANOS_BASE, cop, cotizar, diasDeEntrega, entregaValida, primerDiaLibre, celularValido,
+  AJUSTES_BASE, TAMANOS_BASE, cop, cotizar, diasDeEntrega, entregaValida, primerDiaLibre, celularValido,
   instanteColombia, diaColombia, horaTexto, fechaCorta, valorAbono, pagoAhora, saldoDe, saldoPendiente,
 } from './reglas.ts'
+
+// Casos escritos con 14 h de anticipación; el valor de fábrica (18 h) se prueba aparte.
+const A = { ...AJUSTES_BASE, anticipacion_horas: 14 }
 
 let n = 0
 function prueba(nombre: string, f: () => void) {
@@ -80,6 +83,15 @@ prueba('mínimo 14 horas: pedido a las 10:30 p. m. → mañana desde la 1 p. m.'
   // 22:30 + 14 h = 12:30 → primer turno en punto: 1:00 p. m.
   assert.equal(dias[0].turnos[0].ms, Date.parse('2026-12-16T13:00:00-05:00'))
   for (const d of dias) for (const x of d.turnos) assert.ok(x.ms >= ahora + 14 * 3600e3)
+})
+
+prueba('de fábrica: 18 h (14 de cocina + 2 de compras + margen); a las 6 p. m. → mañana desde el mediodía', () => {
+  assert.equal(AJUSTES_BASE.anticipacion_horas, 18)
+  assert.ok(AJUSTES_BASE.anticipacion_horas >= AJUSTES_BASE.horas_cocina + AJUSTES_BASE.horas_compras)
+  const ahora = Date.parse('2026-12-15T18:00:00-05:00')
+  const dias = diasDeEntrega(ahora, AJUSTES_BASE)
+  assert.equal(dias[0].dia, '2026-12-16')
+  assert.equal(dias[0].turnos[0].ms, Date.parse('2026-12-16T12:00:00-05:00'))
 })
 
 prueba('pedido a las 5 a. m. → hoy mismo no; primer turno 7 p. m. no existe, entonces mañana', () => {

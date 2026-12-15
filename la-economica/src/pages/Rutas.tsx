@@ -118,7 +118,10 @@ export function Rutas() {
 
   if (!conductores) return error ? <p className="caja-error">{error}</p> : <div className="cargando">Cargando rutas…</div>
 
-  const sinAsignar = porConductor.get(null) ?? []
+  // Lo ya entregado sin conductor (por ejemplo, lo recogió el cliente) no hay que asignarlo: solo se cuenta.
+  const sinConductor = porConductor.get(null) ?? []
+  const sinAsignar = sinConductor.filter((p) => p.estado !== 'entregado')
+  const entregadasSinConductor = sinConductor.length - sinAsignar.length
   const activos = conductores.filter((c) => c.activo)
   const titulo = fechaLarga(instanteColombia(dia, 12 * 60))
   const manana = diaColombia(Date.now() + DIA)
@@ -159,7 +162,7 @@ export function Rutas() {
         <p className="sutil">
           {paradas.length === 0
             ? 'No hay entregas este día.'
-            : `${paradas.length} ${paradas.length === 1 ? 'entrega' : 'entregas'}${sinAsignar.length ? ` · ${sinAsignar.length} sin conductor` : ' · todas asignadas ✓'}`}
+            : `${paradas.length} ${paradas.length === 1 ? 'entrega' : 'entregas'}${sinAsignar.length ? ` · ${sinAsignar.length} sin conductor` : ' · todas asignadas ✓'}${entregadasSinConductor ? ` · ${entregadasSinConductor} ya entregada${entregadasSinConductor === 1 ? '' : 's'} sin conductor` : ''}`}
         </p>
         {activos.length === 0 && <p className="ok">Agrega tus conductores abajo para poder asignarles las entregas.</p>}
       </div>

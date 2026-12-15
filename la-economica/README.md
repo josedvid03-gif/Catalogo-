@@ -124,6 +124,14 @@ cobro y botones de aviso); el mapa, el enlace de seguimiento y el desglose está
 seguimiento y desglose". El aviso de pedidos nuevos ocupa una sola línea fuera de la pestaña Pedidos.
 Ajustes va en secciones plegables con un resumen de cada una, e incluye el **nombre del negocio**.
 
+**Tiempos de cocina**: 2 h de compras + 14 h de cocina. Al cliente se le piden **18 h de anticipación** (el
+margen sobra para imprevistos). En Cocina cada lechona dice a qué hora comprar ("🛒 Compras hoy 7:00 p. m.") y a
+qué hora empezar a cocinar. Las tres cifras se cambian en Ajustes → Horarios y cupo.
+
+**Otras mejoras**: en Rutas, lo ya entregado sin conductor no sale en "Sin conductor"; en Mensajes van primero
+los de entregas de hoy y mañana; y el panel se puede **instalar como app** en el celular (Ajustes → "Ten el
+panel como app en el celular"; en iPhone: Compartir → Agregar a inicio).
+
 El negocio se llama **La Mejor Lechonería** (antes "La Económica"). El repositorio, la dirección de Vercel y
 las claves guardadas en el celular conservan el nombre viejo a propósito, para no perder nada.
 

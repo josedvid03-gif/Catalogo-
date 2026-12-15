@@ -52,7 +52,10 @@ export function cuandoCorto(ms: number, ahora: number): string {
 
 export interface Tarea {
   pedido: PedidoCocina
+  /** Hora de empezar a cocinar (entrega − horas de cocina). */
   inicio: number
+  /** Hora de salir a comprar (inicio − horas de compras). Igual a inicio si no hay compras. */
+  compras: number
   entrega: number
   /** Ya debía estar en preparación y no ha empezado. */
   atrasada: boolean
@@ -70,21 +73,22 @@ export interface Tareas {
 }
 
 /** Lo que la cocina tiene que hacer ahora y hasta mañana. */
-export function tareasCocina(pedidos: PedidoCocina[], ahora: number, horasPreparacion: number): Tareas {
+export function tareasCocina(pedidos: PedidoCocina[], ahora: number, horasCocina: number, horasCompras = 0): Tareas {
   const finManana = instanteColombia(diaColombia(ahora + DIA), 24 * 60)
   const porEmpezar: Tarea[] = []
   const enPreparacion: Tarea[] = []
   let despues = 0
   for (const p of pedidos) {
     const entrega = Date.parse(p.entrega)
-    const inicio = inicioPreparacion(entrega, horasPreparacion)
-    const t: Tarea = { pedido: p, inicio, entrega, atrasada: false, sinPago: p.estado === 'nuevo' }
+    const inicio = inicioPreparacion(entrega, horasCocina)
+    const compras = inicio - horasCompras * HORA
+    const t: Tarea = { pedido: p, inicio, compras, entrega, atrasada: false, sinPago: p.estado === 'nuevo' }
     if (p.estado === 'preparando') {
       enPreparacion.push(t)
     } else if (p.estado === 'nuevo' || p.estado === 'confirmado') {
       // Una entrega que ya pasó sin moverse de estado queda en Pedidos, no en la cocina.
       if (entrega < ahora) continue
-      if (inicio >= finManana) {
+      if (compras >= finManana) {
         despues++
         continue
       }

@@ -398,7 +398,7 @@ function PasoTamano({
 
       {primerDia && (
         <p className="nota-produccion">
-          🔥 Cada lechona se prepara con {a.anticipacion_horas} horas de anticipación. Si pides ahora, la primera
+          🔥 Pide con {a.anticipacion_horas} horas de anticipación: compramos todo fresco y la cocinamos despacio. Si pides ahora, la primera
           entrega disponible es <strong>{primerDia.nombre.toLowerCase()} {primerDia.fecha}, {primerDia.turnos[0].hora}</strong>
         </p>
       )}
@@ -555,7 +555,7 @@ function PasoEntrega({
       <section className="tarjeta" id="campo-entrega">
         <h3>Día y hora de entrega</h3>
         <p className="campo-ayuda">
-          Preparamos cada lechona con {a.anticipacion_horas} horas de anticipación. Solo ves los horarios que alcanzamos a cumplir.
+          Necesitamos {a.anticipacion_horas} horas para comprar y cocinar tu lechona. Solo ves los horarios que alcanzamos a cumplir.
         </p>
         {!primerDiaLibre(dias) ? (
           <p className="caja-error">No hay horarios disponibles. Escríbenos por WhatsApp.</p>

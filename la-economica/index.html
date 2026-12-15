@@ -12,6 +12,23 @@
     <meta property="og:description" content="Pide tu lechona desde el celular. Para 10 a 150 personas, con platos, tenedores y arepas." />
     <meta property="og:locale" content="es_CO" />
     <title>La Mejor Lechonería · Pide tu lechona</title>
+    <script>
+      // El panel (/admin) se puede instalar en el celular como app aparte.
+      if (location.pathname.indexOf('/admin') === 0) {
+        var m = document.createElement('link')
+        m.rel = 'manifest'
+        m.href = '/panel.webmanifest'
+        document.head.appendChild(m)
+        var t = document.createElement('meta')
+        t.name = 'apple-mobile-web-app-title'
+        t.content = 'Panel lechona'
+        document.head.appendChild(t)
+        var c = document.createElement('meta')
+        c.name = 'apple-mobile-web-app-capable'
+        c.content = 'yes'
+        document.head.appendChild(c)
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

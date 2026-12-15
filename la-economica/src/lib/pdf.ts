@@ -200,7 +200,7 @@ export async function descargarPdf(d: DatosPdf) {
     ...(d.abono != null && d.abono < d.total
       ? [`El pedido se separa con un abono de ${cop(d.abono)}. El saldo se paga al recibir, en efectivo o por Nequi.`]
       : []),
-    `Cada lechona se prepara con ${a.anticipacion_horas} horas de anticipación.`,
+    `Se pide con ${a.anticipacion_horas} horas de anticipación: compramos todo fresco y la cocinamos despacio.`,
     `Envío a cualquier barrio de Bogotá: ${cop(a.envio)}.`,
     `Precios en pesos colombianos. Cotización válida hasta el ${fechaCorta(d.vigenteHasta)}.`,
   ]

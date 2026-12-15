@@ -4,7 +4,7 @@
  * más adelante esta misma lista se puede mandar sola con la API de WhatsApp de Meta.
  * Sin dependencias, para probarla sola (npm test).
  */
-import { cop, fechaHoraLarga, saldoPendiente } from './reglas.ts'
+import { cop, diaColombia, fechaHoraLarga, saldoPendiente } from './reglas.ts'
 import { codigoValido, enlaceSeguimiento } from './seguimiento.ts'
 
 export type TipoAviso = 'recibido' | 'confirmado' | 'recordatorio' | 'en_camino' | 'entregado' | 'cancelado'
@@ -150,4 +150,16 @@ export function avisosPendientes(
     }
   }
   return lista.sort((a, b) => a.orden - b.orden).map(({ orden: _o, ...a }) => a)
+}
+
+/**
+ * Separa los mensajes en los de entregas de hoy y mañana (primero) y los de
+ * entregas más adelante, cada grupo por hora de entrega.
+ */
+export function agruparAvisos(avisos: Aviso[], ahora: number): { pronto: Aviso[]; despues: Aviso[] } {
+  const manana = diaColombia(ahora + 86_400_000)
+  const orden = (a: Aviso, b: Aviso) => a.pedido.entrega.localeCompare(b.pedido.entrega) || a.pedido.numero - b.pedido.numero
+  const pronto = avisos.filter((a) => diaColombia(Date.parse(a.pedido.entrega)) <= manana).sort(orden)
+  const despues = avisos.filter((a) => diaColombia(Date.parse(a.pedido.entrega)) > manana).sort(orden)
+  return { pronto, despues }
 }

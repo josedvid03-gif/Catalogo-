@@ -53,6 +53,16 @@ prueba('qué preparar: orden por hora de inicio, atrasadas y pago sin confirmar'
   assert.equal(t.despues, 1)
 })
 
+prueba('compras: 2 h antes de empezar a cocinar, y cuentan para "hasta mañana"', () => {
+  const ahora = Date.parse('2026-12-15T19:00:00-05:00')
+  const a = pedido('2026-12-17T15:00:00-05:00', 50) // cocinar mañana 1 a. m. del 17 → compras 11 p. m. del 16
+  const t = tareasCocina([a], ahora, 14, 2)
+  assert.equal(t.porEmpezar.length, 1)
+  assert.equal(new Date(t.porEmpezar[0].compras).toISOString(), '2026-12-17T04:00:00.000Z')
+  assert.equal(t.porEmpezar[0].inicio - t.porEmpezar[0].compras, 2 * 3600e3)
+  assert.equal(tareasCocina([a], ahora, 14, 0).despues, 1)
+})
+
 prueba('una entrega que ya pasó no aparece por empezar', () => {
   const ahora = Date.parse('2026-12-16T12:00:00-05:00')
   const t = tareasCocina([pedido('2026-12-16T08:00:00-05:00', 20)], ahora, 14)

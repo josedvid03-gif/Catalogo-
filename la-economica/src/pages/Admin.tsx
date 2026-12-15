@@ -7,12 +7,13 @@ import {
 } from '../lib/reglas'
 import { Campo, Copiar } from '../components/Comunes'
 import { enlaceMaps, enlaceMapsTexto, enlaceWaze, enlaceWazeTexto } from '../lib/ubicacion'
-import { avisosPendientes, NOMBRE_AVISO, type Aviso, type AvisoEnviado, type PedidoAviso } from '../lib/avisos'
+import { agruparAvisos, avisosPendientes, NOMBRE_AVISO, type Aviso, type AvisoEnviado, type PedidoAviso } from '../lib/avisos'
 import { Cocina } from './Cocina'
 import { Rutas } from './Rutas'
 import { Ventas } from './Ventas'
 import { AvisoNuevos, useAlertaPedidos } from '../components/AlertaPedidos'
 import { codigoValido, enlaceSeguimiento } from '../lib/seguimiento'
+import { InstalarPanel } from '../components/Instalar'
 
 const ESTADOS = [
   ['nuevo', 'Nuevo'],
@@ -494,6 +495,7 @@ function Mensajes({ avisos }: { avisos: Avisos }) {
   const recientes = avisos.enviados
     .filter((e) => avisos.pedidos.has(e.pedido_id) && Date.parse(e.enviado_at) > Date.now() - 86_400_000)
     .sort((a, b) => b.enviado_at.localeCompare(a.enviado_at))
+  const grupos = agruparAvisos(avisos.pendientes, Date.now())
 
   return (
     <section className="admin-seccion">
@@ -507,11 +509,29 @@ function Mensajes({ avisos }: { avisos: Avisos }) {
       ) : avisos.pendientes.length === 0 ? (
         <p className="ok">✓ Todo al día: no hay mensajes por enviar.</p>
       ) : (
-        <ul className="lista-pedidos">
-          {avisos.pendientes.map((a) => (
-            <TarjetaAviso key={`${a.pedido.id}:${a.tipo}`} a={a} marcar={avisos.marcar} />
-          ))}
-        </ul>
+        <>
+          {grupos.pronto.length > 0 && (
+            <>
+              <h3 className="subtitulo">Entregas de hoy y mañana ({grupos.pronto.length})</h3>
+              <ul className="lista-pedidos">
+                {grupos.pronto.map((a) => (
+                  <TarjetaAviso key={`${a.pedido.id}:${a.tipo}`} a={a} marcar={avisos.marcar} />
+                ))}
+              </ul>
+            </>
+          )}
+          {grupos.despues.length > 0 && (
+            <>
+              {/* Siguen siendo para enviar ya (p. ej. "pago confirmado"); solo van después. */}
+              <h3 className="subtitulo">Entregas más adelante ({grupos.despues.length})</h3>
+              <ul className="lista-pedidos">
+                {grupos.despues.map((a) => (
+                  <TarjetaAviso key={`${a.pedido.id}:${a.tipo}`} a={a} marcar={avisos.marcar} />
+                ))}
+              </ul>
+            </>
+          )}
+        </>
       )}
 
       {recientes.length > 0 && (
@@ -591,7 +611,7 @@ type Texto = keyof Pick<
 type Numero = keyof Pick<
   Ajustes,
   | 'envio' | 'anticipacion_horas' | 'hora_desde' | 'hora_hasta' | 'intervalo_min' | 'dias_adelante' | 'vigencia_dias'
-  | 'lata_precio' | 'lata_desde' | 'cupo_diario' | 'abono'
+  | 'lata_precio' | 'lata_desde' | 'cupo_diario' | 'abono' | 'horas_cocina' | 'horas_compras'
 >
 
 interface TamanoFila extends Tamano {
@@ -604,6 +624,8 @@ function AjustesForm() {
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  // Las horas de cocina y compras existen después de volver a correr schema.sql.
+  const [conCocina, setConCocina] = useState(false)
 
   useEffect(() => {
     ;(async () => {
@@ -613,6 +635,7 @@ function AjustesForm() {
       ])
       if (r1.error || r2.error) return setError(mensajeError(r1.error || r2.error))
       setA({ ...AJUSTES_BASE, ...(r1.data as Ajustes) })
+      setConCocina('horas_cocina' in (r1.data as object))
       setTamanos(r2.data as TamanoFila[])
     })()
   }, [])
@@ -650,6 +673,8 @@ function AjustesForm() {
     setError(null)
     try {
       if (a.hora_hasta < a.hora_desde) throw new Error('La última hora de entrega debe ser después de la primera')
+      if (conCocina && a.anticipacion_horas < a.horas_compras + a.horas_cocina)
+        throw new Error(`La anticipación debe ser de al menos ${a.horas_compras + a.horas_cocina} horas (compras + cocina)`)
       const vacio = (s: string | null) => (s && s.trim() ? s.trim() : null)
       const { error: e1 } = await supabase
         .from('ajustes')
@@ -664,6 +689,7 @@ function AjustesForm() {
           dias_adelante: a.dias_adelante,
           cupo_diario: a.cupo_diario,
           abono: a.abono,
+          ...(conCocina ? { horas_cocina: a.horas_cocina, horas_compras: a.horas_compras } : {}),
           vigencia_dias: a.vigencia_dias,
           incluye: a.incluye.trim(),
           lata_nombre: a.lata_nombre.trim() || 'Finca lata',
@@ -695,6 +721,7 @@ function AjustesForm() {
 
   return (
     <section className="admin-seccion">
+      <InstalarPanel />
       <p className="sutil ajustes-intro">Toca una sección para abrirla. Al terminar, toca <strong>Guardar cambios</strong>.</p>
       <Grupo titulo="Negocio, envío y abono" resumen={`Envío ${cop(a.envio)} · abono ${a.abono > 0 ? cop(a.abono) : 'no'}`}>
         {txt('nombre_negocio', 'Nombre del negocio', 'Sale en los mensajes, las rutas y los PDF')}
@@ -713,9 +740,17 @@ function AjustesForm() {
 
       <Grupo
         titulo="Horarios y cupo"
-        resumen={`${a.hora_desde}:00 a ${a.hora_hasta}:00 · ${a.cupo_diario > 0 ? `${a.cupo_diario} por día` : 'sin cupo'}`}
+        resumen={`${a.anticipacion_horas} h antes · ${a.cupo_diario > 0 ? `${a.cupo_diario} por día` : 'sin cupo'}`}
       >
-        {num('anticipacion_horas', 'Horas de anticipación para preparar')}
+        {conCocina && num('horas_compras', 'Horas de compras', 'Se sale a comprar esto antes de empezar a cocinar')}
+        {conCocina && num('horas_cocina', 'Horas de cocina', 'Se empieza a cocinar esto antes de la entrega')}
+        {num(
+          'anticipacion_horas',
+          'Anticipación mínima para pedir (horas)',
+          conCocina
+            ? `Compras + cocina = ${a.horas_compras + a.horas_cocina} h. Deja un margen: el cliente solo ve horarios desde ${a.anticipacion_horas} h después de pedir.`
+            : 'El cliente solo ve horarios desde estas horas después de pedir.',
+        )}
         {num('hora_desde', 'Primera hora de entrega (0–23)', 'Ej. 8 = 8:00 a. m.')}
         {num('hora_hasta', 'Última hora de entrega (0–23)', 'Ej. 18 = 6:00 p. m.')}
         <Campo etiqueta="Cada cuánto hay turno">
