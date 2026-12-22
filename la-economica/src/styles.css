@@ -1611,6 +1611,21 @@ h3 {
   font-size: 0.95rem;
 }
 
+/* Mensajes cortos dentro de una tarjeta: "ya pasó el día" y "Juan avisa al salir". */
+.chip-aviso.atrasado {
+  width: fit-content;
+  font-size: 0.82rem;
+  color: var(--error);
+  background: #fdeae6;
+  border-radius: 10px;
+  padding: 5px 10px;
+}
+
+.tarea-salida {
+  padding: 0;
+  font-size: 0.9rem;
+}
+
 .chip-aviso {
   margin-top: 2px;
   font-size: 0.7rem;

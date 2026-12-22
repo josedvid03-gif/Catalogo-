@@ -8,9 +8,10 @@ import { cop, diaColombia, fechaHoraLarga, saldoPendiente } from './reglas.ts'
 import { codigoValido, enlaceSeguimiento } from './seguimiento.ts'
 import { INSTAGRAM } from './redes.ts'
 
-export type TipoAviso = 'recibido' | 'confirmado' | 'recordatorio' | 'en_camino' | 'entregado' | 'cancelado'
+export type TipoAviso = 'confirmado' | 'recordatorio' | 'en_camino' | 'entregado' | 'cancelado'
 
-export const NOMBRE_AVISO: Record<TipoAviso, string> = {
+/** "recibido" ya no se manda (la página se lo dice al cliente al pedir); queda en el historial de antes. */
+export const NOMBRE_AVISO: Record<TipoAviso | 'recibido', string> = {
   recibido: 'Pedido recibido',
   confirmado: 'Pago confirmado',
   recordatorio: 'Recordatorio del día antes',
@@ -40,7 +41,7 @@ export interface PedidoAviso {
 
 export interface AvisoEnviado {
   pedido_id: string
-  tipo: TipoAviso
+  tipo: TipoAviso | 'recibido'
   enviado_at: string
   enviado_por: string | null
   omitido: boolean
@@ -56,7 +57,7 @@ const H = 3_600_000
 
 /** El mensaje que toca según el estado del pedido (solo el más reciente). */
 const POR_ESTADO: Record<PedidoAviso['estado'], TipoAviso | null> = {
-  nuevo: 'recibido',
+  nuevo: null, // falta revisar el pago: el botón "Pago OK y avisar" confirma y avisa de una vez
   confirmado: 'confirmado',
   preparando: 'confirmado',
   en_camino: 'en_camino',
@@ -65,7 +66,7 @@ const POR_ESTADO: Record<PedidoAviso['estado'], TipoAviso | null> = {
 }
 
 /** Los mensajes que llevan el enlace para que el cliente vea cómo va su pedido. */
-const CON_ENLACE: TipoAviso[] = ['recibido', 'confirmado', 'recordatorio', 'en_camino']
+const CON_ENLACE: TipoAviso[] = ['confirmado', 'recordatorio', 'en_camino']
 
 export function textoAviso(tipo: TipoAviso, p: PedidoAviso, negocio: string, origen = ''): string {
   const base = textoBase(tipo, p, negocio)
@@ -78,25 +79,19 @@ function textoBase(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
   const nombre = p.cliente_nombre.trim().split(/\s+/)[0]
   const fecha = fechaHoraLarga(Date.parse(p.entrega))
   const lugar = [p.direccion, p.barrio].filter(Boolean).join(', ')
-  // "10:00 a. m." ya termina en punto: no se le pone otro.
-  const fechaPunto = fecha.endsWith('.') ? fecha : `${fecha}.`
   const saldo = saldoPendiente(p)
   switch (tipo) {
-    case 'recibido':
-      return (
-        `Hola ${nombre} 👋, recibimos tu pedido N.° ${p.numero} en ${negocio}: lechona para ${p.personas} personas, ` +
-        `entrega el ${fechaPunto} Estamos revisando tu comprobante y en un momento te confirmamos. 🐷`
-      )
+    // Es el primer mensaje que recibe el cliente: dice de quién es y cuál pedido.
     case 'confirmado':
       if (saldo > 0) {
         return (
-          `¡Listo, ${nombre}! ✅ Confirmamos tu abono de ${cop(p.abono ?? 0)}. Tu lechona para ${p.personas} personas ` +
+          `¡Hola ${nombre}! 👋 Somos ${negocio}, por tu pedido N.° ${p.numero}. ✅ Confirmamos tu abono de ${cop(p.abono ?? 0)}. Tu lechona para ${p.personas} personas ` +
           `queda agendada para el ${fecha} en ${lugar}. El saldo de ${cop(saldo)} lo pagas al recibir, en efectivo o por Nequi. ` +
           `Si necesitas cambiar algo, escríbenos por aquí.`
         )
       }
       return (
-        `¡Listo, ${nombre}! ✅ Confirmamos tu pago de ${cop(p.total)}. Tu lechona para ${p.personas} personas ` +
+        `¡Hola ${nombre}! 👋 Somos ${negocio}, por tu pedido N.° ${p.numero}. ✅ Confirmamos tu pago de ${cop(p.total)}. Tu lechona para ${p.personas} personas ` +
         `queda agendada para el ${fecha} en ${lugar}. Si necesitas cambiar algo, escríbenos por aquí.`
       )
     case 'recordatorio':
@@ -121,6 +116,21 @@ function textoBase(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
   }
 }
 
+/** "Voy en camino", mandado por el conductor desde su celular al salir (el cliente no conoce ese número: se presenta). */
+export function textoSalida(
+  conductor: string,
+  p: { cliente_nombre: string; direccion: string; barrio: string | null; saldo: number; codigo?: string | null },
+  negocio: string,
+  origen = '',
+): string {
+  const lugar = [p.direccion, p.barrio].filter(Boolean).join(', ')
+  const base =
+    `Hola ${p.cliente_nombre.trim().split(/\s+/)[0]}, soy ${conductor.trim().split(/\s+/)[0]} de ${negocio}. ` +
+    `¡Ya voy en camino con tu lechona! 🚚🐷 Llego en un rato a ${lugar}.` +
+    (p.saldo > 0 ? ` Ten listo el saldo de ${cop(p.saldo)} (efectivo o Nequi).` : '')
+  return origen && codigoValido(p.codigo) ? `${base}\n\nMira por dónde voy aquí: ${enlaceSeguimiento(p.codigo, origen)}` : base
+}
+
 /**
  * Mensajes pendientes por enviar, del más urgente al menos urgente.
  * - Uno por el estado actual del pedido (si ya se mandó o se omitió, no sale).
@@ -143,8 +153,7 @@ export function avisosPendientes(
     const entrega = Date.parse(p.entrega)
     if ((p.estado === 'entregado' || p.estado === 'cancelado') && entrega < ahora - 72 * H) continue
     const tipo = POR_ESTADO[p.estado]
-    // "Pedido recibido" va primero que todo: el cliente acaba de pagar y espera respuesta.
-    if (tipo) agregar(p, tipo, tipo === 'recibido' ? Date.parse(p.created_at) - 1e13 : entrega)
+    if (tipo) agregar(p, tipo, entrega)
     const anticipacion = entrega - Date.parse(p.created_at)
     if (
       (p.estado === 'confirmado' || p.estado === 'preparando') &&

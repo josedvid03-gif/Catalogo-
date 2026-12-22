@@ -144,14 +144,6 @@ export function Ventas() {
                   </span>
                 </li>
               )}
-              {r.efectivo.n > 0 && (
-                <li>
-                  <span>Saldos cobrados en efectivo</span>
-                  <span>
-                    {r.efectivo.n} · {cop(r.efectivo.total)}
-                  </span>
-                </li>
-              )}
               {r.porConfirmar.n > 0 && (
                 <li className="pendiente">
                   <span>Pago sin confirmar (no cuenta)</span>
@@ -214,17 +206,18 @@ export function Ventas() {
 
           {r.lechonas > 0 && (
             <div className="tarjeta">
-              <h3>Cómo pagaron al pedir</h3>
+              <h3>Por dónde entró la plata</h3>
               <ul className="venta-lineas">
-                {(['nequi', 'transferencia'] as const).map((m) => (
+                {(['nequi', 'transferencia', 'efectivo'] as const).map((m) => (
                   <li key={m}>
-                    <span>{m === 'nequi' ? 'Nequi' : 'Transferencia'}</span>
+                    <span>{m === 'nequi' ? 'Nequi' : m === 'transferencia' ? 'Transferencia' : 'Efectivo'}</span>
                     <span>
-                      {r.metodos[m].n} · {cop(r.metodos[m].total)} · {Math.round((r.metodos[m].total / r.ventas) * 100)} %
+                      {r.recibido[m].n} {r.recibido[m].n === 1 ? 'pago' : 'pagos'} · {cop(r.recibido[m].total)}
                     </span>
                   </li>
                 ))}
               </ul>
+              <p className="campo-ayuda">Abonos y saldos ya recibidos. Lo que falta cobrar está arriba.</p>
               {r.barrios.length > 0 && (
                 <>
                   <h3>Barrios que más piden</h3>

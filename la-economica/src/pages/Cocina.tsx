@@ -7,7 +7,7 @@ import {
 } from '../lib/cocina'
 
 const DIA = 86_400_000
-const COLUMNAS = 'id, numero, entrega, personas, lata_nombre, lata_precio, estado, cliente_nombre, barrio, direccion'
+const COLUMNAS = 'id, numero, entrega, personas, lata_nombre, lata_precio, estado, cliente_nombre, barrio, direccion, conductor_id'
 
 interface Cerrado {
   dia: string
@@ -18,7 +18,7 @@ interface Cerrado {
  * Cocina: qué lechona empezar y a qué hora, el calendario del mes con el
  * cupo de cada día y el detalle de lo que sale cada día.
  */
-export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAjustes: () => void }) {
+export function Cocina({ alCambiar, irAAjustes, irAPedidos }: { alCambiar: () => void; irAAjustes: () => void; irAPedidos: () => void }) {
   const [reloj, setReloj] = useState(() => Date.now())
   const hoy = diaColombia(reloj)
   const [mes, setMes] = useState(() => hoy.slice(0, 7))
@@ -28,6 +28,8 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
   const [horas, setHoras] = useState(14)
   const [compras, setCompras] = useState(2)
   const [cupo, setCupo] = useState(0)
+  /** Conductores activos: ellos mismos avisan cuando salen. */
+  const [conductores, setConductores] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
 
   const cargar = useCallback(async () => {
@@ -38,7 +40,7 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
       const ahora = Date.now()
       const desde = Math.min(inicioMes, instanteColombia(diaColombia(ahora - DIA), 0))
       const hasta = Math.max(finMes, instanteColombia(diaColombia(ahora + 3 * DIA), 0))
-      const [r1, r2, r3] = await Promise.all([
+      const [r1, r2, r3, r4] = await Promise.all([
         supabase
           .from('pedidos')
           .select(COLUMNAS)
@@ -47,16 +49,19 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
           .order('entrega'),
         supabase.from('dias_cerrados').select('dia, motivo').gte('dia', diaColombia(desde)).lt('dia', diaColombia(hasta)),
         supabase.from('ajustes').select('*').eq('id', 1).single(),
+        supabase.from('conductores').select('id, nombre').eq('activo', true),
       ])
       if (r1.error) throw r1.error
       if (r2.error) throw r2.error
       if (r3.error) throw r3.error
+      if (r4.error) throw r4.error
       setPedidos(r1.data as PedidoCocina[])
       setCerrados(r2.data as Cerrado[])
       // horas_cocina llega al volver a correr schema.sql; antes de eso se usa la anticipación.
       setHoras(r3.data.horas_cocina ?? r3.data.anticipacion_horas)
       setCompras(r3.data.horas_compras ?? 0)
       setCupo(r3.data.cupo_diario ?? 0)
+      setConductores(Object.fromEntries((r4.data as { id: string; nombre: string }[]).map((c) => [c.id, c.nombre.split(' ')[0]])))
       setError(null)
     } catch (e) {
       setError(mensajeError(e))
@@ -89,8 +94,7 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
     setPedidos((ps) => ps?.map((x) => (x.id === p.id ? { ...x, estado } : x)) ?? null)
     const { error } = await supabase.from('pedidos').update({ estado }).eq('id', p.id)
     if (error) {
-      setError(mensajeError(error))
-      cargar()
+      void cargar().then(() => setError(mensajeError(error))) // recargar borra el error: se muestra después
     }
     alCambiar()
   }
@@ -99,8 +103,7 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
     setCerrados((cs) => [...cs.filter((c) => c.dia !== dia), { dia, motivo: motivo || null }])
     const { error } = await supabase.from('dias_cerrados').upsert({ dia, motivo: motivo.trim() || null })
     if (error) {
-      setError(mensajeError(error))
-      cargar()
+      void cargar().then(() => setError(mensajeError(error))) // recargar borra el error: se muestra después
     }
   }
 
@@ -108,8 +111,7 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
     setCerrados((cs) => cs.filter((c) => c.dia !== dia))
     const { error } = await supabase.from('dias_cerrados').delete().eq('dia', dia)
     if (error) {
-      setError(mensajeError(error))
-      cargar()
+      void cargar().then(() => setError(mensajeError(error))) // recargar borra el error: se muestra después
     }
   }
 
@@ -136,7 +138,7 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
         ) : (
           <ul className="tareas">
             {tareas.porEmpezar.map((t) => (
-              <TareaFila key={t.pedido.id} t={t} ahora={reloj} cambiarEstado={cambiarEstado} />
+              <TareaFila key={t.pedido.id} t={t} ahora={reloj} cambiarEstado={cambiarEstado} revisarPago={irAPedidos} />
             ))}
           </ul>
         )}
@@ -145,7 +147,14 @@ export function Cocina({ alCambiar, irAAjustes }: { alCambiar: () => void; irAAj
             <h4 className="cocina-sub">En preparación</h4>
             <ul className="tareas">
               {tareas.enPreparacion.map((t) => (
-                <TareaFila key={t.pedido.id} t={t} ahora={reloj} cambiarEstado={cambiarEstado} />
+                <TareaFila
+                  key={t.pedido.id}
+                  t={t}
+                  ahora={reloj}
+                  cambiarEstado={cambiarEstado}
+                  revisarPago={irAPedidos}
+                  conductor={conductores[t.pedido.conductor_id ?? '']}
+                />
               ))}
             </ul>
           </>
@@ -245,10 +254,15 @@ function TareaFila({
   t,
   ahora,
   cambiarEstado,
+  revisarPago,
+  conductor,
 }: {
   t: Tarea
   ahora: number
   cambiarEstado: (p: PedidoCocina, e: EstadoPedido) => void
+  revisarPago: () => void
+  /** Nombre del conductor asignado, si tiene. */
+  conductor?: string
 }) {
   const p = t.pedido
   const enHorno = p.estado === 'preparando'
@@ -283,9 +297,21 @@ function TareaFila({
         )}
         {t.sinPago && <span className="chip-aviso">Pago sin confirmar</span>}
       </div>
-      {enHorno ? (
+      {enHorno && conductor ? (
+        // El conductor marca la salida en su página: así el cliente ve "va en camino" cuando de verdad salió.
+        <p className="tarea-boton tarea-salida">
+          🚚 {conductor} avisa al salir ·{' '}
+          <button className="btn-enlace en-linea" onClick={() => cambiarEstado(p, 'en_camino')}>
+            Ya salió
+          </button>
+        </p>
+      ) : enHorno ? (
         <button className="btn btn-primario tarea-boton" onClick={() => cambiarEstado(p, 'en_camino')}>
-          Lista, despachar
+          Ya salió a entregar
+        </button>
+      ) : t.sinPago ? (
+        <button className="btn btn-secundario tarea-boton" onClick={revisarPago}>
+          Revisar el pago
         </button>
       ) : (
         <button className="btn btn-primario tarea-boton" onClick={() => cambiarEstado(p, 'preparando')}>

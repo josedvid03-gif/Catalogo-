@@ -77,8 +77,7 @@ export function Rutas() {
   }, [cargar])
 
   const fallo = (e: unknown) => {
-    setError(mensajeError(e))
-    cargar()
+    void cargar().then(() => setError(mensajeError(e))) // recargar borra el error: se muestra después
   }
 
   /** Guarda varios cambios de pedidos a la vez (y los muestra de una vez). */

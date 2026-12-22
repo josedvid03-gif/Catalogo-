@@ -1,6 +1,6 @@
 // Pruebas de los mensajes a clientes: `npm test`
 import assert from 'node:assert/strict'
-import { agruparAvisos, avisosPendientes, textoAviso, type PedidoAviso } from './avisos.ts'
+import { agruparAvisos, avisosPendientes, textoAviso, textoSalida, type PedidoAviso } from './avisos.ts'
 
 let n = 0
 function prueba(nombre: string, f: () => void) {
@@ -18,11 +18,18 @@ const base: PedidoAviso = {
 const p = (c: Partial<PedidoAviso>): PedidoAviso => ({ ...base, ...c })
 const tipos = (l: ReturnType<typeof avisosPendientes>) => l.map((a) => `${a.pedido.id}:${a.tipo}`)
 
-prueba('pedido nuevo → "Pedido recibido"', () => {
-  const l = avisosPendientes([p({})], [], ahora, 'La Mejor Lechonería')
-  assert.deepEqual(tipos(l), ['p1:recibido'])
-  assert.match(l[0].texto, /^Hola Ana 👋, recibimos tu pedido N\.° 1001 en La Mejor Lechonería/)
-  assert.ok(!l[0].texto.includes('..'), 'sin punto doble')
+prueba('pedido nuevo: sin mensaje hasta revisar el pago', () => {
+  assert.deepEqual(avisosPendientes([p({})], [], ahora, 'X'), [])
+})
+
+prueba('el conductor se presenta, recuerda el saldo y deja el enlace', () => {
+  const c = 'b'.repeat(32)
+  const t = textoSalida('Juan Pérez', { ...base, saldo: 390000, codigo: c }, 'La Mejor Lechonería', 'https://x.co')
+  assert.match(t, /^Hola Ana, soy Juan de La Mejor Lechonería\. ¡Ya voy en camino/)
+  assert.ok(t.includes('Calle 80 # 20-15, Kennedy') && t.includes('$ 390.000'))
+  assert.ok(t.endsWith(`https://x.co/seguimiento/${c}`))
+  const pago = textoSalida('Juan', { ...base, saldo: 0 }, 'X', 'https://x.co')
+  assert.ok(!pago.includes('saldo') && !pago.includes('/seguimiento/'), 'pagó todo y sin código')
 })
 
 prueba('solo el mensaje del estado actual (no los viejos)', () => {
@@ -31,11 +38,12 @@ prueba('solo el mensaje del estado actual (no los viejos)', () => {
 })
 
 prueba('lo ya enviado u omitido no vuelve a salir', () => {
-  assert.deepEqual(avisosPendientes([p({})], [{ pedido_id: 'p1', tipo: 'recibido' }], ahora, 'X'), [])
+  assert.deepEqual(avisosPendientes([p({ estado: 'confirmado' })], [{ pedido_id: 'p1', tipo: 'confirmado' }], ahora, 'X'), [])
 })
 
 prueba('el pago confirmado dice el valor y la dirección', () => {
   const t = textoAviso('confirmado', p({ estado: 'confirmado' }), 'X')
+  assert.ok(t.startsWith('¡Hola Ana! 👋 Somos X, por tu pedido N.° 1001.'))
   assert.ok(t.includes('$ 440.000') && t.includes('Calle 80 # 20-15, Kennedy'))
 })
 
@@ -50,18 +58,18 @@ prueba('recordatorio el día antes, solo si pidió con más de un día', () => {
   assert.deepEqual(avisosPendientes([lejos], [{ pedido_id: 'p1', tipo: 'confirmado' }], ahora, 'X'), [])
 })
 
-prueba('los nuevos van primero; luego por hora de entrega', () => {
+prueba('van por hora de entrega', () => {
   const l = avisosPendientes(
     [
       p({ id: 'a', estado: 'en_camino', entrega: '2026-12-15T11:00:00-05:00' }),
       p({ id: 'b', estado: 'confirmado', entrega: '2026-12-15T15:00:00-05:00' }),
-      p({ id: 'c', estado: 'nuevo', entrega: '2026-12-20T12:00:00-05:00' }),
+      p({ id: 'c', estado: 'confirmado', entrega: '2026-12-20T12:00:00-05:00' }),
     ],
     [],
     ahora,
     'X',
   )
-  assert.deepEqual(tipos(l), ['c:recibido', 'a:en_camino', 'b:confirmado'])
+  assert.deepEqual(tipos(l), ['a:en_camino', 'b:confirmado', 'c:confirmado'])
 })
 
 prueba('pedidos cerrados hace más de 3 días ya no generan mensajes', () => {
@@ -91,7 +99,7 @@ prueba('con abono, los mensajes recuerdan el saldo por cobrar', () => {
 })
 
 prueba('agrupa: entregas de hoy y mañana primero, el resto después', () => {
-  const a = (numero: number, entrega: string) => ({ pedido: p({ id: String(numero), numero, entrega }), tipo: 'recibido' as const, texto: '' })
+  const a = (numero: number, entrega: string) => ({ pedido: p({ id: String(numero), numero, entrega }), tipo: 'confirmado' as const, texto: '' })
   const g = agruparAvisos(
     [a(1, '2026-12-18T10:00:00-05:00'), a(2, '2026-12-16T20:30:00-05:00'), a(3, '2026-12-15T15:00:00-05:00'), a(4, '2026-12-17T08:00:00-05:00')],
     ahora,

@@ -30,12 +30,15 @@ todo el equipo, con quién y a qué hora; si uno se marcó por error, se devuelv
 
 | Cuándo | Mensaje |
 | --- | --- |
-| Llega un pedido nuevo | Pedido recibido (estamos revisando tu comprobante) |
-| Pasa a *Pago confirmado* | Pago confirmado, con valor, fecha y dirección |
+| Se toca **✅ Pago OK y avisar** (o pasa a *Pago confirmado*) | Pago confirmado, con valor, fecha y dirección |
 | El día antes de la entrega (si pidió con más de un día) | Recordatorio |
-| Pasa a *En camino* | Tu lechona va en camino |
+| Pasa a *En camino* | Tu lechona va en camino (lo manda el conductor al salir; solo queda pendiente si se marcó desde el panel) |
 | Pasa a *Entregado* | Gracias por tu compra |
 | Pasa a *Cancelado* | Pedido cancelado |
+
+Un pedido nuevo no genera mensaje: la página ya le dice al cliente que se recibió. En su tarjeta,
+**✅ Pago OK y avisar** confirma el pago y abre WhatsApp con el mensaje, todo en un toque. Cancelar, o seguir
+sin el pago confirmado, pide confirmación. *Por entregar* incluye lo que quedó sin cerrar de otros días.
 
 Solo sale el mensaje del estado actual: si un pedido pasa de nuevo a en camino sin avisar, no se manda el
 viejo. En la tarjeta de cada pedido también aparece el botón **"💬 Avisar"** cuando hay algo pendiente.
@@ -48,8 +51,8 @@ los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, l
 
 - **Qué preparar**: cada lechona con la hora a la que hay que empezarla (entrega − 14 horas), de ahora
   hasta mañana, en orden. Las que ya debían haber empezado salen en rojo, y las de pago sin confirmar
-  llevan aviso. **Empezar** la pasa a *Preparando*; **Lista, despachar** la pasa a *En camino* (y en
-  Mensajes aparece el aviso para el cliente).
+  dicen **Revisar el pago** en vez de Empezar. **Empezar** la pasa a *Preparando*. Con conductor asignado,
+  *En camino* lo marca él al salir; sin conductor sale el botón **Ya salió a entregar**.
 - **Calendario del mes**: cuántas lechonas hay cada día y, si hay cupo, en colores: café con pedidos,
   amarillo casi lleno, rojo lleno, rayado cerrado.
 - **Detalle del día**: total de lechonas y personas, cuántas de cada tamaño, Finca latas y la lista por
@@ -63,6 +66,7 @@ los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, l
 **Rutas y conductores (pestaña Rutas)**:
 
 - Se elige el día (Hoy, Mañana o una fecha) y se ven las entregas **sin conductor** con un selector para asignarlas.
+  Si hay **un solo conductor activo**, la entrega se le asigna sola al confirmar el pago.
 - Cada conductor tiene su tarjeta con las paradas numeradas, la distancia desde la anterior, flechas para
   cambiar el orden y **Ordenar por hora y cercanía** (por hora de entrega y, dentro de la misma hora, la más cercana).
 - **Enviar ruta** abre WhatsApp con la lista de paradas y su enlace; **Ruta en Maps** abre toda la ruta en Google Maps.
@@ -70,9 +74,9 @@ los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, l
   cuenta ni contraseña. Si se pierde o se comparte, **Cambiar enlace** deja inservible el anterior;
   **Apagar** lo desactiva sin borrarlo.
 - **Página del conductor**: entregas de hoy y mañana en orden, con Google Maps, Waze, llamar y WhatsApp al
-  cliente. **Salí hacia allá** pasa el pedido a *En camino* y **Entregado** lo cierra (con 15 minutos para
-  deshacer). El panel lo ve en vivo y en Mensajes aparece el aviso para el cliente. Si el pago no está
-  confirmado, no puede despacharlo.
+  cliente. **Salí, avisar al cliente** pasa el pedido a *En camino* y abre el WhatsApp con el mensaje y el enlace
+  de seguimiento; **Entregado** lo cierra (con 15 minutos para deshacer). El panel lo ve en vivo. Si el pago no
+  está confirmado, no puede despacharlo. En *Hoy* también sale lo que quedó sin marcar de los últimos 7 días.
 
 **Abono para separar el pedido**: el cliente separa su lechona con un **abono** (de fábrica $50.000; se cambia en
 Ajustes → "Abono para separar el pedido", 0 = se paga todo antes) o, si quiere, paga todo. El resto se paga
@@ -89,7 +93,7 @@ Ajustes → "Abono para separar el pedido", 0 = se paga todo antes) o, si quiere
 - **Panel**: cada pedido dice "saldo por cobrar" o "cobrado en efectivo/Nequi"; se puede marcar a mano (por
   ejemplo si el cliente transfirió directo) y deshacer. Rutas muestra cuánto cobra cada conductor.
 - **Ventas**: suma el valor total de los pedidos confirmados y muestra aparte los saldos por cobrar y lo
-  cobrado en efectivo. El archivo de Excel trae abono, saldo y si ya se cobró.
+  recibido por Nequi, transferencia y efectivo (cada abono y cada saldo donde de verdad entró). El archivo de Excel trae abono, saldo y si ya se cobró.
 
 **Aviso de pedido nuevo (todo el panel)**: cuando entra un pedido suena una campanita, vibra (Android), sale
 un aviso arriba con el número, el cliente, el tamaño y la entrega, y la pestaña del navegador dice
@@ -101,7 +105,7 @@ navegador cerrado no suena; al volver a abrirlo, avisa de lo que llegó mientras
 **Seguimiento del cliente (`/seguimiento/…`)**: cada pedido tiene un enlace privado donde el cliente ve en qué
 va (recibido → pago confirmado → preparando → en camino → entregado), con la fecha, la dirección y un botón
 para escribir por WhatsApp. Se actualiza sola. El enlace sale en la confirmación ("Ver cómo va mi pedido"),
-en el mensaje de WhatsApp del pedido y en los mensajes de *recibido*, *confirmado*, *recordatorio* y
+en el mensaje de WhatsApp del pedido y en los mensajes de *confirmado*, *recordatorio* y
 *en camino*. En cada pedido del panel está **🔗 Enlace de seguimiento** para copiarlo.
 
 **Ventas (pestaña Ventas)**: por semana, mes o año (con ‹ › para ver los anteriores): total vendido y cuánto

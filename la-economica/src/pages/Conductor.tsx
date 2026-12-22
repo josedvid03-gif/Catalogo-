@@ -3,10 +3,13 @@ import { useParams } from 'react-router-dom'
 import { configurado, mensajeError, supabase } from '../lib/supabase'
 import { NOMBRE_METODO_SALDO, cop, diaColombia, enlaceWhatsapp, fechaLarga, horaTexto, saldoDe, type MetodoSaldo } from '../lib/reglas'
 import { distanciaKm, enlaceRutaMaps, enlacesParada, punto, queLleva, textoDistancia, type Parada } from '../lib/rutas'
+import { textoSalida } from '../lib/avisos'
 import { CompartirUbicacion } from '../components/CompartirUbicacion'
 
 interface Entrega extends Parada {
   entregado_at: string | null
+  /** Código de seguimiento, para el mensaje al cliente. */
+  codigo?: string | null
 }
 
 interface Datos {
@@ -70,11 +73,16 @@ export default function Conductor() {
   const ahora = reloj + desfase
   const hoy = diaColombia(ahora)
   const manana = diaColombia(ahora + DIA)
-  const lista = useMemo(
-    () => (datos?.entregas ?? []).filter((e) => diaColombia(Date.parse(e.entrega)) === (dia === 'hoy' ? hoy : manana)),
-    [datos, dia, hoy, manana],
+  // "Hoy" también trae lo que quedó sin marcar de días anteriores.
+  const delDia = useCallback(
+    (d: 'hoy' | 'manana') =>
+      (datos?.entregas ?? []).filter((e) => {
+        const suyo = diaColombia(Date.parse(e.entrega))
+        return d === 'hoy' ? suyo <= hoy : suyo === manana
+      }),
+    [datos, hoy, manana],
   )
-  const cuantas = (d: string) => (datos?.entregas ?? []).filter((e) => diaColombia(Date.parse(e.entrega)) === d).length
+  const lista = useMemo(() => delDia(dia), [delDia, dia])
 
   const cobrar = async (e: Entrega, metodo: MetodoSaldo | null) => {
     setOcupado(e.id)
@@ -155,10 +163,10 @@ export default function Conductor() {
 
       <div className="filtros">
         <button className={dia === 'hoy' ? 'sel' : ''} onClick={() => setDia('hoy')}>
-          Hoy ({cuantas(hoy)})
+          Hoy ({delDia('hoy').length})
         </button>
         <button className={dia === 'manana' ? 'sel' : ''} onClick={() => setDia('manana')}>
-          Mañana ({cuantas(manana)})
+          Mañana ({delDia('manana').length})
         </button>
       </div>
 
@@ -167,7 +175,7 @@ export default function Conductor() {
       ) : (
         <>
           <p className="sutil centro">
-            {fechaLarga(Date.parse(lista[0].entrega))} · {pendientes.length === 0 ? '¡Todas entregadas! 🎉' : `${pendientes.length} por entregar`}
+            {fechaLarga(dia === 'hoy' ? ahora : ahora + DIA)} · {pendientes.length === 0 ? '¡Todas entregadas! 🎉' : `${pendientes.length} por entregar`}
           </p>
           {(porCobrar > 0 || cobrados.length > 0) && (
             <div className="tarjeta caja-cobros">
@@ -210,6 +218,9 @@ export default function Conductor() {
                     </div>
                     {antes && aqui && <span className="sutil entrega-dist">{textoDistancia(distanciaKm(antes, aqui))}</span>}
                   </div>
+                  {!hecha && diaColombia(Date.parse(e.entrega)) < hoy && (
+                    <p className="chip-aviso atrasado">⚠️ Era para el {fechaLarga(Date.parse(e.entrega))}: si ya la entregaste, márcala</p>
+                  )}
                   <p className="entrega-que">{queLleva(e)}</p>
                   <p>
                     📍 <strong>{e.direccion}</strong>
@@ -270,7 +281,7 @@ export default function Conductor() {
                       </a>
                       <a
                         className="btn btn-secundario"
-                        href={enlaceWhatsapp(e.cliente_celular, `Hola ${nombre}, soy ${datos.conductor.split(' ')[0]} de ${negocio}. Voy con tu lechona 🐷`)}
+                        href={enlaceWhatsapp(e.cliente_celular, `Hola ${nombre}, soy ${datos.conductor.split(' ')[0]} de ${negocio}. `)}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -298,14 +309,24 @@ export default function Conductor() {
                       </button>
                       {falta && <p className="campo-ayuda centro">Primero anota cómo te pagó el saldo.</p>}
                     </>
+                  ) : ocupado === e.id || e.estado === 'nuevo' ? (
+                    <button className="btn btn-primario btn-bloque" disabled>
+                      {ocupado === e.id ? 'Guardando…' : '🚚 Salí, avisar al cliente'}
+                    </button>
                   ) : (
-                    <button
+                    // Un solo toque: marca "en camino" y abre el mensaje para el cliente.
+                    <a
                       className="btn btn-primario btn-bloque"
-                      disabled={ocupado === e.id || e.estado === 'nuevo'}
+                      href={enlaceWhatsapp(
+                        e.cliente_celular,
+                        textoSalida(datos.conductor, { ...e, saldo: falta ? s : 0 }, negocio, window.location.origin),
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
                       onClick={() => marcar(e, 'en_camino')}
                     >
-                      {ocupado === e.id ? 'Guardando…' : '🚚 Salí hacia allá'}
-                    </button>
+                      🚚 Salí, avisar al cliente
+                    </a>
                   )}
                 </li>
               )

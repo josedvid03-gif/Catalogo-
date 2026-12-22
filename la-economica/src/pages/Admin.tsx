@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import type { Session } from '@supabase/supabase-js'
 import { configurado, mensajeError, supabase, urlPublica } from '../lib/supabase'
 import {
-  AJUSTES_BASE, NOMBRE_METODO_SALDO, cop, enlaceWhatsapp, fechaHoraLarga, diaColombia, instanteColombia, saldoDe,
+  AJUSTES_BASE, NOMBRE_METODO_SALDO, cop, enlaceWhatsapp, fechaHoraLarga, diaColombia, saldoDe,
   type Ajustes, type MetodoSaldo, type Tamano,
 } from '../lib/reglas'
 import { Campo, Copiar } from '../components/Comunes'
 import { enlaceMaps, enlaceMapsTexto, enlaceWaze, enlaceWazeTexto } from '../lib/ubicacion'
-import { agruparAvisos, avisosPendientes, NOMBRE_AVISO, type Aviso, type AvisoEnviado, type PedidoAviso } from '../lib/avisos'
+import { agruparAvisos, avisosPendientes, NOMBRE_AVISO, textoAviso, type Aviso, type AvisoEnviado, type PedidoAviso } from '../lib/avisos'
 import { Cocina } from './Cocina'
 import { Rutas } from './Rutas'
 import { Ventas } from './Ventas'
@@ -179,7 +179,7 @@ function Panel({ email }: { email: string }) {
       </header>
       <AvisoNuevos alerta={alerta} ver={() => setPestana('pedidos')} compacto={pestana !== 'pedidos'} />
       {pestana === 'pedidos' && <Pedidos avisos={avisos} />}
-      {pestana === 'cocina' && <Cocina alCambiar={avisos.recargar} irAAjustes={() => setPestana('ajustes')} />}
+      {pestana === 'cocina' && <Cocina alCambiar={avisos.recargar} irAAjustes={() => setPestana('ajustes')} irAPedidos={() => setPestana('pedidos')} />}
       {pestana === 'rutas' && <Rutas />}
       {pestana === 'mensajes' && <Mensajes avisos={avisos} />}
       {pestana === 'ventas' && <Ventas />}
@@ -223,8 +223,8 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
         // Buscar en todos los pedidos (no solo los próximos).
         q = q.or(filtroBusqueda).order('created_at', { ascending: false }).limit(50)
       } else if (filtro === 'proximos') {
-        const inicioHoy = new Date(instanteColombia(diaColombia(Date.now()), 0)).toISOString()
-        q = q.gte('entrega', inicioHoy).not('estado', 'in', '(entregado,cancelado)').order('entrega')
+        // Sin límite de fecha: lo que quedó sin cerrar de otros días sale primero, no se pierde.
+        q = q.not('estado', 'in', '(entregado,cancelado)').order('entrega')
       } else {
         q = q.order('created_at', { ascending: false }).limit(200)
       }
@@ -264,26 +264,46 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
     }
   }, [cargar])
 
-  const cambiarEstado = async (p: PedidoFila, estado: Estado) => {
-    setPedidos((ps) => ps?.map((x) => (x.id === p.id ? { ...x, estado } : x)) ?? null)
-    const { error } = await supabase.from('pedidos').update({ estado }).eq('id', p.id)
-    if (error) {
-      setError(mensajeError(error))
-      cargar()
-    }
-    avisos.recargar()
-  }
-
-  const cambiarCobro = async (p: PedidoFila, metodo: MetodoSaldo | null) => {
-    const cambio = { saldo_metodo: metodo, saldo_pagado_at: metodo ? new Date().toISOString() : null }
+  /** Guarda un cambio del pedido y lo muestra de una vez. Devuelve si se pudo. */
+  const actualizar = async (p: PedidoFila, cambio: Partial<PedidoFila>): Promise<boolean> => {
     setPedidos((ps) => ps?.map((x) => (x.id === p.id ? { ...x, ...cambio } : x)) ?? null)
     const { error } = await supabase.from('pedidos').update(cambio).eq('id', p.id)
     if (error) {
-      setError(mensajeError(error))
-      cargar()
+      void cargar().then(() => setError(mensajeError(error))) // recargar borra el error: se muestra después
     }
     avisos.recargar()
+    return !error
   }
+
+  /** Cambio a mano desde la lista: pregunta antes de lo que no se debe tocar por error. */
+  const cambiarEstado = (p: PedidoFila, estado: Estado) => {
+    const pagado = cop(p.abono ?? p.total)
+    if (
+      estado === 'cancelado' &&
+      !confirm(`¿Cancelar el pedido N.° ${p.numero} de ${p.cliente_nombre}? Ese día vuelve a quedar con cupo para otro cliente.\n\nEl cliente subió un comprobante por ${pagado}: acuerden qué pasa con ese pago.`)
+    )
+      return
+    if (
+      p.estado === 'nuevo' &&
+      ['preparando', 'en_camino', 'entregado'].includes(estado) &&
+      !confirm(`El pago del pedido N.° ${p.numero} no está confirmado. ¿Ya revisaste que llegaron ${pagado}?`)
+    )
+      return
+    void actualizar(p, { estado })
+  }
+
+  /** "Pago OK y avisar": confirma el pago y deja marcado el mensaje que se abre en WhatsApp. */
+  const confirmarPago = async (a: Aviso, p: PedidoFila) => {
+    avisos.marcar(a, false)
+    if (!(await actualizar(p, { estado: 'confirmado' }))) {
+      avisos.desmarcar({ pedido_id: p.id, tipo: a.tipo, omitido: false, enviado_at: '', enviado_por: null })
+    }
+  }
+
+  const cambiarCobro = (p: PedidoFila, metodo: MetodoSaldo | null) =>
+    actualizar(p, { saldo_metodo: metodo, saldo_pagado_at: metodo ? new Date().toISOString() : null })
+
+  const hoy = diaColombia(Date.now())
 
   return (
     <section className="admin-seccion">
@@ -333,6 +353,9 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
                 </select>
               </div>
               <p className="pedido-entrega">📅 {fechaHoraLarga(Date.parse(p.entrega))}</p>
+              {diaColombia(Date.parse(p.entrega)) < hoy && p.estado !== 'entregado' && p.estado !== 'cancelado' && (
+                <p className="chip-aviso atrasado">⚠️ El día de entrega ya pasó: márcalo Entregado o Cancelado</p>
+              )}
               <p>
                 <strong>
                   {p.personas} personas{p.lata_precio > 0 && ` + ${p.lata_nombre}`}
@@ -355,6 +378,7 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
                 ) : (
                   <span className="sutil">Sin comprobante</span>
                 )}
+                {p.estado === 'nuevo' && <PagoOk a={avisos.armar('confirmado', p)} confirmar={(a) => confirmarPago(a, p)} />}
                 {avisos.pendientes
                   .filter((a) => a.pedido.id === p.id)
                   .map((a) => (
@@ -400,6 +424,21 @@ function Pedidos({ avisos }: { avisos: Avisos }) {
   )
 }
 
+/** Un solo toque: confirma el pago y abre WhatsApp con "Confirmamos tu abono…". */
+function PagoOk({ a, confirmar }: { a: Aviso; confirmar: (a: Aviso) => void }) {
+  return (
+    <a
+      className="btn btn-whatsapp"
+      href={enlaceWhatsapp(a.pedido.cliente_celular, a.texto)}
+      target="_blank"
+      rel="noreferrer"
+      onClick={() => confirmar(a)}
+    >
+      ✅ Pago OK y avisar
+    </a>
+  )
+}
+
 /** Abono y saldo del pedido: cuánto falta cobrar al entregar y cómo se cobró. */
 function Cobro({ p, cambiar }: { p: PedidoFila; cambiar: (m: MetodoSaldo | null) => void }) {
   const saldo = saldoDe(p)
@@ -442,6 +481,8 @@ interface Avisos {
   error: string | null
   cargado: boolean
   recargar: () => void
+  /** El mensaje de un pedido, listo para mandar. */
+  armar: (tipo: Aviso['tipo'], p: PedidoAviso) => Aviso
   marcar: (a: Aviso, omitido: boolean) => void
   desmarcar: (e: AvisoEnviado) => void
 }
@@ -505,6 +546,8 @@ function useAvisos(): Avisos {
   const pendientes = useMemo(() => avisosPendientes(pedidos, enviados, reloj, negocio, window.location.origin), [pedidos, enviados, reloj, negocio])
   const porId = useMemo(() => new Map(pedidos.map((p) => [p.id, p])), [pedidos])
 
+  const armar = (tipo: Aviso['tipo'], p: PedidoAviso): Aviso => ({ pedido: p, tipo, texto: textoAviso(tipo, p, negocio, window.location.origin) })
+
   const marcar = (a: Aviso, omitido: boolean) => {
     const fila: AvisoEnviado = { pedido_id: a.pedido.id, tipo: a.tipo, omitido, enviado_at: new Date().toISOString(), enviado_por: null }
     setEnviados((es) => [...es.filter((e) => !(e.pedido_id === fila.pedido_id && e.tipo === fila.tipo)), fila])
@@ -513,8 +556,7 @@ function useAvisos(): Avisos {
       .upsert({ pedido_id: fila.pedido_id, tipo: fila.tipo, omitido, enviado_at: fila.enviado_at })
       .then(({ error }) => {
         if (error) {
-          setError(mensajeError(error))
-          recargar()
+          void recargar().then(() => setError(mensajeError(error))) // recargar borra el error: se muestra después
         }
       })
   }
@@ -528,13 +570,12 @@ function useAvisos(): Avisos {
       .eq('tipo', e.tipo)
       .then(({ error }) => {
         if (error) {
-          setError(mensajeError(error))
-          recargar()
+          void recargar().then(() => setError(mensajeError(error))) // recargar borra el error: se muestra después
         }
       })
   }
 
-  return { pendientes, enviados, pedidos: porId, error, cargado, recargar, marcar, desmarcar }
+  return { pendientes, enviados, pedidos: porId, error, cargado, recargar, armar, marcar, desmarcar }
 }
 
 function Mensajes({ avisos }: { avisos: Avisos }) {

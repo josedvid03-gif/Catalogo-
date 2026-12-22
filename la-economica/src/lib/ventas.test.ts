@@ -58,7 +58,7 @@ prueba('solo cuentan los pagos confirmados; pendientes y cancelados aparte', () 
   assert.deepEqual(s.porConfirmar, { n: 1, total: 190000 })
   assert.deepEqual(s.cancelados, { n: 1, total: 320000 })
   assert.deepEqual(s.porTamano.map((t) => [t.personas, t.n]), [[50, 1], [70, 1]])
-  assert.deepEqual(s.metodos.transferencia, { n: 1, total: 530000 })
+  assert.deepEqual(s.recibido.transferencia, { n: 1, total: 530000 })
   assert.deepEqual(s.barrios, [{ barrio: 'Kennedy', n: 2 }])
 })
 
@@ -102,7 +102,7 @@ prueba('archivo para Excel: punto y coma, tildes y comillas', () => {
   assert.ok(conAbono.endsWith(';440000;50000;390000;Nequi;Sí (efectivo);Pago confirmado'))
 })
 
-prueba('saldos por cobrar y efectivo cobrado', () => {
+prueba('saldos por cobrar y por dónde entró la plata', () => {
   const r = rangoPeriodo('semana', '2026-12-15')
   const s = resumenVentas(
     [
@@ -115,7 +115,11 @@ prueba('saldos por cobrar y efectivo cobrado', () => {
     r,
   )
   assert.deepEqual(s.porCobrar, { n: 1, total: 390000 })
-  assert.deepEqual(s.efectivo, { n: 1, total: 390000 })
+  // El abono cuenta donde se pagó y el saldo donde se cobró, no todo en el método del abono.
+  assert.deepEqual(s.recibido.efectivo, { n: 1, total: 390000 })
+  assert.deepEqual(s.recibido.nequi, { n: 5, total: 3 * 50000 + 390000 + 440000 })
+  const entro = s.recibido.nequi.total + s.recibido.transferencia.total + s.recibido.efectivo.total
+  assert.equal(entro + s.porCobrar.total, s.ventas, 'recibido + por cobrar = vendido')
   assert.equal(s.ventas, 4 * 440000, 'la venta es el total del pedido, se haya cobrado o no el saldo')
 })
 

@@ -26,6 +26,7 @@ export interface PedidoCocina {
   cliente_nombre: string
   barrio: string | null
   direccion: string
+  conductor_id?: string | null
 }
 
 const HORA = 3_600_000

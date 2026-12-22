@@ -3,7 +3,7 @@
  * para Excel. Cuenta por el DÍA DE ENTREGA (cuando se vende la lechona).
  * Sin dependencias, para probarlo solo (npm test).
  */
-import { diaColombia, saldoDe } from './reglas.ts'
+import { diaColombia, saldoDe, type MetodoSaldo } from './reglas.ts'
 
 export type TipoPeriodo = 'semana' | 'mes' | 'anio'
 
@@ -111,10 +111,9 @@ export interface Resumen {
   cancelados: Suma
   /** Saldos de pedidos vendidos que todavía no se cobran. */
   porCobrar: Suma
-  /** Saldos cobrados en efectivo (plata que traen los conductores). */
-  efectivo: Suma
   porTamano: (Suma & { personas: number })[]
-  metodos: Record<PedidoVenta['metodo_pago'], Suma>
+  /** Plata que ya entró, por donde entró: el abono (o todo) al pedir y el saldo al recibir. */
+  recibido: Record<MetodoSaldo, Suma>
   barrios: { barrio: string; n: number }[]
   barras: Barra[]
 }
@@ -134,17 +133,19 @@ export function resumenVentas(pedidos: PedidoVenta[], r: Rango): Resumen {
 
   const tamanos = new Map<number, Suma>()
   const barrios = new Map<string, { barrio: string; n: number }>()
-  const metodos: Record<PedidoVenta['metodo_pago'], Suma> = { nequi: { n: 0, total: 0 }, transferencia: { n: 0, total: 0 } }
+  const recibido: Record<MetodoSaldo, Suma> = { nequi: { n: 0, total: 0 }, transferencia: { n: 0, total: 0 }, efectivo: { n: 0, total: 0 } }
+  const entro = (m: MetodoSaldo, valor: number) => {
+    if (valor <= 0) return
+    recibido[m].n++
+    recibido[m].total += valor
+  }
   for (const p of vendidos) {
     const t = tamanos.get(p.personas) ?? { n: 0, total: 0 }
     t.n++
     t.total += p.total
     tamanos.set(p.personas, t)
-    const m = metodos[p.metodo_pago]
-    if (m) {
-      m.n++
-      m.total += p.total
-    }
+    entro(p.metodo_pago, p.abono ?? p.total)
+    if (p.saldo_pagado_at && p.saldo_metodo) entro(p.saldo_metodo, saldoDe(p))
     const nombre = (p.barrio ?? '').trim()
     if (nombre) {
       // "Kennedy", "kennedy " y "KENNEDY" son el mismo barrio.
@@ -166,10 +167,9 @@ export function resumenVentas(pedidos: PedidoVenta[], r: Rango): Resumen {
     latas: { n: latas.length, total: latas.reduce((s, p) => s + p.lata_precio, 0) },
     porConfirmar: suma(dentro.filter((p) => p.estado === 'nuevo')),
     porCobrar: sumaSaldos(vendidos.filter((p) => !p.saldo_pagado_at)),
-    efectivo: sumaSaldos(vendidos.filter((p) => p.saldo_pagado_at && p.saldo_metodo === 'efectivo')),
     cancelados: suma(dentro.filter((p) => p.estado === 'cancelado')),
     porTamano: [...tamanos].map(([personas, s]) => ({ personas, ...s })).sort((a, b) => a.personas - b.personas),
-    metodos,
+    recibido,
     barrios: [...barrios.values()].sort((a, b) => b.n - a.n || a.barrio.localeCompare(b.barrio, 'es')).slice(0, 5),
     barras: barras(vendidos, r),
   }

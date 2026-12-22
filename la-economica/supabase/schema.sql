@@ -196,6 +196,26 @@ create trigger pedidos_entregado_at
   before update of estado on public.pedidos
   for each row execute function public.anotar_entregado();
 
+-- Con un solo conductor activo, al confirmar el pago la entrega se le asigna sola.
+-- (Con varios, se asigna a mano en Rutas.)
+create or replace function public.asignar_conductor_unico()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if old.estado = 'nuevo' and new.estado in ('confirmado', 'preparando', 'en_camino') and new.conductor_id is null
+     and (select count(*) from public.conductores where activo) = 1 then
+    select id into new.conductor_id from public.conductores where activo;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists pedidos_conductor_unico on public.pedidos;
+create trigger pedidos_conductor_unico
+  before update of estado on public.pedidos
+  for each row execute function public.asignar_conductor_unico();
+
 -- ---------------------------------------------------------------------
 --  Lo que ve el cliente: ajustes públicos, tamaños y la hora del servidor
 --  (así los horarios salen bien aunque el reloj del celular esté corrido).
@@ -427,7 +447,8 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
---  Página del conductor: sus entregas de hoy y mañana, y marcar
+--  Página del conductor: sus entregas de hoy y mañana (y lo que quedó
+--  sin marcar de los últimos 7 días), y marcar
 --  "salí" (en camino) o "entregado". Solo con un enlace activo.
 -- ---------------------------------------------------------------------
 create or replace function public.conductor_entregas(p_token text)
@@ -455,13 +476,15 @@ as $$
         'direccion', p.direccion, 'barrio', p.barrio, 'indicaciones', p.indicaciones,
         'lat', p.lat, 'lng', p.lng, 'estado', p.estado, 'orden_ruta', p.orden_ruta,
         'entregado_at', p.entregado_at, 'total', p.total, 'abono', p.abono,
-        'saldo_metodo', p.saldo_metodo, 'saldo_pagado_at', p.saldo_pagado_at)
+        'saldo_metodo', p.saldo_metodo, 'saldo_pagado_at', p.saldo_pagado_at, 'codigo', p.codigo)
         order by (p.entrega at time zone 'America/Bogota')::date, p.orden_ruta nulls last, p.entrega, p.numero)
       from public.pedidos p, hoy
       where p.conductor_id = c.id
         and p.estado <> 'cancelado'
-        and p.entrega >= hoy.inicio
         and p.entrega < hoy.inicio + interval '2 days'
+        and (p.entrega >= hoy.inicio
+             or (p.entrega >= hoy.inicio - interval '7 days'
+                 and (p.estado in ('confirmado', 'preparando', 'en_camino') or p.entregado_at >= hoy.inicio)))
     ), '[]'::json))
   from c;
 $$;
@@ -499,6 +522,11 @@ begin
     end if;
   else
     raise exception 'Estado no válido' using errcode = 'P0001';
+  end if;
+  -- Al salir, su página abre el mensaje "voy en camino" para el cliente: el panel ya no lo pide.
+  if p_estado = 'en_camino' and p.estado in ('confirmado', 'preparando') then
+    insert into public.avisos_enviados (pedido_id, tipo, enviado_por) values (p.id, 'en_camino', c.nombre)
+    on conflict (pedido_id, tipo) do nothing;
   end if;
   update public.pedidos set estado = p_estado where id = p.id and estado <> p_estado returning * into p;
   if not found then
