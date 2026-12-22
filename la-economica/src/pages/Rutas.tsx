@@ -145,7 +145,7 @@ export function Rutas() {
         .filter((c) => c.activo || c.id === p.conductor_id)
         .map((c) => (
           <option key={c.id} value={c.id}>
-            🚚 {c.nombre}
+            {c.nombre}
           </option>
         ))}
     </select>
@@ -169,7 +169,7 @@ export function Rutas() {
         <p className="sutil">
           {paradas.length === 0
             ? 'No hay entregas este día.'
-            : `${paradas.length} ${paradas.length === 1 ? 'entrega' : 'entregas'}${sinAsignar.length ? ` · ${sinAsignar.length} sin conductor` : ' · todas asignadas ✓'}${entregadasSinConductor ? ` · ${entregadasSinConductor} ya entregada${entregadasSinConductor === 1 ? '' : 's'} sin conductor` : ''}`}
+            : `${paradas.length} ${paradas.length === 1 ? 'entrega' : 'entregas'}${sinAsignar.length ? ` · ${sinAsignar.length} sin conductor` : ', todas con conductor'}${entregadasSinConductor ? ` · ${entregadasSinConductor} ya entregada${entregadasSinConductor === 1 ? '' : 's'} sin conductor` : ''}`}
         </p>
         {activos.length === 0 && <p className="ok">Agrega tus conductores abajo para poder asignarles las entregas.</p>}
       </div>
@@ -204,7 +204,7 @@ export function Rutas() {
         return (
           <div key={c.id} className="tarjeta ruta">
             <div className="cocina-titulo">
-              <h3>🚚 {c.nombre}</h3>
+              <h3>{c.nombre}</h3>
               <span className="sutil">
                 {lista.length} {lista.length === 1 ? 'entrega' : 'entregas'}
                 {lista.length - pendientes.length > 0 && ` · ${lista.length - pendientes.length} entregada${lista.length - pendientes.length === 1 ? '' : 's'}`}
@@ -214,10 +214,10 @@ export function Rutas() {
               <p className="ruta-cobro">
                 {aCobrar > 0 && (
                   <span>
-                    💵 Por cobrar: <strong>{cop(aCobrar)}</strong>
+                    Por cobrar: <strong>{cop(aCobrar)}</strong>
                   </span>
                 )}
-                {cobrado > 0 && <span className="sutil">✓ Ya cobró {cop(cobrado)}</span>}
+                {cobrado > 0 && <span className="sutil">Ya cobró {cop(cobrado)}</span>}
               </p>
             )}
             <div className="ruta-acciones">
@@ -274,9 +274,9 @@ function ParadaAdmin({ p, n, distancia, children }: { p: ParadaFila; n?: number;
         <span>
           {queLleva(p)} · N.° {p.numero}
         </span>
-        {porCobrar(p) > 0 && <span className="parada-cobro">💵 Cobrar {cop(porCobrar(p))}</span>}
+        {porCobrar(p) > 0 && <span className="parada-cobro">Cobrar {cop(porCobrar(p))}</span>}
         <span className="sutil">
-          📍 {[p.direccion, p.barrio].filter(Boolean).join(', ')}
+          {[p.direccion, p.barrio].filter(Boolean).join(', ')}
           {!punto(p) && ' (sin punto en el mapa)'}
           {distancia && ` · a ${distancia} de la anterior`}
         </span>

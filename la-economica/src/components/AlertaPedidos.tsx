@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pushActivo } from '../lib/push'
 import { supabase } from '../lib/supabase'
-import { cuandoCorto } from '../lib/cocina'
 
 interface Nuevo {
   id: string
@@ -119,7 +118,7 @@ export function useAlertaPedidos(): AlertaPedidos {
       if (document.visibilityState !== 'visible' && !pushActivo() && 'Notification' in window && Notification.permission === 'granted') {
         const p = llegaron[llegaron.length - 1]
         try {
-          new Notification(`🐷 Pedido nuevo N.° ${p.numero}`, {
+          new Notification(`Pedido nuevo N.° ${p.numero}`, {
             body: `${p.cliente_nombre.split(' ')[0]} · ${p.personas} personas`,
             icon: '/logo-192.png',
             tag: `pedido-${p.id}`,
@@ -152,7 +151,7 @@ export function useAlertaPedidos(): AlertaPedidos {
   }, [revisar])
 
   useEffect(() => {
-    document.title = nuevos.length ? `(${nuevos.length}) 🐷 Pedido nuevo · La Mejor Lechonería` : TITULO
+    document.title = nuevos.length ? `(${nuevos.length}) Pedido nuevo · La Mejor Lechonería` : TITULO
     return () => {
       document.title = TITULO
     }
@@ -174,65 +173,24 @@ export function useAlertaPedidos(): AlertaPedidos {
     }
   }
 
-  const visto = () => {
+  const visto = useCallback(() => {
     guardarUltimo(Math.max(0, ...nuevos.map((p) => p.numero)))
     setNuevos([])
-  }
+  }, [nuevos])
 
   return { nuevos, sonido, alternarSonido, visto }
 }
 
-export function AvisoNuevos({ alerta, ver, compacto }: { alerta: AlertaPedidos; ver: () => void; compacto?: boolean }) {
+/** Una línea arriba, fuera de Hoy: allá el pedido nuevo ya sale de primero. */
+export function AvisoNuevos({ alerta, ver }: { alerta: AlertaPedidos; ver: () => void }) {
   const { nuevos } = alerta
   if (!nuevos.length) return null
-  const ahora = Date.now()
-  const titulo = nuevos.length === 1 ? '¡Pedido nuevo!' : `¡${nuevos.length} pedidos nuevos!`
-  // Fuera de la pestaña Pedidos basta una línea: no empuja hacia abajo lo que se está mirando.
-  if (compacto) {
-    return (
-      <div className="aviso-nuevo aviso-nuevo-compacto" role="alert">
-        <strong className="aviso-nuevo-titulo">🐷 {titulo}</strong>
-        <button
-          className="btn btn-primario"
-          onClick={() => {
-            alerta.visto()
-            ver()
-          }}
-        >
-          Ver
-        </button>
-        <button className="btn-enlace" onClick={alerta.visto}>
-          Ya lo vi
-        </button>
-      </div>
-    )
-  }
   return (
     <div className="aviso-nuevo" role="alert">
-      <strong className="aviso-nuevo-titulo">
-        🐷 {titulo}
-      </strong>
-      <ul>
-        {nuevos.slice(-4).map((p) => (
-          <li key={p.id}>
-            N.° {p.numero} · {p.cliente_nombre.split(' ')[0]} · {p.personas} personas · entrega {cuandoCorto(Date.parse(p.entrega), ahora)}
-          </li>
-        ))}
-      </ul>
-      <div className="aviso-nuevo-botones">
-        <button
-          className="btn btn-primario"
-          onClick={() => {
-            alerta.visto()
-            ver()
-          }}
-        >
-          Ver y revisar el pago
-        </button>
-        <button className="btn-enlace" onClick={alerta.visto}>
-          Ya lo vi
-        </button>
-      </div>
+      <strong>{nuevos.length === 1 ? `Pedido nuevo de ${nuevos[0].cliente_nombre.split(' ')[0]}` : `${nuevos.length} pedidos nuevos`}</strong>
+      <button className="btn btn-primario" onClick={ver}>
+        Ver
+      </button>
     </div>
   )
 }

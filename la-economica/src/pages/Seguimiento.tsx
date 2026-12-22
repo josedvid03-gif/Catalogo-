@@ -126,9 +126,13 @@ export default function Seguimiento() {
           <dd>{pesos(datos.total)}</dd>
           {saldo > 0 && !cancelado && (
             <>
-              <dt>Abono</dt>
-              <dd>{pesos(datos.abono ?? 0)} pagado</dd>
-              <dt>Saldo</dt>
+              {Boolean(datos.abono) && (
+                <>
+                  <dt>Abono</dt>
+                  <dd>{pesos(datos.abono ?? 0)} pagado</dd>
+                </>
+              )}
+              <dt>{datos.abono ? 'Saldo' : 'Por pagar'}</dt>
               <dd>
                 {datos.saldo_pagado ? (
                   <>{pesos(saldo)} · pagado</>

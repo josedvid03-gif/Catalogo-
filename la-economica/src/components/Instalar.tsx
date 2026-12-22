@@ -36,7 +36,7 @@ export function InstalarPanel() {
   if (listo) return null
   return (
     <div className="tarjeta instalar">
-      <strong>📲 Ten el panel como app en el celular</strong>
+      <strong>Ten el panel como app en el celular</strong>
       {evento ? (
         <>
           <span className="sutil">Queda con su ícono en la pantalla de inicio y abre directo en el panel.</span>

@@ -1,6 +1,6 @@
 // Pruebas de los mensajes a clientes: `npm test`
 import assert from 'node:assert/strict'
-import { agruparAvisos, avisosPendientes, textoAviso, textoSalida, type PedidoAviso } from './avisos.ts'
+import { avisosPendientes, textoAviso, textoSalida, textoSinPago, type PedidoAviso } from './avisos.ts'
 
 let n = 0
 function prueba(nombre: string, f: () => void) {
@@ -98,14 +98,11 @@ prueba('con abono, los mensajes recuerdan el saldo por cobrar', () => {
   assert.match(textoAviso('confirmado', p({ estado: 'confirmado' }), 'X'), /Confirmamos tu pago de \$ 440\.000/)
 })
 
-prueba('agrupa: entregas de hoy y mañana primero, el resto después', () => {
-  const a = (numero: number, entrega: string) => ({ pedido: p({ id: String(numero), numero, entrega }), tipo: 'confirmado' as const, texto: '' })
-  const g = agruparAvisos(
-    [a(1, '2026-12-18T10:00:00-05:00'), a(2, '2026-12-16T20:30:00-05:00'), a(3, '2026-12-15T15:00:00-05:00'), a(4, '2026-12-17T08:00:00-05:00')],
-    ahora,
-  )
-  assert.deepEqual(g.pronto.map((x) => x.pedido.numero), [3, 2]) // 8:30 p. m. del 16 en Bogotá sigue siendo mañana
-  assert.deepEqual(g.despues.map((x) => x.pedido.numero), [4, 1])
+prueba('sin abono: agenda sin confirmar un pago que no hizo', () => {
+  const t = textoAviso('confirmado', p({ estado: 'confirmado', abono: 0 }), 'X')
+  assert.ok(t.includes('queda agendada') && t.includes('El total de $ 440.000 lo pagas al recibir'))
+  assert.doesNotMatch(t, /abono|\$ 0/)
+  assert.match(textoSinPago(p({ abono: 50000 }), 'X'), /no nos aparece el pago de \$ 50\.000 de tu pedido N\.° 1001/)
 })
 
 prueba('gracias: pide la opinión, el Instagram y deja el enlace para volver a pedir', () => {

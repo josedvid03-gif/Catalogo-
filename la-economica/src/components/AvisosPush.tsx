@@ -5,7 +5,7 @@ import { Copiar } from './Comunes'
 
 /**
  * Avisos de pedidos nuevos en este celular.
- * "compacto": la franja de la pestaña Pedidos, que solo sale si falta activarlos.
+ * "compacto": la franja de la pantalla Hoy, que solo sale si falta activarlos.
  */
 export function AvisosPush({ compacto }: { compacto?: boolean }) {
   const [estado, setEstado] = useState<EstadoPush>('cargando')
@@ -51,7 +51,7 @@ export function AvisosPush({ compacto }: { compacto?: boolean }) {
         })
       }
     >
-      {ocupado ? 'Activando…' : '🔔 Activar avisos'}
+      {ocupado ? 'Activando…' : 'Activar avisos'}
     </button>
   )
 
@@ -83,7 +83,7 @@ export function AvisosPush({ compacto }: { compacto?: boolean }) {
 
   return (
     <div className="tarjeta avisos-push">
-      <strong>🔔 Avisos de pedidos nuevos</strong>
+      <strong>Avisos de pedidos nuevos</strong>
 
       {!configurado && !privada && (
         <>
@@ -151,7 +151,7 @@ export function AvisosPush({ compacto }: { compacto?: boolean }) {
           )}
           {estado === 'activo' && (
             <>
-              <span className="ok">✓ Activos en este celular.</span>
+              <span className="ok">Activos en este celular.</span>
               <span className="sutil">Al tocar «Probar aviso», bloquea el celular: el aviso llega en unos segundos.</span>
               <div className="pedido-acciones">
                 <button className="btn btn-secundario" disabled={ocupado} onClick={() => hacer(async () => setOk(await probarPush()))}>

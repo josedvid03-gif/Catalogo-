@@ -770,15 +770,6 @@ h3 {
 
 /* ---------- Panel del administrador ---------- */
 
-.admin {
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 12px 12px 40px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 .login {
   max-width: 380px;
   width: 100%;
@@ -794,57 +785,6 @@ h3 {
 .login h1 {
   font-family: var(--letra-titulo);
   font-size: 1.4rem;
-}
-
-.admin-cabecera {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: var(--marron);
-  color: var(--crema);
-  border-radius: var(--radio);
-  padding: 10px 14px;
-}
-
-.admin-cabecera img {
-  width: 38px;
-  height: 38px;
-}
-
-.admin-cabecera strong {
-  font-family: var(--letra-titulo);
-  font-size: 1.1rem;
-}
-
-.admin-cabecera nav {
-  display: flex;
-  gap: 4px;
-  margin-left: auto;
-}
-
-.admin-cabecera nav button {
-  background: transparent;
-  border: 0;
-  color: var(--crema);
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-weight: 600;
-}
-
-.admin-cabecera nav button.sel {
-  background: var(--crema);
-  color: var(--marron);
-}
-
-.admin-cabecera .btn-enlace {
-  color: var(--crema);
-  align-self: center;
-}
-
-.admin-seccion {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 .filtros {
@@ -864,42 +804,6 @@ h3 {
   background: var(--tinta);
   border-color: var(--tinta);
   color: #fff;
-}
-
-.lista-pedidos {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.pedido {
-  gap: 6px;
-  border-left: 6px solid var(--borde);
-}
-
-.pedido p {
-  margin: 0;
-}
-
-.pedido-cabeza {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.pedido-cabeza select {
-  border: 1.5px solid var(--borde);
-  border-radius: 8px;
-  padding: 6px 8px;
-  background: #fff;
-}
-
-.pedido-entrega {
-  font-weight: 700;
 }
 
 .pedido-acciones {
@@ -1059,164 +963,9 @@ h3 {
   color: var(--verde) !important;
 }
 
-.ubicacion-admin {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  background: var(--fondo);
-  border-radius: 10px;
-  padding: 8px 10px;
-}
-
 .btn-mapa {
   background: var(--marron);
   color: var(--crema);
-}
-
-.ubicacion-admin .pedido-acciones {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-
-.ubicacion-admin .pedido-acciones > * {
-  width: 100%;
-  justify-content: center;
-  text-align: center;
-  padding: 10px 8px;
-}
-
-.admin-cabecera strong {
-  white-space: nowrap;
-}
-
-@media (max-width: 420px) {
-  .admin-cabecera strong {
-    display: none;
-  }
-}
-
-/* ---------- Mensajes a clientes ---------- */
-
-.globo {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  margin-left: 5px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--whatsapp);
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 700;
-  vertical-align: 1px;
-}
-
-.aviso textarea {
-  width: 100%;
-  font-size: 16px;
-  padding: 10px;
-  border: 1.5px solid var(--borde);
-  border-radius: 10px;
-  background: var(--fondo);
-  resize: vertical;
-  line-height: 1.4;
-}
-
-.etiqueta-aviso {
-  font-weight: 700;
-  font-size: 0.85rem;
-  background: var(--rosa-claro);
-  color: var(--marron);
-  border-radius: 999px;
-  padding: 4px 10px;
-}
-
-.aviso-recibido {
-  border-left-color: #e0a100;
-}
-
-.aviso-confirmado,
-.aviso-recordatorio {
-  border-left-color: var(--marron);
-}
-
-.aviso-en_camino {
-  border-left-color: #2a6fdb;
-}
-
-.aviso-entregado {
-  border-left-color: var(--verde);
-}
-
-.aviso-cancelado {
-  border-left-color: #999;
-}
-
-.aviso {
-  border-left-width: 6px;
-  border-left-style: solid;
-}
-
-.subtitulo {
-  font-size: 0.95rem;
-  margin-top: 8px;
-}
-
-.lista-enviados {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.9rem;
-}
-
-.lista-enviados li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  background: #fff;
-  border: 1px solid var(--borde);
-  border-radius: 10px;
-  padding: 8px 10px;
-}
-
-.lista-enviados .btn-enlace {
-  flex: none;
-  font-size: 0.82rem;
-}
-
-.aviso p {
-  margin: 0;
-}
-
-.admin-cabecera nav button {
-  white-space: nowrap;
-  padding: 6px 8px;
-}
-
-@media (max-width: 420px) {
-  .admin-cabecera {
-    gap: 6px;
-    padding: 8px 10px;
-  }
-  .admin-cabecera img {
-    width: 32px;
-    height: 32px;
-  }
-  .admin-cabecera nav {
-    gap: 2px;
-  }
-  .admin-cabecera nav button {
-    padding: 6px 7px;
-    font-size: 0.92rem;
-  }
-  .admin-cabecera .btn-enlace {
-    font-size: 0.85rem;
-  }
 }
 
 /* ---------- Días sin cupo o cerrados (cliente) ---------- */
@@ -1237,41 +986,6 @@ h3 {
   color: var(--error);
 }
 
-/* ---------- Cabecera del panel con 4 pestañas ---------- */
-
-@media (max-width: 520px) {
-  .admin-cabecera {
-    flex-wrap: wrap;
-    row-gap: 8px;
-  }
-  .admin-cabecera nav {
-    order: 3;
-    width: 100%;
-    margin-left: 0;
-    display: grid;
-    grid-template-columns: repeat(5, auto);
-    justify-content: space-between;
-    gap: 2px;
-  }
-  .admin-cabecera nav button {
-    padding: 7px 6px;
-    text-align: center;
-    font-size: 0.88rem;
-  }
-  .admin-cabecera .globo {
-    margin-left: 3px;
-    min-width: 17px;
-    height: 17px;
-    font-size: 0.68rem;
-  }
-  .admin-cabecera .btn-enlace {
-    margin-left: auto;
-  }
-  .admin-cabecera strong {
-    display: inline;
-  }
-}
-
 /* ---------- Cocina ---------- */
 
 .cocina-titulo {
@@ -1280,144 +994,6 @@ h3 {
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-.cocina-sub {
-  margin: 4px 0 0;
-  font-family: var(--letra-titulo);
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--gris);
-}
-
-.tareas {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.tarea {
-  display: grid;
-  grid-template-columns: 104px 1fr;
-  grid-template-areas: 'hora info' 'boton boton';
-  gap: 8px 12px;
-  align-items: center;
-  border: 1.5px solid var(--borde);
-  border-left: 5px solid var(--dorado);
-  border-radius: 14px;
-  padding: 10px 12px;
-  background: #fffdf9;
-}
-
-@media (min-width: 560px) {
-  .tarea {
-    grid-template-columns: 120px 1fr auto;
-    grid-template-areas: 'hora info boton';
-  }
-}
-
-.tarea.atrasada {
-  border-left-color: var(--error);
-  background: #fff6f4;
-}
-
-.tarea.en-horno {
-  border-left-color: var(--marron);
-}
-
-.tarea-hora {
-  grid-area: hora;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-}
-
-.tarea-hora span {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--gris);
-}
-
-.tarea.atrasada .tarea-hora span {
-  color: var(--error);
-}
-
-.tarea-hora strong {
-  font-family: var(--letra-titulo);
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--marron);
-}
-
-.tarea-info {
-  grid-area: info;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-}
-
-.tarea-info strong {
-  font-family: var(--letra-titulo);
-  font-weight: 600;
-  font-size: 1.02rem;
-}
-
-.tarea-info .sutil {
-  font-size: 0.82rem;
-}
-
-.tarea-boton {
-  grid-area: boton;
-  padding: 10px 16px;
-  font-size: 0.95rem;
-}
-
-/* Mensajes cortos dentro de una tarjeta: "ya pasó el día" y "Juan avisa al salir". */
-.chip-aviso.atrasado {
-  width: fit-content;
-  font-size: 0.82rem;
-  color: var(--error);
-  background: #fdeae6;
-  border-radius: 10px;
-  padding: 5px 10px;
-}
-
-.tarea-salida {
-  padding: 0;
-  font-size: 0.9rem;
-}
-
-.chip-aviso {
-  margin-top: 2px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #8a5a00;
-  background: #fff1cc;
-  border-radius: 999px;
-  padding: 2px 8px;
-}
-
-.chip-compras {
-  margin-top: 2px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--marron);
-  background: var(--crema);
-  border-radius: 999px;
-  padding: 2px 8px;
-  align-self: flex-start;
-}
-
-.chip-compras.ya {
-  background: #e6f4ea;
-  color: #1d6b38;
 }
 
 /* Calendario */
@@ -1541,16 +1117,6 @@ h3 {
   box-shadow: 0 0 0 2px rgba(74, 40, 24, 0.15);
 }
 
-.cal-leyenda {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  font-size: 0.78rem;
-  color: var(--gris);
-}
-
 .punto {
   display: inline-block;
   width: 10px;
@@ -1618,37 +1184,6 @@ h3 {
   border-radius: 999px;
   padding: 5px 12px;
   font-size: 0.9rem;
-}
-
-.dia-pedidos {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.dia-pedidos li {
-  display: grid;
-  grid-template-columns: 82px 1fr;
-  gap: 10px;
-  align-items: start;
-  border-left: 4px solid var(--borde);
-  background: #fffdf9;
-  border-radius: 10px;
-  padding: 8px 10px;
-  font-size: 0.92rem;
-}
-
-.dia-pedido-hora {
-  font-family: var(--letra-titulo);
-  font-weight: 600;
-  color: var(--marron);
-}
-
-.dia-pedidos .sutil {
-  font-size: 0.8rem;
 }
 
 .cerrar-dia {
@@ -1957,172 +1492,6 @@ h3 {
   align-items: center;
   color: var(--verde);
   font-weight: 700;
-}
-
-/* ---------- Cabecera del panel: con 6 pestañas no cabe en una fila ----------
-   Nombre, campana y Salir arriba; las pestañas en su propia fila, a todo lo ancho. */
-
-.admin-cabecera {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-
-.admin-cabecera nav {
-  order: 3;
-  width: 100%;
-  margin-left: 0;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
-}
-
-.admin-cabecera nav button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  min-width: 0;
-}
-
-.admin-cabecera .btn-campana {
-  margin-left: auto;
-}
-
-.admin-cabecera .btn-campana + .btn-enlace {
-  margin-left: 0;
-}
-
-/* ---------- Pestañas del panel con ícono (6 pestañas) ---------- */
-
-.pestana-icono {
-  margin-right: 5px;
-}
-
-.btn-campana {
-  border: 0;
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  width: 36px;
-  height: 36px;
-  font-size: 1.05rem;
-  line-height: 1;
-  flex: none;
-}
-
-.btn-campana.apagada {
-  background: transparent;
-  opacity: 0.75;
-}
-
-@media (max-width: 760px) {
-  .admin-cabecera nav {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    justify-content: stretch;
-  }
-  .admin-cabecera nav button {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: 6px 0 5px;
-    font-size: 0.72rem;
-    line-height: 1.1;
-    min-width: 0;
-  }
-  .pestana-icono {
-    margin: 0;
-    font-size: 1.15rem;
-  }
-  .admin-cabecera nav button {
-    position: relative;
-  }
-  .admin-cabecera nav .globo {
-    position: absolute;
-    top: 1px;
-    left: calc(50% + 6px);
-    margin: 0;
-  }
-  .admin-cabecera .btn-campana {
-    margin-left: auto;
-  }
-  .admin-cabecera .btn-campana + .btn-enlace {
-    margin-left: 0;
-  }
-}
-
-/* ---------- Aviso de pedido nuevo ---------- */
-
-.aviso-nuevo {
-  margin: 10px 0 4px;
-  padding: 14px 16px;
-  border-radius: var(--radio);
-  background: #fff6e4;
-  border: 2px solid var(--dorado);
-  box-shadow: 0 10px 30px -10px rgba(74, 40, 24, 0.45);
-  text-align: left;
-  animation: aviso-entra 0.35s ease-out, aviso-late 1.6s ease-in-out 0.35s 3;
-}
-
-.aviso-nuevo-titulo {
-  font-family: var(--letra-titulo);
-  font-size: 1.2rem;
-  color: var(--marron);
-}
-
-.aviso-nuevo ul {
-  margin: 6px 0 10px;
-  padding-left: 18px;
-}
-
-.aviso-nuevo li {
-  margin: 2px 0;
-}
-
-/* Versión de una línea (otras pestañas): queda pegada arriba al bajar */
-.aviso-nuevo-compacto {
-  position: sticky;
-  top: 8px;
-  z-index: 50;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-}
-
-.aviso-nuevo-compacto .aviso-nuevo-titulo {
-  font-size: 1.02rem;
-  margin-right: auto;
-}
-
-.aviso-nuevo-compacto .btn {
-  padding: 8px 16px;
-  font-size: 0.9rem;
-}
-
-.aviso-nuevo-botones {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-@keyframes aviso-entra {
-  from {
-    transform: translateY(-12px);
-    opacity: 0;
-  }
-}
-
-@keyframes aviso-late {
-  50% {
-    box-shadow: 0 0 0 6px rgba(162, 126, 54, 0.25), 0 10px 30px -10px rgba(74, 40, 24, 0.45);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .aviso-nuevo {
-    animation: none;
-  }
 }
 
 /* ---------- Ventas ---------- */
@@ -2445,35 +1814,6 @@ h3 {
   font-weight: 500;
 }
 
-/* Panel: cobro del saldo en cada pedido */
-.cobro {
-  margin: 0;
-  font-size: 0.92rem;
-}
-
-.cobro-listo {
-  color: var(--verde);
-}
-
-.cobro-pendiente {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 8px;
-  padding: 6px 6px 6px 10px;
-  border-radius: 12px;
-  background: #fff6e4;
-  border: 1px solid #ecd9ac;
-  text-align: left;
-}
-
-.cobro-pendiente select {
-  width: auto;
-  padding: 6px 8px;
-  font-size: 0.88rem;
-}
-
 /* Rutas */
 .ruta-cobro {
   display: flex;
@@ -2552,7 +1892,6 @@ h3 {
   color: var(--dorado-texto);
 }
 
-.cobro strong,
 .intro strong {
   white-space: nowrap;
 }
@@ -2807,20 +2146,4 @@ h3 {
 
 .dia.sel .dia-cupos {
   color: #f1d49a;
-}
-
-.filtros-pedidos {
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.buscar-pedidos {
-  flex: 1 1 200px;
-  min-width: 0;
-  border: 1.5px solid var(--borde);
-  border-radius: 999px;
-  padding: 8px 14px;
-  font: inherit;
-  font-size: 0.9rem;
-  background: #fff;
 }

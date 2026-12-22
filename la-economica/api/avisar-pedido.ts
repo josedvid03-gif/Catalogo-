@@ -58,7 +58,7 @@ export function textoAviso(d: DatosAviso): { titulo: string; cuerpo: string } {
   const abono = d.abono ?? total
   const pago = abono < total ? `abono ${cop(abono)}` : `pagó ${cop(total)}`
   return {
-    titulo: `🐷 Pedido nuevo N.° ${d.numero}`,
+    titulo: `Pedido nuevo N.° ${d.numero}`,
     cuerpo: `${d.cliente} · ${d.personas} personas${d.lata ? ' + lata' : ''} · entrega ${entrega}${d.barrio ? ` · ${d.barrio}` : ''} · ${pago}. Revisa el comprobante.`,
   }
 }
@@ -92,7 +92,7 @@ export default async function handler(req: Peticion, res: Respuesta) {
   if (!r.ok) return res.status(502).json({ error: `Supabase respondió ${r.status}. ¿Volviste a correr schema.sql?` })
   const d = (await r.json().catch(() => null)) as DatosAviso | null
   if (!d) return res.status(prueba ? 403 : 200).json(prueba ? { error: 'Solo el equipo puede probar' } : { enviados: 0 })
-  if (!d.vapid_publica) return res.status(503).json({ error: 'Faltan las llaves de los avisos: genéralas en el panel, Ajustes' })
+  if (!d.vapid_publica) return res.status(503).json({ error: 'Faltan las llaves de los avisos: genéralas en el panel, Más' })
 
   try {
     webpush.setVapidDetails('https://la-economica.vercel.app', d.vapid_publica, privada)
@@ -100,7 +100,7 @@ export default async function handler(req: Peticion, res: Respuesta) {
     return res.status(503).json({ error: 'La llave VAPID_PRIVATE_KEY de Vercel no es válida' })
   }
   const { titulo, cuerpo: texto } = prueba
-    ? { titulo: '🐷 Prueba de aviso', cuerpo: 'Los avisos de pedidos nuevos funcionan en este celular.' }
+    ? { titulo: 'Prueba de aviso', cuerpo: 'Los avisos de pedidos nuevos funcionan en este celular.' }
     : textoAviso(d)
   const carga = JSON.stringify({ titulo, cuerpo: texto, tag: prueba ? 'prueba' : `pedido-${d.numero}`, url: '/admin' })
   const resultados = await Promise.allSettled(

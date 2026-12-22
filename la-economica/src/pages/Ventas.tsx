@@ -237,7 +237,7 @@ export function Ventas() {
           )}
 
           <button className="btn btn-secundario btn-bloque" onClick={descargar}>
-            ⬇ Descargar para Excel
+            Descargar para Excel
           </button>
           <p className="campo-ayuda">
             Cuenta por el <strong>día de entrega</strong>. Suma el valor total de los pedidos con el abono o el pago confirmado (en

@@ -13,7 +13,7 @@ self.addEventListener('push', (e) => {
     d = { cuerpo: e.data ? e.data.text() : '' }
   }
   e.waitUntil(
-    self.registration.showNotification(d.titulo || '🐷 Pedido nuevo', {
+    self.registration.showNotification(d.titulo || 'Pedido nuevo', {
       body: d.cuerpo || 'Entró un pedido nuevo. Ábrelo en el panel.',
       icon: '/icons/panel-192.png',
       badge: '/icons/panel-192.png',

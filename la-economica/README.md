@@ -17,16 +17,26 @@ Página para que el cliente pida su lechona tolimense desde el celular, en 3 pas
    Al tocar **Enviar pedido por WhatsApp** el pedido queda guardado en la nube, se abre WhatsApp con el
    mensaje listo y se muestra la **confirmación** con el número de pedido y el PDF.
 
-**Panel del administrador** (`/admin`): pedidos en vivo (todos los celulares ven lo mismo al instante),
-cambiar el estado (nuevo → pago confirmado → preparando → en camino → entregado), ver el comprobante y
-escribirle al cliente. En cada pedido: **Google Maps**, **Waze**, **Copiar ubicación** y **Enviar al
-conductor** (por WhatsApp, con la dirección, quién recibe y los dos enlaces). El mensaje de WhatsApp del
-pedido también trae los enlaces de Google Maps y Waze.
+**Panel del administrador** (`/admin`), en vivo: todos los celulares ven lo mismo al instante. Tiene tres pestañas:
 
-**Mensajes a clientes (pestaña Mensajes)**: el panel arma solo los mensajes de WhatsApp que tocan según
-cómo va cada pedido, y el administrador los envía a mano con un toque (se abre el chat con el texto listo,
-que se puede corregir antes). El número en verde dice cuántos faltan. Quedan marcados como enviados para
-todo el equipo, con quién y a qué hora; si uno se marcó por error, se devuelve a pendientes.
+- **Hoy**: una sola lista con lo que toca hacer: pagos por revisar, mensajes por enviar, lechonas por hornear,
+  entregas y pedidos de otros días sin cerrar. Cada tarea tiene un botón y desaparece al hacerla; el número
+  junto a "Hoy" dice cuántas faltan. Lo que va en marcha o toca mañana se ve abajo y no cuenta.
+- **Pedidos**: lista corta con búsqueda (N.°, nombre, celular, barrio o dirección). Al tocar uno se abre todo: en
+  qué va, dirección con Maps, Waze y **Compartir** (para quien entrega), conductor, comprobante, cobro del saldo, mensajes y enlace
+  de seguimiento. **Corregir estado o cancelar** pide confirmación en lo delicado. Aquí también está el **Calendario**.
+- **Más**: Rutas, Ventas, Calendario, Ajustes, el sonido, los avisos de este celular y Salir.
+
+**Agregar pedido** (Pedidos): para los que llegan por WhatsApp o llamada, o los que ya iban andando. Pide lo
+mismo que la página, propone el total (se puede cambiar por el acordado), permite cualquier fecha, avisa si el
+día está lleno o cerrado y deja decir si ya va en el horno o en camino. Queda como cualquier otro pedido y,
+como lo escribió el equipo, tiene **Corregir los datos**. El abono en efectivo no existe en la base: solo Nequi o transferencia.
+
+**Mensajes a clientes**: el panel arma los mensajes de WhatsApp según cómo va cada pedido y se mandan con un
+toque (se abre el chat con el texto listo). Los botones **Pago OK y avisar**, **Ya salió y avisar** y **Entregada y dar las
+gracias** cambian el estado y abren el mensaje a la vez; el último pregunta cómo pagó el saldo. Si el conductor
+ya avisó desde su página, no se pide otra vez. Quedan marcados para todo el equipo; si WhatsApp se abrió pero
+no se mandó, **No salió** lo devuelve a pendientes.
 
 | Cuándo | Mensaje |
 | --- | --- |
@@ -36,25 +46,18 @@ todo el equipo, con quién y a qué hora; si uno se marcó por error, se devuelv
 | Pasa a *Entregado* | Gracias por tu compra |
 | Pasa a *Cancelado* | Pedido cancelado |
 
-Un pedido nuevo no genera mensaje: la página ya le dice al cliente que se recibió. En su tarjeta,
-**✅ Pago OK y avisar** confirma el pago y abre WhatsApp con el mensaje, todo en un toque. Cancelar, o seguir
-sin el pago confirmado, pide confirmación. *Por entregar* incluye lo que quedó sin cerrar de otros días.
-
-Solo sale el mensaje del estado actual: si un pedido pasa de nuevo a en camino sin avisar, no se manda el
-viejo. En la tarjeta de cada pedido también aparece el botón **"💬 Avisar"** cuando hay algo pendiente.
+Un pedido nuevo no genera mensaje: la página ya le dice al cliente que se recibió. El recordatorio no sale si la
+confirmación se mandó hace menos de 12 horas, y solo sale el mensaje del estado actual, no los viejos.
 Más adelante estos mismos mensajes se pueden enviar solos con la API oficial de WhatsApp de Meta (Cloud
 API), directo desde Supabase y sin intermediario: hace falta verificar la empresa en Meta Business,
 registrar el número y aprobar las plantillas. En **Ajustes** se cambia a mano el **envío** ($30.000), los precios, la Finca lata,
 los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, los horarios y la vigencia.
 
-**Cocina (pestaña Cocina)**:
+**Cocina y calendario**:
 
-- **Qué preparar**: cada lechona con la hora a la que hay que empezarla (entrega − 14 horas), de ahora
-  hasta mañana, en orden. Las que ya debían haber empezado salen en rojo, y las de pago sin confirmar
-  dicen **Revisar el pago** en vez de Empezar. **Empezar** la pasa a *Preparando*. Con conductor asignado,
-  *En camino* lo marca él al salir; sin conductor sale el botón **Ya salió a entregar**.
-- **Calendario del mes**: cuántas lechonas hay cada día y, si hay cupo, en colores: café con pedidos,
-  amarillo casi lleno, rojo lleno, rayado cerrado.
+- En **Hoy**, cada lechona sale el día que hay que comprar y hornear, con la hora (entrega − 14 horas) y desde
+  cuándo comprar. En rojo, la que ya debía haber empezado. Con conductor asignado, él marca la salida y la entrega.
+- **Calendario del mes**: cuántas lechonas hay cada día y, si hay cupo, de cuántas (1/1), y qué días están cerrados.
 - **Detalle del día**: total de lechonas y personas, cuántas de cada tamaño, Finca latas y la lista por
   hora con cuándo empezar cada una. Desde ahí se **cierra un día** (festivo, descanso) o se vuelve a abrir.
   Cerrar un día no cancela los pedidos que ya tiene: solo deja de recibir nuevos.
@@ -63,7 +66,7 @@ los datos de Nequi/QR y de la cuenta bancaria, el WhatsApp que recibe pedidos, l
   servidor también lo revisa, de a un pedido a la vez por día: dos clientes no se pueden quedar con el
   último cupo. Un pedido cancelado libera su cupo.
 
-**Rutas y conductores (pestaña Rutas)**:
+**Rutas y conductores (Más → Rutas)**:
 
 - Se elige el día (Hoy, Mañana o una fecha) y se ven las entregas **sin conductor** con un selector para asignarlas.
   Si hay **un solo conductor activo**, la entrega se le asigna sola al confirmar el pago.
@@ -96,9 +99,8 @@ Ajustes → "Abono para separar el pedido", 0 = se paga todo antes) o, si quiere
   recibido por Nequi, transferencia y efectivo (cada abono y cada saldo donde de verdad entró). El archivo de Excel trae abono, saldo y si ya se cobró.
 
 **Aviso de pedido nuevo (todo el panel)**: cuando entra un pedido suena una campanita, vibra (Android), sale
-un aviso arriba con el número, el cliente, el tamaño y la entrega, y la pestaña del navegador dice
-"(1) Pedido nuevo". El aviso se quita con **Ya lo vi** o solo, cuando alguien del equipo le cambia el estado.
-La 🔔 de arriba prende o apaga el sonido en ese aparato (al prenderla suena una vez de prueba; el navegador
+de primero en Hoy (en las otras pantallas, un aviso arriba) y la pestaña del navegador dice "(1) Pedido nuevo".
+En **Más** se prende o apaga el sonido en ese aparato (al prenderlo suena una vez de prueba; el navegador
 solo deja sonar después de tocar la página). Funciona con el panel **abierto**: con el celular bloqueado o el
 navegador cerrado no suena; al volver a abrirlo, avisa de lo que llegó mientras tanto.
 
@@ -106,9 +108,9 @@ navegador cerrado no suena; al volver a abrirlo, avisa de lo que llegó mientras
 va (recibido → pago confirmado → preparando → en camino → entregado), con la fecha, la dirección y un botón
 para escribir por WhatsApp. Se actualiza sola. El enlace sale en la confirmación ("Ver cómo va mi pedido"),
 en el mensaje de WhatsApp del pedido y en los mensajes de *confirmado*, *recordatorio* y
-*en camino*. En cada pedido del panel está **🔗 Enlace de seguimiento** para copiarlo.
+*en camino*. En cada pedido del panel está **Copiar enlace de seguimiento**.
 
-**Ventas (pestaña Ventas)**: por semana, mes o año (con ‹ › para ver los anteriores): total vendido y cuánto
+**Ventas (Más → Ventas)**: por semana, mes o año (con ‹ › para ver los anteriores): total vendido y cuánto
 cambió frente al periodo anterior, lechonas, personas, venta promedio, Finca latas, envíos, pagos sin
 confirmar y cancelados; gráfica por día (o por mes en el año), ventas por tamaño, Nequi o transferencia y
 barrios que más piden. **Descargar para Excel** baja todos los pedidos del periodo. Cuenta por el **día de
@@ -123,16 +125,13 @@ El abono también lo calcula el servidor: el cliente no puede escoger un abono m
 de sus entregas confirmadas (`conductor_cobrar`) y puede deshacerlo en los primeros 15 minutos.
 
 **Más simple de usar (auditoría de diseño)**: en los pasos 2 y 3 la cotización va plegada (se ve el total y
-"Ver detalle"). En el panel cada pedido muestra solo lo del día a día (estado, entrega, dirección, cliente,
-cobro y botones de aviso); el mapa, el enlace de seguimiento y el desglose están en "Mapa, enlace de
-seguimiento y desglose". El aviso de pedidos nuevos ocupa una sola línea fuera de la pestaña Pedidos.
-Ajustes va en secciones plegables con un resumen de cada una, e incluye el **nombre del negocio**.
+"Ver detalle"). Ajustes va en secciones plegables con un resumen de cada una, e incluye el **nombre del negocio**.
 
 **Avisos push de pedidos nuevos** (aunque el celular esté bloqueado o el panel cerrado): en el panel, botón
-**🔔 Activar avisos** (en iPhone, solo con el panel instalado en la pantalla de inicio). Cuando el cliente crea el
+**Activar avisos** (en iPhone, solo con el panel instalado en la pantalla de inicio). Cuando el cliente crea el
 pedido, la página llama a la función de Vercel `api/avisar-pedido`, que pide a Supabase `aviso_push(id)` (responde
 una sola vez y solo en los primeros 10 minutos) y manda la notificación a cada celular guardado en
-`push_suscripciones`. Las llaves se crean una vez en el panel (**Ajustes → Avisos de pedidos nuevos → Crear llaves**):
+`push_suscripciones`. Las llaves se crean una vez en el panel (**Más → Avisos de pedidos nuevos → Crear llaves**):
 la pública queda en `ajustes.vapid_publica` y la privada se muestra una sola vez para pegarla en Vercel como
 **`VAPID_PRIVATE_KEY`** (después: Redeploy). "Probar aviso" manda una prueba por el servidor a todos los celulares
 activos (solo el equipo, con `push_prueba()`). El service worker `public/sw-panel.js` solo muestra los
@@ -144,11 +143,10 @@ estima con las vías alrededor ("Calle 22 # 7-22": la vía más cercana, la que 
 esquina) y se le pide al cliente revisar el número. Lo que el cliente ya escribió no se cambia.
 
 **Tiempos de cocina**: 2 h de compras + 14 h de cocina. Al cliente se le piden **18 h de anticipación** (el
-margen sobra para imprevistos). En Cocina cada lechona dice a qué hora comprar ("🛒 Compras hoy 7:00 p. m.") y a
+margen sobra para imprevistos). En Hoy cada lechona dice a qué hora comprar y a
 qué hora empezar a cocinar. Las tres cifras se cambian en Ajustes → Horarios y cupo.
 
-**Otras mejoras**: en Rutas, lo ya entregado sin conductor no sale en "Sin conductor"; en Mensajes van primero
-los de entregas de hoy y mañana; y el panel se puede **instalar como app** en el celular (Ajustes → "Ten el
+**Otras mejoras**: en Rutas, lo ya entregado sin conductor no sale en "Sin conductor", y el panel se puede **instalar como app** en el celular (Más → "Ten el
 panel como app en el celular"; en iPhone: Compartir → Agregar a inicio).
 
 El negocio se llama **La Mejor Lechonería** (antes "La Económica"). El repositorio, la dirección de Vercel y
@@ -203,9 +201,12 @@ Sin `.env` la página abre en modo de prueba con los precios de fábrica, pero n
 | `src/lib/reglas.ts` | Precios, cotización, Finca lata, vigencia, hora de Colombia y horarios válidos |
 | `src/lib/reglas.test.ts` | Pruebas de esas reglas (`npm test`) |
 | `src/pages/Pedido.tsx` | Los 3 pasos del cliente y la confirmación |
-| `src/pages/Admin.tsx` | Panel: pedidos en vivo, mensajes y ajustes |
-| `src/pages/Cocina.tsx` | Panel: qué preparar, calendario y cupo por día |
-| `src/lib/cocina.ts` | Hora de empezar cada lechona, resumen por día y calendario (con pruebas) |
+| `src/pages/Admin.tsx` | Panel: entrada, pestañas y pantallas |
+| `src/panel/` | Pantallas del panel: Hoy, Pedidos, detalle, agregar pedido, calendario, Más y Ajustes; `usePanel.ts` carga y guarda todo |
+| `src/panel.css` | Estilo del panel (sobre la base de `cliente.css`) |
+| `src/lib/hoy.ts` | Las tareas de Hoy, sin repetir (con pruebas) |
+| `src/lib/manual.ts` | Pedidos agregados a mano (con pruebas) |
+| `src/lib/cocina.ts` | Hora de empezar, resumen por día y calendario (con pruebas) |
 | `src/pages/Rutas.tsx` | Panel: entregas por conductor, orden de la ruta y conductores |
 | `src/pages/Conductor.tsx` | Página del conductor (enlace privado) |
 | `src/lib/rutas.ts` | Orden sugerido, distancias, enlace de ruta y mensaje al conductor (con pruebas) |

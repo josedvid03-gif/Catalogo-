@@ -112,7 +112,7 @@ export function prepararPush() {
  */
 export async function activarPush(publica: string | null): Promise<EstadoPush> {
   if (!soportado()) return esIphone() && !instalado() ? 'instalar' : 'no-soportado'
-  if (!publica) throw new Error('Primero hay que configurar los avisos en Ajustes (una sola vez).')
+  if (!publica) throw new Error('Primero hay que configurar los avisos en Más (una sola vez).')
   const permiso = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
   if (permiso === 'denied') return 'bloqueado'
   if (permiso !== 'granted') return 'apagado'

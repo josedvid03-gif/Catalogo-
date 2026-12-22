@@ -1,10 +1,10 @@
 /**
  * Mensajes de WhatsApp para los clientes, según cómo va su pedido.
- * Por ahora el administrador los envía a mano desde el panel (pestaña Mensajes);
+ * Por ahora el administrador los envía a mano desde el panel (pantalla Hoy);
  * más adelante esta misma lista se puede mandar sola con la API de WhatsApp de Meta.
  * Sin dependencias, para probarla sola (npm test).
  */
-import { cop, diaColombia, fechaHoraLarga, saldoPendiente } from './reglas.ts'
+import { cop, fechaHoraLarga, saldoPendiente } from './reglas.ts'
 import { codigoValido, enlaceSeguimiento } from './seguimiento.ts'
 import { INSTAGRAM } from './redes.ts'
 
@@ -83,6 +83,14 @@ function textoBase(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
   switch (tipo) {
     // Es el primer mensaje que recibe el cliente: dice de quién es y cuál pedido.
     case 'confirmado':
+      // Pedido agregado a mano sin abono: no se le confirma un pago que no hizo.
+      if (saldo > 0 && !p.abono) {
+        return (
+          `¡Hola ${nombre}! 👋 Somos ${negocio}, por tu pedido N.° ${p.numero}. ✅ Tu lechona para ${p.personas} personas ` +
+          `queda agendada para el ${fecha} en ${lugar}. El total de ${cop(saldo)} lo pagas al recibir, en efectivo o por Nequi. ` +
+          `Si necesitas cambiar algo, escríbenos por aquí.`
+        )
+      }
       if (saldo > 0) {
         return (
           `¡Hola ${nombre}! 👋 Somos ${negocio}, por tu pedido N.° ${p.numero}. ✅ Confirmamos tu abono de ${cop(p.abono ?? 0)}. Tu lechona para ${p.personas} personas ` +
@@ -114,6 +122,14 @@ function textoBase(tipo: TipoAviso, p: PedidoAviso, negocio: string): string {
     case 'cancelado':
       return `Hola ${nombre}, tu pedido N.° ${p.numero} quedó cancelado. Si tienes dudas o quieres reprogramarlo, escríbenos por aquí.`
   }
+}
+
+/** El pago no aparece: se le pide otra vez, sin cambiar nada del pedido. */
+export function textoSinPago(p: Pick<PedidoAviso, 'cliente_nombre' | 'numero' | 'abono' | 'total'>, negocio: string): string {
+  return (
+    `Hola ${p.cliente_nombre.trim().split(/\s+/)[0]}, somos ${negocio}. Revisamos y todavía no nos aparece el pago de ` +
+    `${cop(p.abono ?? p.total)} de tu pedido N.° ${p.numero}. ¿Nos envías otra vez el comprobante, por favor?`
+  )
 }
 
 /** "Voy en camino", mandado por el conductor desde su celular al salir (el cliente no conoce ese número: se presenta). */
@@ -165,16 +181,4 @@ export function avisosPendientes(
     }
   }
   return lista.sort((a, b) => a.orden - b.orden).map(({ orden: _o, ...a }) => a)
-}
-
-/**
- * Separa los mensajes en los de entregas de hoy y mañana (primero) y los de
- * entregas más adelante, cada grupo por hora de entrega.
- */
-export function agruparAvisos(avisos: Aviso[], ahora: number): { pronto: Aviso[]; despues: Aviso[] } {
-  const manana = diaColombia(ahora + 86_400_000)
-  const orden = (a: Aviso, b: Aviso) => a.pedido.entrega.localeCompare(b.pedido.entrega) || a.pedido.numero - b.pedido.numero
-  const pronto = avisos.filter((a) => diaColombia(Date.parse(a.pedido.entrega)) <= manana).sort(orden)
-  const despues = avisos.filter((a) => diaColombia(Date.parse(a.pedido.entrega)) > manana).sort(orden)
-  return { pronto, despues }
 }

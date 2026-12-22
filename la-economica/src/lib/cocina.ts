@@ -1,8 +1,8 @@
 /**
- * Cocina: qué lechona empezar y a qué hora, cuántas hay cada día y el
+ * Cocina: a qué hora empezar cada lechona, cuántas hay cada día y el
  * calendario del mes. Sin dependencias, para probarlo solo (npm test).
  */
-import { diaColombia, horaTexto, instanteColombia } from './reglas.ts'
+import { diaColombia, horaTexto } from './reglas.ts'
 
 export type EstadoPedido = 'nuevo' | 'confirmado' | 'preparando' | 'en_camino' | 'entregado' | 'cancelado'
 
@@ -49,57 +49,6 @@ export function cuandoCorto(ms: number, ahora: number): string {
   if (dia === diaColombia(ahora - DIA)) return `ayer ${hora}`
   const semana = new Date(dia + 'T12:00:00Z').getUTCDay()
   return `${NOMBRES_DIA[semana]} ${Number(dia.slice(8))}, ${hora}`
-}
-
-export interface Tarea {
-  pedido: PedidoCocina
-  /** Hora de empezar a cocinar (entrega − horas de cocina). */
-  inicio: number
-  /** Hora de salir a comprar (inicio − horas de compras). Igual a inicio si no hay compras. */
-  compras: number
-  entrega: number
-  /** Ya debía estar en preparación y no ha empezado. */
-  atrasada: boolean
-  /** El pedido sigue en "nuevo": falta confirmar el pago. */
-  sinPago: boolean
-}
-
-export interface Tareas {
-  /** Por empezar (nuevo o confirmado) hasta el final de mañana, en orden de inicio. */
-  porEmpezar: Tarea[]
-  /** En preparación: hay que despacharlas a tiempo. */
-  enPreparacion: Tarea[]
-  /** Cuántas más hay por empezar después de mañana (se ven en el calendario). */
-  despues: number
-}
-
-/** Lo que la cocina tiene que hacer ahora y hasta mañana. */
-export function tareasCocina(pedidos: PedidoCocina[], ahora: number, horasCocina: number, horasCompras = 0): Tareas {
-  const finManana = instanteColombia(diaColombia(ahora + DIA), 24 * 60)
-  const porEmpezar: Tarea[] = []
-  const enPreparacion: Tarea[] = []
-  let despues = 0
-  for (const p of pedidos) {
-    const entrega = Date.parse(p.entrega)
-    const inicio = inicioPreparacion(entrega, horasCocina)
-    const compras = inicio - horasCompras * HORA
-    const t: Tarea = { pedido: p, inicio, compras, entrega, atrasada: false, sinPago: p.estado === 'nuevo' }
-    if (p.estado === 'preparando') {
-      enPreparacion.push(t)
-    } else if (p.estado === 'nuevo' || p.estado === 'confirmado') {
-      // Una entrega que ya pasó sin moverse de estado queda en Pedidos, no en la cocina.
-      if (entrega < ahora) continue
-      if (compras >= finManana) {
-        despues++
-        continue
-      }
-      t.atrasada = inicio <= ahora
-      porEmpezar.push(t)
-    }
-  }
-  porEmpezar.sort((a, b) => a.inicio - b.inicio || a.pedido.numero - b.pedido.numero)
-  enPreparacion.sort((a, b) => a.entrega - b.entrega || a.pedido.numero - b.pedido.numero)
-  return { porEmpezar, enPreparacion, despues }
 }
 
 // ---------------------------------------------------------------------------

@@ -1,15 +1,15 @@
 {
   "name": "Panel · La Mejor Lechonería",
   "short_name": "Panel lechona",
-  "description": "Pedidos, cocina, rutas, mensajes y ventas de La Mejor Lechonería.",
+  "description": "Lo que toca hacer hoy, pedidos, rutas y ventas de La Mejor Lechonería.",
   "id": "/admin",
   "start_url": "/admin",
   "scope": "/admin",
   "display": "standalone",
   "orientation": "portrait",
   "lang": "es-CO",
-  "background_color": "#f5efe3",
-  "theme_color": "#4a2818",
+  "background_color": "#faf7f1",
+  "theme_color": "#faf7f1",
   "icons": [
     { "src": "/icons/panel-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "/icons/panel-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

@@ -27,7 +27,7 @@ const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const iconoConductor = (nombre: string, vivo: boolean) =>
   L.divIcon({
     className: 'pin-conductor',
-    html: `<div class="pin-conductor-caja${vivo ? '' : ' viejo'}"><span>🚚</span><b>${esc(nombre.split(' ')[0])}</b></div>`,
+    html: `<div class="pin-conductor-caja${vivo ? '' : ' viejo'}"><b>${esc(nombre.split(' ')[0])}</b></div>`,
     iconSize: [0, 0],
     iconAnchor: [0, 0],
   })
@@ -108,7 +108,7 @@ export default function MapaConductores({ rutas }: { rutas: RutaHoy[] }) {
 
   return (
     <div className="tarjeta mapa-conductores">
-      <h3>📍 Dónde van los conductores</h3>
+      <h3>Dónde van los conductores</h3>
       <div className="mapa" ref={caja} />
       <ul className="lista-conductores-vivo">
         {rutas.map((r) => {
@@ -118,12 +118,12 @@ export default function MapaConductores({ rutas }: { rutas: RutaHoy[] }) {
           const vivo = u && reloj - Date.parse(u.at) < EN_VIVO_MS
           return (
             <li key={r.id}>
-              <strong>🚚 {r.nombre.split(' ')[0]}</strong>{' '}
+              <strong>{r.nombre.split(' ')[0]}</strong>{' '}
               {!u ? (
                 <span className="sutil">· sin ubicación (no ha abierto su enlace o no la compartió)</span>
               ) : vivo ? (
                 <span>
-                  · <span className="en-vivo">● en vivo</span>, {textoHace(reloj - Date.parse(u.at))}
+                  · <span className="en-vivo">en vivo</span>, {textoHace(reloj - Date.parse(u.at))}
                 </span>
               ) : (
                 <span className="sutil">· sin señal desde las {horaTexto(Date.parse(u.at))} (cerró la página)</span>
