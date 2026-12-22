@@ -34,7 +34,7 @@ prueba('hace cuánto', () => {
 
 prueba('lo que ve el cliente', () => {
   assert.deepEqual(textoCercania('Juan', 2.34, 1), { titulo: 'Juan está a 2,3 km de tu casa', detalle: 'Tiene 1 entrega antes de la tuya.' })
-  assert.equal(textoCercania('Juan', 0.2, 0).titulo, '¡Juan está llegando! 🎉')
+  assert.equal(textoCercania('Juan', 0.2, 0).titulo, '¡Juan está llegando!')
   assert.equal(textoCercania('Juan', 0.2, 0).detalle, 'Tu entrega es la siguiente.')
   assert.equal(textoCercania(null, null, 3).titulo, 'El conductor va con tu lechona')
   assert.equal(textoCercania('Juan', 0.6, null).detalle, null)

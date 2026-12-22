@@ -5,6 +5,7 @@ import { Pedido } from './pages/Pedido'
 import '@fontsource-variable/outfit'
 import '@fontsource-variable/plus-jakarta-sans'
 import './styles.css'
+import './cliente.css'
 
 const Admin = lazy(() => import('./pages/Admin'))
 const Conductor = lazy(() => import('./pages/Conductor'))

@@ -96,6 +96,9 @@ export function cop(n: number): string {
   return `${signo}$ ${Math.abs(entero).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`
 }
 
+/** Igual que cop, pero el signo nunca queda en una línea y el número en otra. */
+export const pesos = (n: number): string => cop(n).replace(' ', '\u00a0')
+
 export interface Linea {
   concepto: string
   valor: number

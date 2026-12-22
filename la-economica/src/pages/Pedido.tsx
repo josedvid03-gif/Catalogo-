@@ -1,8 +1,8 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { avisarPedidoNuevo } from '../lib/push'
 import {
-  celularValido, cop, cotizar, diasDeEntrega, enlaceWhatsapp, entregaValida, fechaCorta, fechaHoraLarga, primerDiaLibre,
-  soloDigitos, valorAbono, pagoAhora, saldoDe, type Cotizacion, type Pago, type Tamano,
+  celularValido, cotizar, diasDeEntrega, enlaceWhatsapp, entregaValida, fechaCorta, fechaHoraLarga, primerDiaLibre,
+  pesos, soloDigitos, valorAbono, pagoAhora, saldoDe, type Cotizacion, type Pago, type Tamano,
 } from '../lib/reglas'
 import {
   cargarInfoPublica, configurado, crearPedido, mensajeError, subirComprobante, urlPublica,
@@ -14,6 +14,9 @@ import { Link } from 'react-router-dom'
 import { BotonInstagram, Campo, Copiar, IconoWhatsapp, PieRedes } from '../components/Comunes'
 import { enlaceMaps } from '../lib/ubicacion'
 import { Portada } from '../components/Portada'
+import { SelectorTamano } from '../components/SelectorTamano'
+import { ComoSigue } from '../components/Escena'
+import { irHasta, quieto } from '../lib/animar'
 
 const Mapa = lazy(() => import('../components/Mapa'))
 
@@ -109,8 +112,16 @@ export function Pedido() {
 
   const irA = (p: 1 | 2 | 3) => {
     setPaso(p)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    // Al volver al paso 1 se llega directo a los tamaños, no a la portada.
+    if (p === 1) requestAnimationFrame(() => irHasta('tamanos'))
+    else window.scrollTo({ top: 0, behavior: quieto() ? 'auto' : 'smooth' })
   }
+
+  // Si el tamaño elegido dejó de venderse, se vuelve a elegir.
+  const elegido = info?.tamanos.find((t) => t.personas === b.personas) ?? null
+  useEffect(() => {
+    if (info && paso > 1 && !elegido) setPaso(1)
+  }, [info, paso, elegido])
 
   if (confirmado) {
     return (
@@ -129,39 +140,58 @@ export function Pedido() {
     )
   }
 
-  if (!info) {
+  if (errorCarga && !info) {
     return (
       <Marco>
-        {errorCarga ? (
-          <div className="caja-error">
-            <p>{errorCarga}</p>
-            <button className="btn btn-secundario" onClick={cargar}>
-              Intentar de nuevo
-            </button>
-          </div>
-        ) : (
-          <div className="cargando">Cargando precios…</div>
-        )}
+        <div className="caja-error">
+          <p>{errorCarga}</p>
+          <button className="btn btn-secundario" onClick={cargar}>
+            Intentar de nuevo
+          </button>
+        </div>
       </Marco>
     )
   }
 
-  const tamano = info.tamanos.find((t) => t.personas === b.personas) ?? null
-  const cot = tamano ? cotizar(tamano, info.ajustes, ahora) : null
+  // En el paso 1 siempre hay un tamaño a la vista: el elegido, el más pedido o el de 50.
+  const inicial = info
+    ? (info.tamanos.find((t) => t.personas === (info.masPedido ?? 50)) ?? info.tamanos[Math.floor(info.tamanos.length / 2)] ?? null)
+    : null
+  const tamano = elegido ?? (paso === 1 ? inicial : null)
+  const cot = info && tamano ? cotizar(tamano, info.ajustes, ahora) : null
 
   return (
-    <Marco>
+    <Marco ancho={paso === 1}>
       {!configurado && (
         <div className="aviso-config">Vista de prueba: falta conectar Supabase. Los pedidos no se pueden enviar.</div>
       )}
-      <Pasos actual={paso} irA={(p) => (p < paso ? irA(p) : undefined)} />
-      {paso === 1 && (
-        <PasoTamano info={info} b={b} cambiar={cambiar} cot={cot} ahora={ahora} seguir={() => irA(2)} />
+      {paso === 1 ? (
+        <Portada
+          desde={info?.tamanos.length ? Math.min(...info.tamanos.map((t) => t.precio)) : null}
+          horas={info?.ajustes.horas_cocina || 14}
+        />
+      ) : (
+        <Pasos actual={paso} irA={(p) => (p < paso ? irA(p) : undefined)} />
       )}
-      {paso === 2 && cot && (
+      {!info && <div className="cargando">Cargando precios…</div>}
+      {info && paso === 1 && (
+        <PasoTamano
+          info={info}
+          tamano={tamano}
+          elegir={(t) => cambiar({ personas: t.personas })}
+          cot={cot}
+          ahora={ahora}
+          seguir={() => {
+            if (!tamano) return
+            cambiar({ personas: tamano.personas })
+            irA(2)
+          }}
+        />
+      )}
+      {info && paso === 2 && cot && (
         <PasoEntrega info={info} b={b} cambiar={cambiar} cot={cot} ahora={ahora} volver={() => irA(1)} seguir={() => irA(3)} />
       )}
-      {paso === 3 && cot && tamano && (
+      {info && paso === 3 && cot && (
         <PasoPago
           info={info}
           b={b}
@@ -190,16 +220,13 @@ export function Pedido() {
 
 // ---------------------------------------------------------------------------
 
-function Marco({ children }: { children: ReactNode }) {
+function Marco({ ancho, children }: { ancho?: boolean; children: ReactNode }) {
   return (
-    <div className="pagina">
+    <div className={`pagina cliente${ancho ? ' ancho' : ''}`}>
       <header className="cabecera">
         <div className="marca">
-          <img className="marca-logo" src="/logo-192.png" alt="" width="62" height="62" />
-          <div className="marca-textos">
-            <span className="marca-nombre">La Mejor Lechonería</span>
-            <span className="marca-sub">Lechona tolimense · Bogotá</span>
-          </div>
+          <img className="marca-logo" src="/logo-192.png" alt="" width="40" height="40" />
+          <span className="marca-nombre">La Mejor Lechonería</span>
           <BotonInstagram />
         </div>
       </header>
@@ -219,8 +246,7 @@ function Pasos({ actual, irA }: { actual: 1 | 2 | 3; irA: (p: 1 | 2 | 3) => void
         return (
           <li key={n} className={estado} aria-current={p === actual ? 'step' : undefined}>
             <button type="button" onClick={() => irA(p)} disabled={p >= actual}>
-              <span className="paso-num">{p < actual ? '✓' : p}</span>
-              <span>{n}</span>
+              {n}
             </button>
           </li>
         )
@@ -237,6 +263,7 @@ function Barra({
   deshabilitado,
   whatsapp,
   ocupado,
+  oculta,
 }: {
   total: number | null
   etiqueta?: string
@@ -245,12 +272,13 @@ function Barra({
   deshabilitado?: boolean
   whatsapp?: boolean
   ocupado?: boolean
+  oculta?: boolean
 }) {
   return (
-    <div className="barra">
+    <div className={`barra${oculta ? ' oculta' : ''}`}>
       <div className="barra-total">
         <span>{etiqueta}</span>
-        <strong>{total != null ? cop(total) : '—'}</strong>
+        <strong>{total != null ? pesos(total) : '—'}</strong>
       </div>
       <button
         type="button"
@@ -266,84 +294,101 @@ function Barra({
   )
 }
 
-function ResumenCotizacion({ cot, info, b, compacto }: { cot: Cotizacion; info: InfoPublica; b?: Borrador; compacto?: boolean }) {
+/** Lo que se paga hoy y lo que queda para cuando llega. */
+function Reparto({ total, abono }: { total: number; abono: number }) {
+  return (
+    <div className="reparto">
+      <div className="reparto-barra" aria-hidden="true">
+        <i style={{ transform: `scaleX(${total ? abono / total : 0})` }} />
+      </div>
+      <div className="reparto-partes">
+        <div>
+          <span>Hoy</span>
+          <strong>{pesos(abono)}</strong>
+        </div>
+        {abono < total && (
+          <div>
+            <span>Al recibir</span>
+            <strong>{pesos(total - abono)}</strong>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function BotonPdf({ cot, info, b }: { cot: Cotizacion; info: InfoPublica; b?: Borrador }) {
   const [creando, setCreando] = useState(false)
-  const abono = valorAbono(cot.total, info.ajustes)
-  const cuerpo = (
+  return (
+    <button
+      type="button"
+      className="btn-enlace"
+      disabled={creando}
+      onClick={async () => {
+        setCreando(true)
+        try {
+          const { descargarPdf } = await import('../lib/pdf')
+          await descargarPdf({
+            ajustes: info.ajustes,
+            emitida: cot.vigenteHasta - info.ajustes.vigencia_dias * 86_400_000,
+            vigenteHasta: cot.vigenteHasta,
+            lineas: cot.lineas,
+            total: cot.total,
+            abono: valorAbono(cot.total, info.ajustes),
+            entrega: b?.entrega ? Date.parse(b.entrega) : null,
+            cliente:
+              b && b.nombre && b.direccion
+                ? { nombre: b.nombre, celular: b.celular, direccion: b.direccion, barrio: b.barrio, indicaciones: b.indicaciones }
+                : undefined,
+          })
+        } finally {
+          setCreando(false)
+        }
+      }}
+    >
+      {creando ? 'Preparando PDF…' : 'Descargar cotización en PDF'}
+    </button>
+  )
+}
+
+function Cuenta({ cot, info, b }: { cot: Cotizacion; info: InfoPublica; b?: Borrador }) {
+  return (
     <>
       <ul className="lineas">
         {cot.lineas.map((l) => (
           <li key={l.concepto}>
             <span>
               {l.concepto}
-              {l.nota && !compacto && <small>{l.nota}</small>}
+              {l.nota && <small>{l.nota}</small>}
             </span>
-            <span>{cop(l.valor)}</span>
+            <span>{pesos(l.valor)}</span>
           </li>
         ))}
       </ul>
       <div className="total">
         <span>Total</span>
-        <strong>{cop(cot.total)}</strong>
+        <strong>{pesos(cot.total)}</strong>
       </div>
-      {abono < cot.total && (
-        <p className="abono-nota">
-          Separas tu pedido con un abono de <strong>{cop(abono)}</strong>. El resto, <strong>{cop(cot.total - abono)}</strong>, lo
-          pagas al recibir, en <strong>efectivo</strong> o por Nequi.
-        </p>
-      )}
+      <Reparto total={cot.total} abono={valorAbono(cot.total, info.ajustes)} />
       <p className="vigencia">
-        Cotización vigente {info.ajustes.vigencia_dias} días: hasta el <strong>{fechaCorta(cot.vigenteHasta)}</strong>
+        Precio vigente {info.ajustes.vigencia_dias} días, hasta el {fechaCorta(cot.vigenteHasta)}.
       </p>
-      <button
-        type="button"
-        className="btn-enlace"
-        disabled={creando}
-        onClick={async () => {
-          setCreando(true)
-          try {
-            const { descargarPdf } = await import('../lib/pdf')
-            await descargarPdf({
-              ajustes: info.ajustes,
-              emitida: cot.vigenteHasta - info.ajustes.vigencia_dias * 86_400_000,
-              vigenteHasta: cot.vigenteHasta,
-              lineas: cot.lineas,
-              total: cot.total,
-              abono,
-              entrega: b?.entrega ? Date.parse(b.entrega) : null,
-              cliente:
-                b && b.nombre && b.direccion
-                  ? { nombre: b.nombre, celular: b.celular, direccion: b.direccion, barrio: b.barrio, indicaciones: b.indicaciones }
-                  : undefined,
-            })
-          } finally {
-            setCreando(false)
-          }
-        }}
-      >
-        {creando ? 'Preparando PDF…' : '⬇ Descargar cotización en PDF'}
-      </button>
+      <BotonPdf cot={cot} info={info} b={b} />
     </>
   )
-  // En los pasos 2 y 3 la cotización va plegada: el total se ve siempre y el
-  // detalle se abre con un toque. Así la página no repite todo en cada paso.
-  if (compacto) {
-    return (
-      <details className="tarjeta resumen resumen-plegable" aria-label="Cotización">
-        <summary>
-          <span className="resumen-titulo">Tu cotización</span>
-          <strong>{cop(cot.total)}</strong>
-          <span className="resumen-ver">Ver detalle</span>
-        </summary>
-        {cuerpo}
-      </details>
-    )
-  }
+}
+
+/** En los pasos 2 y 3 la cuenta va plegada: el total se ve siempre y el detalle se abre con un toque. */
+function CuentaPlegada({ cot, info, b }: { cot: Cotizacion; info: InfoPublica; b: Borrador }) {
   return (
-    <section className="tarjeta resumen" aria-label="Cotización">
-      <h3>Tu cotización</h3>
-      {cuerpo}
-    </section>
+    <details className="tarjeta resumen-plegable">
+      <summary>
+        <span className="resumen-titulo">Tu cuenta</span>
+        <strong>{pesos(cot.total)}</strong>
+        <span className="resumen-ver">Ver detalle</span>
+      </summary>
+      <Cuenta cot={cot} info={info} b={b} />
+    </details>
   )
 }
 
@@ -353,91 +398,93 @@ function ResumenCotizacion({ cot, info, b, compacto }: { cot: Cotizacion; info: 
 
 function PasoTamano({
   info,
-  b,
-  cambiar,
+  tamano,
+  elegir,
   cot,
   ahora,
   seguir,
 }: {
   info: InfoPublica
-  b: Borrador
-  cambiar: (c: Partial<Borrador>) => void
+  tamano: Tamano | null
+  elegir: (t: Tamano) => void
   cot: Cotizacion | null
   ahora: number
   seguir: () => void
 }) {
   const a = info.ajustes
   const primerDia = useMemo(() => primerDiaLibre(diasDeEntrega(ahora, a, info.bloqueos)), [ahora, a, info.bloqueos])
-  const elegir = (t: Tamano) => cambiar({ personas: t.personas })
+  const boton = useRef<HTMLButtonElement>(null)
+  const [barra, setBarra] = useState(false)
+
+  // La barra de abajo aparece solo cuando el botón de pedir ya quedó arriba.
+  useEffect(() => {
+    if (!boton.current) return
+    const ojo = new IntersectionObserver(([e]) => setBarra(!e.isIntersecting && e.boundingClientRect.bottom < 0))
+    ojo.observe(boton.current)
+    return () => ojo.disconnect()
+  }, [tamano == null])
+
+  if (!tamano || !cot) {
+    return <p className="cargando">En este momento no hay tamaños disponibles. Escríbenos por WhatsApp.</p>
+  }
+
+  const conLata = a.lata_precio > 0 && tamano.personas >= a.lata_desde
+  const abono = valorAbono(cot.total, a)
+  const mayor = Math.max(...info.tamanos.map((t) => t.personas))
+  const textoPedir = `Pedir para ${tamano.personas} personas`
 
   return (
     <>
-      <Portada abono={a.abono} envio={a.envio} />
-      <section className="intro">
-        <h2 id="tamanos">¿Para cuántas personas es la lechona?</h2>
-        <p>{a.incluye} Envío a toda Bogotá por {cop(a.envio)}.</p>
+      <section className="bloque elegir" id="tamanos">
+        <h2>¿Para cuántas personas?</h2>
+        <SelectorTamano tamanos={info.tamanos} elegido={tamano} elegir={elegir} masPedido={info.masPedido}>
+          <p className="elegir-detalle" aria-live="polite">
+            {pesos(Math.round(tamano.precio / tamano.personas / 100) * 100)} por persona. Con {conLata && `${a.lata_nombre} y `}
+            domicilio queda en {pesos(cot.total)}.
+          </p>
+          <button ref={boton} type="button" className="btn btn-primario" onClick={seguir}>
+            {textoPedir}
+          </button>
+          {primerDia && (
+            <p className="elegir-nota">
+              Si pides ahora, la primera entrega es {primerDia.nombre.toLowerCase()} {primerDia.fecha}, {primerDia.turnos[0].hora}
+            </p>
+          )}
+        </SelectorTamano>
+        {a.whatsapp && (
+          <a
+            className="evento-grande"
+            href={enlaceWhatsapp(a.whatsapp, `Hola, quiero cotizar una lechona para un evento de más de ${mayor} personas.`)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            ¿Son más de {mayor}? Cotiza por WhatsApp
+          </a>
+        )}
       </section>
 
-      <div className="tamanos" role="radiogroup" aria-label="Tamaño de la lechona">
-        {info.tamanos.map((t) => {
-          const sel = b.personas === t.personas
-          return (
-            <button
-              key={t.personas}
-              type="button"
-              role="radio"
-              aria-checked={sel}
-              className={`tamano${sel ? ' sel' : ''}`}
-              onClick={() => elegir(t)}
-            >
-              <span className="tamano-num">{t.personas}</span>
-              <span className="tamano-pers">personas</span>
-              <span className="tamano-precio">{cop(t.precio)}</span>
-              <span className="tamano-pp">{cop(Math.round(t.precio / t.personas / 100) * 100)} c/u</span>
-              {info.masPedido === t.personas && <span className="tamano-top">⭐ Más pedido</span>}
-              {t.personas >= a.lata_desde && a.lata_precio > 0 && (
-                <span className="tamano-extra">+ {a.lata_nombre}</span>
-              )}
-            </button>
-          )
-        })}
-      </div>
+      <section className="bloque">
+        <div className="dos">
+          <div className="bloque-texto">
+            <h2>Tu cuenta, sin sorpresas</h2>
+            <p>
+              {abono < cot.total
+                ? 'Separas con el abono por Nequi o transferencia. El resto lo pagas cuando te llega, en efectivo o por Nequi.'
+                : 'Pagas por Nequi o transferencia y te la llevamos lista para servir.'}
+            </p>
+            <p>
+              Pide con {a.anticipacion_horas} horas de anticipación: compramos todo fresco y la horneamos despacio.
+            </p>
+          </div>
+          <div className="cuenta">
+            <Cuenta cot={cot} info={info} />
+          </div>
+        </div>
+      </section>
 
-      {a.whatsapp && info.tamanos.length > 0 && (
-        <a
-          className="evento-grande"
-          href={enlaceWhatsapp(
-            a.whatsapp,
-            `Hola, quiero cotizar una lechona para un evento de más de ${info.tamanos[info.tamanos.length - 1].personas} personas.`,
-          )}
-          target="_blank"
-          rel="noreferrer"
-        >
-          🎉 ¿Más de {info.tamanos[info.tamanos.length - 1].personas} personas o un evento de empresa? <strong>Cotiza por WhatsApp</strong>
-        </a>
-      )}
+      <ComoSigue />
 
-      {primerDia && (
-        <p className="nota-produccion">
-          🔥 Pide con {a.anticipacion_horas} horas de anticipación: compramos todo fresco y la cocinamos despacio. Si pides ahora, la primera
-          entrega disponible es <strong>{primerDia.nombre.toLowerCase()} {primerDia.fecha}, {primerDia.turnos[0].hora}</strong>
-        </p>
-      )}
-
-      {cot && <ResumenCotizacion cot={cot} info={info} />}
-
-      <Barra
-        total={cot?.total ?? null}
-        texto={cot ? 'Continuar' : 'Elige un tamaño ↓'}
-        onClick={() => {
-          if (cot) return seguir()
-          const t = document.querySelector('.tamanos')
-          t?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-          t?.classList.remove('llamar')
-          void (t as HTMLElement | null)?.offsetWidth
-          t?.classList.add('llamar')
-        }}
-      />
+      <Barra total={cot.total} texto={textoPedir} onClick={seguir} oculta={!barra} />
     </>
   )
 }
@@ -507,7 +554,7 @@ function PasoEntrega({
       <section className="intro">
         <h1>¿Dónde y cuándo la llevamos?</h1>
         <p>
-          Lechona para <strong>{b.personas} personas</strong>.{' '}
+          Lechona para {b.personas} personas.{' '}
           <button type="button" className="btn-enlace en-linea" onClick={volver}>
             Cambiar
           </button>
@@ -582,7 +629,7 @@ function PasoEntrega({
           </SinMapa>
           {err('ubicacion') && <p className="campo-error">{err('ubicacion')}</p>}
         </div>
-        <p className="campo-ayuda">Envío a cualquier barrio de Bogotá: {cop(a.envio)}.</p>
+        <p className="campo-ayuda">Envío a cualquier barrio de Bogotá: {pesos(a.envio)}.</p>
       </section>
 
       <section className="tarjeta" id="campo-entrega">
@@ -616,7 +663,7 @@ function PasoEntrega({
                       <span className="dia-bloqueo">{d.bloqueo === 'lleno' ? 'Agotado' : 'Cerrado'}</span>
                     ) : (
                       info.cupos[d.dia] > 0 && (
-                        <span className="dia-cupos">{info.cupos[d.dia] === 1 ? '¡Queda 1!' : `Quedan ${info.cupos[d.dia]}`}</span>
+                        <span className="dia-cupos">{info.cupos[d.dia] === 1 ? 'Queda 1' : `Quedan ${info.cupos[d.dia]}`}</span>
                       )
                     )}
                   </button>
@@ -649,12 +696,12 @@ function PasoEntrega({
         {err('entrega') && <p className="campo-error">{err('entrega')}</p>}
         {b.entrega && elegidaVale && (
           <p className="elegido">
-            ✓ Entrega el <strong>{fechaHoraLarga(Date.parse(b.entrega))}</strong>
+            Entrega el <strong>{fechaHoraLarga(Date.parse(b.entrega))}</strong>
           </p>
         )}
       </section>
 
-      <ResumenCotizacion cot={cot} info={info} b={b} compacto />
+      <CuentaPlegada cot={cot} info={info} b={b} />
 
       <Barra total={cot.total} texto="Continuar al pago" onClick={continuar} />
     </>
@@ -768,12 +815,12 @@ function PasoPago({
         <p>
           {hayAbono ? (
             <>
-              Separa tu lechona con un abono de <strong>{cop(abono)}</strong> por Nequi o transferencia y sube el comprobante. El
+              Separa tu lechona con un abono de <strong>{pesos(abono)}</strong> por Nequi o transferencia y sube el comprobante. El
               resto lo pagas cuando la recibes, en <strong>efectivo</strong> o por Nequi.
             </>
           ) : (
             <>
-              Paga <strong>{cop(cot.total)}</strong> por Nequi o transferencia y sube el comprobante.
+              Paga <strong>{pesos(cot.total)}</strong> por Nequi o transferencia y sube el comprobante.
             </>
           )}
         </p>
@@ -784,7 +831,7 @@ function PasoPago({
           <strong>Lechona para {b.personas} personas</strong>
           <span>{b.entrega && fechaHoraLarga(Date.parse(b.entrega))}</span>
           <span>{[b.direccion, b.barrio].filter(Boolean).join(', ')}</span>
-          {b.lat != null && <span className="marcado">📍 Ubicación marcada en el mapa</span>}
+          {b.lat != null && <span className="marcado">Ubicación marcada en el mapa</span>}
         </div>
         <button type="button" className="btn-enlace" onClick={volver}>
           Cambiar
@@ -803,8 +850,8 @@ function PasoPago({
               onClick={() => cambiar({ pago: 'abono' })}
             >
               <span className="opcion-titulo">Abono</span>
-              <strong className="opcion-valor">{cop(abono)}</strong>
-              <span className="opcion-nota">El resto ({cop(cot.total - abono)}) al recibir, en efectivo o Nequi</span>
+              <strong className="opcion-valor">{pesos(abono)}</strong>
+              <span className="opcion-nota">El resto ({pesos(cot.total - abono)}) al recibir, en efectivo o Nequi</span>
             </button>
             <button
               type="button"
@@ -814,7 +861,7 @@ function PasoPago({
               onClick={() => cambiar({ pago: 'total' })}
             >
               <span className="opcion-titulo">Todo</span>
-              <strong className="opcion-valor">{cop(cot.total)}</strong>
+              <strong className="opcion-valor">{pesos(cot.total)}</strong>
               <span className="opcion-nota">No pagas nada al recibir</span>
             </button>
           </div>
@@ -835,9 +882,6 @@ function PasoPago({
               className={`metodo${b.metodo === m ? ' sel' : ''}`}
               onClick={() => cambiar({ metodo: m })}
             >
-              <span className="metodo-icono" aria-hidden="true">
-                {m === 'nequi' ? '📱' : '🏦'}
-              </span>
               {m === 'nequi' ? 'Nequi' : 'Transferencia'}
             </button>
           ))}
@@ -894,7 +938,7 @@ function PasoPago({
         {b.metodo && !sinDatos && (
           <div className="dato valor">
             <span>{pago === 'abono' && hayAbono ? 'Valor del abono' : 'Valor a pagar'}</span>
-            <strong>{cop(ahoraPaga)}</strong>
+            <strong>{pesos(ahoraPaga)}</strong>
             <Copiar texto={String(ahoraPaga)} etiqueta="Copiar valor" />
           </div>
         )}
@@ -910,13 +954,12 @@ function PasoPago({
           />
           {archivo ? (
             <>
-              {vista ? <img src={vista} alt="Comprobante" /> : <span className="subir-icono">📄</span>}
-              <span className="subir-nombre">✓ {archivo.name}</span>
+              {vista ? <img src={vista} alt="Comprobante" /> : null}
+              <span className="subir-nombre">{archivo.name}</span>
               <span className="subir-cambiar">Toca para cambiarlo</span>
             </>
           ) : (
             <>
-              <span className="subir-icono">📎</span>
               <strong>Toca para subir la captura del pago</strong>
               <span>Foto, captura de pantalla o PDF</span>
             </>
@@ -925,7 +968,7 @@ function PasoPago({
         {intento && !archivo && <p className="campo-error">Sube el comprobante para enviar el pedido</p>}
       </section>
 
-      <ResumenCotizacion cot={cot} info={info} b={b} compacto />
+      <CuentaPlegada cot={cot} info={info} b={b} />
 
       {error && (
         <div className="caja-error" role="alert">
@@ -968,10 +1011,11 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
 
   return (
     <div className="confirmacion">
-      <div className="check" aria-hidden="true">
-        ✓
-      </div>
-      <h1>¡Pedido N.° {p.numero} recibido!</h1>
+      <svg className="check" viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="50" />
+        <path d="M31 51L44 64L69 37" pathLength={1} />
+      </svg>
+      <h1>Pedido <span className="junto">N.° {p.numero}</span> recibido</h1>
       <p>
         Gracias, {c.cliente.nombre.split(' ')[0]}. Revisamos tu comprobante y te confirmamos por WhatsApp.
       </p>
@@ -984,26 +1028,26 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
                 {l.concepto}
                 {l.nota && <small>{l.nota}</small>}
               </span>
-              <span>{cop(l.valor)}</span>
+              <span>{pesos(l.valor)}</span>
             </li>
           ))}
         </ul>
         <div className="total">
           <span>Total</span>
-          <strong>{cop(p.total)}</strong>
+          <strong>{pesos(p.total)}</strong>
         </div>
         {saldo > 0 && (
           <ul className="lineas abono-lineas">
             <li>
               <span>Abono pagado</span>
-              <span>{cop(pagado)}</span>
+              <span>{pesos(pagado)}</span>
             </li>
             <li className="saldo">
               <span>
                 Saldo al recibir
                 <small>En efectivo o por Nequi, cuando te entreguemos la lechona</small>
               </span>
-              <span>{cop(saldo)}</span>
+              <span>{pesos(saldo)}</span>
             </li>
           </ul>
         )}
@@ -1038,11 +1082,11 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
           <IconoWhatsapp /> Enviar el pedido por WhatsApp
         </a>
       )}
-      {enlace && <p className="campo-ayuda centro">¿No se abrió WhatsApp? Toca el botón verde.</p>}
+      {enlace && <p className="campo-ayuda centro">¿No se abrió WhatsApp? Toca el botón de arriba.</p>}
 
       {codigoValido(p.codigo) && (
         <Link className="btn btn-secundario btn-bloque" to={`/seguimiento/${p.codigo}`}>
-          🔎 Ver cómo va mi pedido
+          Ver cómo va mi pedido
         </Link>
       )}
 
@@ -1073,7 +1117,7 @@ function Confirmacion({ c, info, nuevo }: { c: Confirmado; info: InfoPublica | n
             }
           }}
         >
-          {creando ? 'Preparando PDF…' : '⬇ Descargar pedido en PDF'}
+          {creando ? 'Preparando PDF…' : 'Descargar pedido en PDF'}
         </button>
       )}
 

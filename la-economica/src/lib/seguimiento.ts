@@ -31,31 +31,51 @@ export interface DatosSeguimiento {
   whatsapp_negocio: string | null
 }
 
+export type ClavePaso = 'pago' | 'horno' | 'camino' | 'entregada'
+
 export interface PasoSeguimiento {
-  clave: Exclude<EstadoSeguimiento, 'cancelado'>
+  clave: ClavePaso
   titulo: string
   estado: 'hecho' | 'actual' | 'pendiente'
 }
 
-const ORDEN: PasoSeguimiento['clave'][] = ['nuevo', 'confirmado', 'preparando', 'en_camino', 'entregado']
+const PASOS: [ClavePaso, string][] = [
+  ['pago', 'Pago'],
+  ['horno', 'Horno'],
+  ['camino', 'En camino'],
+  ['entregada', 'Entregada'],
+]
 
-const TITULO: Record<PasoSeguimiento['clave'], string> = {
-  nuevo: 'Pedido recibido',
-  confirmado: 'Pago confirmado',
-  preparando: 'Preparando tu lechona',
-  en_camino: 'Va en camino',
-  entregado: 'Entregado',
+/** Cuántos pasos ya terminaron en cada estado y si el siguiente está en curso. */
+const AVANCE: Record<EstadoSeguimiento, [hechos: number, enCurso: boolean]> = {
+  nuevo: [0, true],
+  confirmado: [1, false],
+  preparando: [1, true],
+  en_camino: [2, true],
+  entregado: [4, false],
+  cancelado: [0, false],
 }
 
-/** Los 5 pasos del pedido, marcando cuáles ya pasaron y en cuál va. Cancelado: ninguno. */
+/** Los 4 pasos del pedido, marcando cuáles ya pasaron y en cuál va. Cancelado: ninguno. */
 export function pasosSeguimiento(estado: EstadoSeguimiento): PasoSeguimiento[] {
-  const i = estado === 'cancelado' ? -1 : ORDEN.indexOf(estado)
-  return ORDEN.map((clave, j) => ({
+  const [hechos, enCurso] = AVANCE[estado]
+  return PASOS.map(([clave, titulo], j) => ({
     clave,
-    titulo: TITULO[clave],
-    // "Entregado" es el final: cuando llega ahí ya está hecho, no "en curso".
-    estado: j < i || (j === i && clave === 'entregado') ? 'hecho' : j === i ? 'actual' : 'pendiente',
+    titulo,
+    estado: j < hechos ? 'hecho' : j === hechos && enCurso ? 'actual' : 'pendiente',
   }))
+}
+
+/**
+ * Qué tan avanzado se dibuja el paso en curso (0 a 1): en el horno, según lo
+ * que falta para la entrega; en camino, según a cuántos km va el conductor.
+ * Es un dibujo aproximado: el dato exacto va en el texto.
+ */
+export function avanceDibujo(d: Pick<DatosSeguimiento, 'estado' | 'ahora' | 'entrega' | 'conductor_km'>): number {
+  const limitar = (v: number) => Math.min(0.94, Math.max(0.08, v))
+  if (d.estado === 'preparando') return limitar(1 - (Date.parse(d.entrega) - Date.parse(d.ahora)) / (14 * 3_600_000))
+  if (d.estado === 'en_camino') return d.conductor_km == null ? 0.5 : limitar(1 - Number(d.conductor_km) / 12)
+  return 0
 }
 
 /** Frase grande de arriba y la explicación, según el estado. */

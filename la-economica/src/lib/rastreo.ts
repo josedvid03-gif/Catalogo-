@@ -44,7 +44,7 @@ export function textoCercania(conductor: string | null, km: number | null, parad
     km == null
       ? `${quien} va con tu lechona`
       : km < 0.3
-        ? `¡${quien} está llegando! 🎉`
+        ? `¡${quien} está llegando!`
         : `${quien} está a ${textoDistancia(km)} de tu casa`
   const detalle =
     paradasAntes == null

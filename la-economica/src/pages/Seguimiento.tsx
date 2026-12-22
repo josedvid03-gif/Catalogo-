@@ -2,18 +2,10 @@ import { BotonInstagram, PieRedes } from '../components/Comunes'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { configurado, mensajeError, supabase } from '../lib/supabase'
-import { cop, enlaceWhatsapp, fechaHoraLarga, horaTexto, saldoDe } from '../lib/reglas'
-import { codigoValido, mensajeSeguimiento, pasosSeguimiento, type DatosSeguimiento } from '../lib/seguimiento'
+import { enlaceWhatsapp, fechaHoraLarga, horaTexto, pesos, saldoDe } from '../lib/reglas'
+import { avanceDibujo, codigoValido, mensajeSeguimiento, pasosSeguimiento, type DatosSeguimiento } from '../lib/seguimiento'
+import { Escena } from '../components/Escena'
 import { textoCercania, textoHace } from '../lib/rastreo'
-
-const ICONO: Record<DatosSeguimiento['estado'], string> = {
-  nuevo: '🧾',
-  confirmado: '✅',
-  preparando: '🔥',
-  en_camino: '🚚',
-  entregado: '🐷',
-  cancelado: '✖️',
-}
 
 /**
  * Seguimiento del cliente (/seguimiento/<codigo>): en qué va su pedido.
@@ -94,36 +86,31 @@ export default function Seguimiento() {
 
   return (
     <Marco>
-      <section className={`tarjeta seg-estado seg-${datos.estado}`} aria-live="polite">
-        <div className="seg-icono" aria-hidden="true">
-          {ICONO[datos.estado]}
-        </div>
-        <p className="seg-numero">Pedido N.° {datos.numero}</p>
-        <h1>{m.titulo}</h1>
-        <p>{m.detalle}</p>
-      </section>
-
-      {datos.estado === 'en_camino' && (datos.conductor_km != null || datos.paradas_antes != null) && (
-        <Cercania datos={datos} />
-      )}
-
-      {!cancelado && (
-        <ol className="tarjeta seg-pasos">
-          {pasos.map((p) => (
-            <li key={p.clave} className={`seg-paso ${p.estado}`} aria-current={p.estado === 'actual' ? 'step' : undefined}>
-              <span className="seg-punto" aria-hidden="true">
-                {p.estado === 'hecho' ? '✓' : ''}
-              </span>
-              <span className="seg-texto">
+      <section className="seg-estado">
+        {datos.estado !== 'cancelado' && <Escena estado={datos.estado} avance={avanceDibujo(datos)} texto={m.titulo} />}
+        {!cancelado && (
+          <ol className="linea-pasos" aria-label="Pasos del pedido">
+            {pasos.map((p) => (
+              <li
+                key={p.clave}
+                className={p.estado === 'pendiente' ? '' : p.estado === 'hecho' ? 'ya' : 'ya actual'}
+                aria-current={p.estado === 'actual' ? 'step' : undefined}
+              >
                 {p.titulo}
-                {p.clave === 'entregado' && datos.entregado_at && (
-                  <small> · a las {horaTexto(Date.parse(datos.entregado_at))}</small>
-                )}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
+              </li>
+            ))}
+          </ol>
+        )}
+        <div aria-live="polite">
+          <span className="antetitulo">Pedido N.° {datos.numero}</span>
+          <h1>{m.titulo}</h1>
+          {datos.estado === 'en_camino' && (datos.conductor_km != null || datos.paradas_antes != null) && <Cercania datos={datos} />}
+          <p>
+            {m.detalle}
+            {datos.estado === 'entregado' && datos.entregado_at && <> Llegó a las {horaTexto(Date.parse(datos.entregado_at))}</>}
+          </p>
+        </div>
+      </section>
 
       <section className="tarjeta resumen">
         <dl className="detalle">
@@ -136,17 +123,17 @@ export default function Seguimiento() {
           <dt>Dirección</dt>
           <dd>{[datos.direccion, datos.barrio].filter(Boolean).join(', ')}</dd>
           <dt>Total</dt>
-          <dd>{cop(datos.total)}</dd>
+          <dd>{pesos(datos.total)}</dd>
           {saldo > 0 && !cancelado && (
             <>
               <dt>Abono</dt>
-              <dd>{cop(datos.abono ?? 0)} pagado</dd>
+              <dd>{pesos(datos.abono ?? 0)} pagado</dd>
               <dt>Saldo</dt>
               <dd>
                 {datos.saldo_pagado ? (
-                  <>{cop(saldo)} · pagado ✓</>
+                  <>{pesos(saldo)} · pagado</>
                 ) : (
-                  <strong>{cop(saldo)} al recibir (efectivo o Nequi)</strong>
+                  <strong>{pesos(saldo)} al recibir (efectivo o Nequi)</strong>
                 )}
               </dd>
             </>
@@ -176,28 +163,23 @@ function Cercania({ datos }: { datos: DatosSeguimiento }) {
   const km = datos.conductor_km == null ? null : Number(datos.conductor_km)
   const c = textoCercania(datos.conductor, km, datos.paradas_antes ?? null)
   return (
-    <section className="tarjeta seg-cercania" aria-live="polite">
-      <div>
-        <strong>{c.titulo}</strong>
-        {c.detalle && <p>{c.detalle}</p>}
-        {datos.conductor_visto && (
-          <p className="sutil">Actualizado {textoHace(Date.parse(datos.ahora) - Date.parse(datos.conductor_visto))}</p>
-        )}
-      </div>
-    </section>
+    <div className="seg-cercania">
+      <strong>{c.titulo}</strong>
+      <p>
+        {c.detalle}
+        {datos.conductor_visto && <> Actualizado {textoHace(Date.parse(datos.ahora) - Date.parse(datos.conductor_visto))}.</>}
+      </p>
+    </div>
   )
 }
 
 function Marco({ children }: { children: ReactNode }) {
   return (
-    <div className="pagina seguimiento">
+    <div className="pagina cliente seguimiento">
       <header className="cabecera">
         <div className="marca">
-          <img className="marca-logo" src="/logo-192.png" alt="" width="58" height="58" />
-          <div className="marca-textos">
-            <span className="marca-nombre">La Mejor Lechonería</span>
-            <span className="marca-sub">Tu pedido</span>
-          </div>
+          <img className="marca-logo" src="/logo-192.png" alt="" width="40" height="40" />
+          <span className="marca-nombre">La Mejor Lechonería</span>
           <BotonInstagram />
         </div>
       </header>

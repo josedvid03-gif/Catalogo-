@@ -186,10 +186,10 @@ export default function Mapa({
     <div className="mapa-bloque">
       <div className="mapa-botones">
         <button type="button" className="btn btn-secundario" onClick={usarGps} disabled={ocupado !== null}>
-          {ocupado === 'gps' ? 'Buscando…' : '📍 Estoy en el lugar'}
+          {ocupado === 'gps' ? 'Buscando…' : 'Estoy en el lugar'}
         </button>
         <button type="button" className="btn btn-secundario" onClick={buscar} disabled={ocupado !== null}>
-          {ocupado === 'buscar' ? 'Buscando…' : '🔎 Buscar mi dirección'}
+          {ocupado === 'buscar' ? 'Buscando…' : 'Buscar mi dirección'}
         </button>
       </div>
       <div ref={caja} className="mapa" role="application" aria-label="Mapa para marcar el lugar de entrega" />

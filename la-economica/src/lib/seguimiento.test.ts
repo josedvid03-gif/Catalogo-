@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
-import { codigoValido, enlaceSeguimiento, mensajeSeguimiento, pasosSeguimiento } from './seguimiento.ts'
+import { avanceDibujo, codigoValido, enlaceSeguimiento, mensajeSeguimiento, pasosSeguimiento } from './seguimiento.ts'
 
 const pruebas: [string, () => void][] = [
   [
-    'pasos: en preparación marca los dos primeros hechos',
+    'pasos: en preparación deja el pago hecho y el horno en curso',
     () => {
       const p = pasosSeguimiento('preparando')
       assert.deepEqual(
         p.map((x) => x.estado),
-        ['hecho', 'hecho', 'actual', 'pendiente', 'pendiente'],
+        ['hecho', 'actual', 'pendiente', 'pendiente'],
       )
-      assert.equal(p[2].titulo, 'Preparando tu lechona')
+      assert.equal(p[1].titulo, 'Horno')
     },
   ],
   [
@@ -19,6 +19,22 @@ const pruebas: [string, () => void][] = [
       assert.ok(pasosSeguimiento('entregado').every((x) => x.estado === 'hecho'))
       assert.ok(pasosSeguimiento('cancelado').every((x) => x.estado === 'pendiente'))
       assert.equal(pasosSeguimiento('nuevo')[0].estado, 'actual')
+      assert.deepEqual(
+        pasosSeguimiento('confirmado').map((x) => x.estado),
+        ['hecho', 'pendiente', 'pendiente', 'pendiente'],
+      )
+    },
+  ],
+  [
+    'dibujo: avanza con el tiempo de horno y con la cercanía del conductor',
+    () => {
+      const base = { ahora: '2026-12-22T10:00:00Z', entrega: '2026-12-22T17:00:00Z' }
+      assert.equal(avanceDibujo({ ...base, estado: 'preparando' }), 0.5)
+      assert.equal(avanceDibujo({ ...base, ahora: '2026-12-22T20:00:00Z', estado: 'preparando' }), 0.94)
+      assert.equal(avanceDibujo({ ...base, estado: 'en_camino', conductor_km: 6 }), 0.5)
+      assert.equal(avanceDibujo({ ...base, estado: 'en_camino', conductor_km: 40 }), 0.08)
+      assert.equal(avanceDibujo({ ...base, estado: 'en_camino', conductor_km: null }), 0.5)
+      assert.equal(avanceDibujo({ ...base, estado: 'entregado' }), 0)
     },
   ],
   [
