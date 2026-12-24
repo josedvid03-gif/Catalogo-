@@ -334,9 +334,9 @@ export function Ajustes() {
       </section>
 
       <section className="tarjeta">
-        <h2>Campaña (fotos del inicio)</h2>
+        <h2>Fotos de campaña</h2>
         <p className="sutil">
-          Salen en el catálogo como "La campaña", debajo del video. Fotos verticales se ven mejor. Cada una puede llevar a una
+          Quedan guardadas aquí; por ahora no salen en el inicio del catálogo, donde está "Arma tu pinta". Fotos verticales se ven mejor. Cada una puede llevar a una
           categoría, a una prenda o a las rebajas.
         </p>
         <CampanaAjustes valor={form.campana ?? []} onChange={(c) => setForm({ ...form, campana: c })} />

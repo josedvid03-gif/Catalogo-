@@ -19,7 +19,7 @@ import {
 } from './datos'
 import { GuiaTallas, InfoCompra, tablasPara } from './Ayudas'
 import { OpinionesInicio, PuntajePrenda } from './Opiniones'
-import { Campana } from './Campana'
+import { ArmaTuPinta, hayPintas } from './Pinta'
 import { GENEROS, type Genero } from '../../lib/types'
 import { ProximoDrop, RecienLlegado, YaSeFue } from './Drops'
 import { claveCategoria, menuCategorias, nombresCategorias, plural, type GrupoMenu } from './categorias'
@@ -203,6 +203,15 @@ function MarcoInterno() {
               )}
               {generos.map((g) => botonPanel(g, GENEROS[g], params.get('g') === g, `/catalogo?g=${g}`))}
               {grupos.length > 0 && botonPanel('todo', 'Categorías', Boolean(params.get('c')) && !params.get('g'))}
+              {hayPintas(prendas) && (
+                <Link
+                  to="/catalogo/arma-tu-pinta"
+                  className={`cat-nav-opcional ${pathname.endsWith('/arma-tu-pinta') ? 'activo' : ''}`}
+                  onMouseEnter={() => setPanel(null)}
+                >
+                  Arma tu pinta
+                </Link>
+              )}
               {hayRebajas && (
                 <Link
                   to="/catalogo?rebajas"
@@ -254,6 +263,11 @@ function MarcoInterno() {
               onClick={() => setMenuAbierto(false)}
             >
               Rebajas
+            </Link>
+          )}
+          {hayPintas(prendas) && (
+            <Link to="/catalogo/arma-tu-pinta" className={pathname.endsWith('/arma-tu-pinta') ? 'activo' : ''} onClick={() => setMenuAbierto(false)}>
+              Arma tu pinta
             </Link>
           )}
           {grupos.map((gr) => (
@@ -887,7 +901,7 @@ export function Catalogo() {
 
       {!filtrando && <ProximoDrop />}
       {!filtrando && <RecienLlegado prendas={prendas} />}
-      {!filtrando && <Campana />}
+      {!filtrando && <ArmaTuPinta />}
 
       <main className="cat-cuerpo cat-cuerpo-lista">
         <div className="cat-filtros">

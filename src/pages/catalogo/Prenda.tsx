@@ -13,6 +13,7 @@ import { descuento, esNueva, esUnica, lineaMarca, urlPrendaPublica, useCatalogo 
 import { Descripcion, FraseImpulso, GuiaTallas, InfoCompra, Sellos, tablasPara } from './Ayudas'
 import { OpinionesPrenda, PuntajePrenda } from './Opiniones'
 import { BotonParecida } from './Drops'
+import { ArmaTuPinta } from './Pinta'
 
 export function PrendaPublica() {
   const { id } = useParams()
@@ -403,6 +404,8 @@ export function PrendaPublica() {
           {tienda?.info && <p className="cat-info-tienda">{tienda.info}</p>}
         </div>
       </div>
+
+      <ArmaTuPinta key={p.id} con={p} />
 
       <OpinionesPrenda productoId={p.id} />
 

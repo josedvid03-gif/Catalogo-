@@ -17,6 +17,7 @@ import { Catalogo, MarcoCatalogo } from './pages/catalogo/Catalogo'
 import { PrendaPublica } from './pages/catalogo/Prenda'
 import { OpinarPagina } from './pages/catalogo/Opiniones'
 import { PoliticasPagina } from './pages/catalogo/Politicas'
+import { PintaPagina } from './pages/catalogo/Pinta'
 import { Clientes, ClienteDetalle } from './pages/Clientes'
 import { Reportes } from './pages/Reportes'
 import { GuiaCompras } from './pages/GuiaCompras'
@@ -92,6 +93,7 @@ export function App() {
             <Route path="p/:id" element={<PrendaPublica />} />
             <Route path="opinar/:token" element={<OpinarPagina />} />
             <Route path="envios-y-cambios" element={<PoliticasPagina />} />
+            <Route path="arma-tu-pinta" element={<PintaPagina />} />
           </Route>
           <Route
             path="/*"

@@ -24,9 +24,9 @@ export const PEDIDOS: Record<Pedido, string> = { interno: 'Compra por interno', 
 
 const W = 1080
 const H = 1920
-const NEGRO = '#0d0c0a'
-const CREMA = '#efe4cb'
-const ROJO = '#e0241b'
+const NEGRO = '#111112'
+const CREMA = '#f3f3f4'
+const ROJO = '#ff7368'
 const TITULOS = 'Oswald, "Arial Narrow", sans-serif'
 const TEXTO = 'Inter, system-ui, sans-serif'
 
@@ -218,7 +218,7 @@ export async function dibujarEstado(d: DatosEstado, plantilla: Plantilla, pedido
     const fy = 300
     const fw = W - 160
     const fh = Math.round(fw * 1.15)
-    ctx.fillStyle = '#1c1b18'
+    ctx.fillStyle = '#1e1e20'
     ctx.fillRect(fx, fy, fw, fh)
     if (foto) cubrir(ctx, foto, fx, fy, fw, fh)
     insignias(ctx, d, fx + 28, fy + 28)

@@ -48,8 +48,12 @@ Se instala en la pantalla de inicio como una app y todos los dispositivos ven lo
     y muestra **cómo pagar por Nequi** (número con botón copiar y QR).
   - Botón flotante de **WhatsApp** y **preguntas rápidas** en cada prenda.
   - **Video de portada** de fondo detrás del logo (se cambia o se quita en Ajustes).
-  - **La campaña**: fotos de campaña (lookbook) debajo del video, deslizables; cada una puede llevar a una
-    categoría, una prenda o las rebajas (Ajustes → Campaña).
+  - **Arma tu pinta**: ruleta que combina una prenda de arriba con un pantalón, por talla y para hombre o mujer.
+    Sale en el inicio, en cada prenda ("Combínala") y en `/catalogo/arma-tu-pinta`; **Me la llevo** agrega las dos a
+    la bolsa. Precio, tallas y género salen del inventario, y lo vendido desaparece solo. Una prenda entra cuando tiene
+    su foto recortada en `public/pintas/<id>.webp` y su línea en `src/lib/pinta/recortes.json` (`k`: arriba o abajo,
+    `c`: color).
+  - **Fotos de campaña**: se guardan en Ajustes; hoy no se muestran en el inicio (`Campana.tsx`).
   - **Guía de tallas** con tablas por categoría (Ajustes → Guía de tallas; trae una de ejemplo).
   - **Envíos, cambios y pagos** visibles en el catálogo y en cada prenda.
   - En cada prenda: **frase de impulso** ("¡Llévala hoy antes de que se agote!"), **sellos de confianza**
