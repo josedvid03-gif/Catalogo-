@@ -60,6 +60,8 @@ Se instala en la pantalla de inicio como una app y todos los dispositivos ven lo
     quitar o aprobar si la foto no es de estudio. Necesita la actualización 18; sin ella siguen saliendo los recortes que
     vienen con la página (`public/pintas/`).
   - **Fotos de campaña**: se guardan en Ajustes; hoy no se muestran en el inicio (`Campana.tsx`).
+  - **Barra de tallas** encima de las prendas: se tocan una o varias y la lista queda solo con lo que hay. La talla sigue
+    puesta al cambiar de sección y va en la dirección, para compartirla: `/catalogo?t=M`, `/catalogo?g=mujer&t=S`.
   - **Guía de tallas** con tablas por categoría (Ajustes → Guía de tallas; trae una de ejemplo).
   - **Envíos, cambios y pagos** visibles en el catálogo y en cada prenda.
   - En cada prenda: **frase de impulso** ("¡Llévala hoy antes de que se agote!"), **sellos de confianza**

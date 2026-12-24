@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
 import { fotoResponsive, supabase, urlFoto, urlFotoAncho } from '../../lib/supabase'
 import { cop, enlaceWhatsapp, ocultarNombre, ordenTalla } from '../../lib/format'
@@ -20,6 +20,7 @@ import {
 import { GuiaTallas, InfoCompra, tablasPara } from './Ayudas'
 import { OpinionesInicio, PuntajePrenda } from './Opiniones'
 import { ArmaTuPinta, hayPintas } from './Pinta'
+import { BarraTallas, enTallas, tallasDe, textoTallas } from './Tallas'
 import { GENEROS, type Genero } from '../../lib/types'
 import { ProximoDrop, RecienLlegado, YaSeFue } from './Drops'
 import { claveCategoria, menuCategorias, nombresCategorias, plural, type GrupoMenu } from './categorias'
@@ -75,8 +76,11 @@ function MarcoInterno() {
     window.addEventListener('keydown', alTeclear)
     return () => window.removeEventListener('keydown', alTeclear)
   }, [panel])
+  // Las tallas que el cliente escogió siguen puestas al pasar de una sección a otra.
+  const tallas = params.getAll('t').map((t) => `t=${encodeURIComponent(t)}`)
+  const seccion = (...q: string[]) => (q.length + tallas.length ? `/catalogo?${[...q, ...tallas].join('&')}` : '/catalogo')
   const buscar = (q: string) =>
-    navigate(q.trim() ? `/catalogo?q=${encodeURIComponent(q)}` : '/catalogo', { replace: pathname === '/catalogo' })
+    navigate(q.trim() ? seccion(`q=${encodeURIComponent(q)}`) : seccion(), { replace: pathname === '/catalogo' })
   const irNovedades = (alTocar?: () => void) => {
     alTocar?.()
     navigate('/catalogo')
@@ -87,7 +91,7 @@ function MarcoInterno() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const enlaceCategoria = (c: string, g?: string) =>
-    `/catalogo?${g ? `g=${g}&` : ''}c=${encodeURIComponent(c)}`
+    seccion(...(g ? [`g=${g}`] : []), `c=${encodeURIComponent(c)}`)
   /** Botón de la barra que abre un panel (con mouse: se abre al pasar y al hacer clic lleva a la sección). */
   const botonPanel = (id: 'hombre' | 'mujer' | 'todo', texto: string, activo: boolean, destino?: string) => (
     <button
@@ -201,7 +205,7 @@ function MarcoInterno() {
                   Novedades
                 </button>
               )}
-              {generos.map((g) => botonPanel(g, GENEROS[g], params.get('g') === g, `/catalogo?g=${g}`))}
+              {generos.map((g) => botonPanel(g, GENEROS[g], params.get('g') === g, seccion(`g=${g}`)))}
               {grupos.length > 0 && botonPanel('todo', 'Categorías', Boolean(params.get('c')) && !params.get('g'))}
               {hayPintas(prendas) && (
                 <Link
@@ -214,7 +218,7 @@ function MarcoInterno() {
               )}
               {hayRebajas && (
                 <Link
-                  to="/catalogo?rebajas"
+                  to={seccion('rebajas')}
                   className={`cat-nav-rebajas ${params.has('rebajas') ? 'activo' : ''}`}
                   onMouseEnter={() => setPanel(null)}
                 >
@@ -227,7 +231,7 @@ function MarcoInterno() {
                 titulo={panel === 'todo' ? 'Todo' : GENEROS[panel]}
                 grupos={panel === 'todo' ? grupos : menuCategorias(prendas, panel)}
                 enlace={(c) => enlaceCategoria(c, panel === 'todo' ? undefined : panel)}
-                verTodo={panel === 'todo' ? undefined : `/catalogo?g=${panel}`}
+                verTodo={panel === 'todo' ? undefined : seccion(`g=${panel}`)}
                 nueva={nuevaDe(panel)}
               />
             )}
@@ -249,7 +253,7 @@ function MarcoInterno() {
           {generos.map((g) => (
             <Link
               key={g}
-              to={`/catalogo?g=${g}`}
+              to={seccion(`g=${g}`)}
               className={`cat-nav-genero ${params.get('g') === g ? 'activo' : ''}`}
               onClick={() => setMenuAbierto(false)}
             >
@@ -258,7 +262,7 @@ function MarcoInterno() {
           ))}
           {hayRebajas && (
             <Link
-              to="/catalogo?rebajas"
+              to={seccion('rebajas')}
               className={`cat-nav-rebajas ${params.has('rebajas') ? 'activo' : ''}`}
               onClick={() => setMenuAbierto(false)}
             >
@@ -757,18 +761,20 @@ export function Catalogo() {
   }
   const setBusqueda = (q: string) => cambiar({ q: q || null })
   const [marca, setMarca] = useState('')
-  const [talla, setTalla] = useState('')
   const [orden, setOrden] = useState<Orden>('recientes')
   const [verGuia, setVerGuia] = useState(false)
+  // Las tallas también van en la dirección (?t=M&t=L): se puede compartir "todo lo que hay en M".
+  const escogidas = params.getAll('t')
+  /** Pone o quita una talla; sin talla, las quita todas. Lee la dirección en el momento, por si tocan dos muy rápido. */
+  const marcarTalla = (talla?: string) => {
+    const n = new URLSearchParams(window.location.search)
+    const ya = n.getAll('t')
+    n.delete('t')
+    if (talla) for (const t of ya.includes(talla) ? ya.filter((x) => x !== talla) : [...ya, talla]) n.append('t', t)
+    setParams(n, { replace: true })
+  }
 
   const marcas = useMemo(() => [...new Set(prendas.map((p) => p.marca).filter(Boolean) as string[])].sort(), [prendas])
-  const tallas = useMemo(
-    () =>
-      [...new Set(prendas.flatMap((p) => p.variantes.map((v) => v.talla)).filter(Boolean))].sort(
-        (a, b) => ordenTalla(a) - ordenTalla(b),
-      ),
-    [prendas],
-  )
   const hayRebajas = prendas.some((p) => descuento(p) > 0)
   const maxDescuento = Math.max(0, ...prendas.map(descuento))
   const verRebajas = () => cambiar({ rebajas: '', c: null })
@@ -779,6 +785,13 @@ export function Catalogo() {
     if (categoria || soloRebajas || buscandoAlgo || genero)
       document.querySelector('.cat-filtros')?.scrollIntoView({ behavior: 'smooth' })
   }, [categoria, soloRebajas, buscandoAlgo, genero])
+  // Quien llega por un enlace con talla o sección ve de una vez esas prendas, apenas cargan.
+  const llegoFiltrando = useRef(Boolean(categoria || soloRebajas || buscandoAlgo || genero || escogidas.length))
+  useEffect(() => {
+    if (!llegoFiltrando.current || !prendas.length) return
+    llegoFiltrando.current = false
+    document.querySelector('.cat-filtros')?.scrollIntoView({ behavior: 'smooth' })
+  }, [prendas.length])
   const categoriasGenero = useMemo(
     () =>
       genero
@@ -787,7 +800,7 @@ export function Catalogo() {
     [prendas, genero],
   )
 
-  const visibles = useMemo(() => {
+  const deTodaTalla = useMemo(() => {
     const q = normalizar(busqueda.trim())
     const lista = prendas.filter(
       (p) =>
@@ -795,7 +808,6 @@ export function Catalogo() {
         (!genero || esPara(p, genero)) &&
         (!categoria || (p.categoria !== null && claveCategoria(p.categoria) === claveCategoria(categoria))) &&
         (!marca || p.marca === marca) &&
-        (!talla || p.variantes.some((v) => v.talla === talla)) &&
         (!q || normalizar(`${p.nombre} ${p.marca ?? ''} ${p.categoria ?? ''}`).includes(q)),
     )
     const ordenada = [...lista]
@@ -803,13 +815,17 @@ export function Catalogo() {
     if (orden === 'mayor') ordenada.sort((a, b) => b.precio - a.precio)
     if (orden === 'rebajas') ordenada.sort((a, b) => descuento(b) - descuento(a))
     return ordenada
-  }, [prendas, busqueda, categoria, marca, talla, orden, soloRebajas, genero])
+  }, [prendas, busqueda, categoria, marca, orden, soloRebajas, genero])
+  const { opciones, marcadas } = tallasDe(deTodaTalla, escogidas)
+  const visibles = marcadas.length ? deTodaTalla.filter((p) => enTallas(p, marcadas)) : deTodaTalla
 
-  const filtrando = Boolean(busqueda || categoria || marca || talla || soloRebajas || genero)
+  // Talla y marca filtran la lista sin quitar lo que va encima: así la pantalla no salta al tocarlas.
+  const enSeccion = Boolean(busqueda || categoria || soloRebajas || genero)
+  const filtrando = Boolean(enSeccion || marca || marcadas.length)
   // Búsqueda sin resultados (solo buscando, sin otros filtros): se cuenta para la Guía de compras.
   // Se espera a que deje de escribir y se cuenta una vez por búsqueda en la visita.
-  const sinResultados = Boolean(busqueda.trim()) && visibles.length === 0 && prendas.length > 0 &&
-    !categoria && !marca && !talla && !soloRebajas && !genero
+  const sinResultados = Boolean(busqueda.trim()) && deTodaTalla.length === 0 && prendas.length > 0 &&
+    !categoria && !marca && !soloRebajas && !genero
   useEffect(() => {
     const q = normalizar(busqueda.trim())
     if (!sinResultados || q.length < 3) return
@@ -899,9 +915,9 @@ export function Catalogo() {
         </button>
       )}
 
-      {!filtrando && <ProximoDrop />}
-      {!filtrando && <RecienLlegado prendas={prendas} />}
-      {!filtrando && <ArmaTuPinta />}
+      {!enSeccion && <ProximoDrop />}
+      {!enSeccion && <RecienLlegado prendas={prendas} />}
+      {!enSeccion && <ArmaTuPinta />}
 
       <main className="cat-cuerpo cat-cuerpo-lista">
         <div className="cat-filtros">
@@ -932,20 +948,18 @@ export function Catalogo() {
               ))}
             </div>
           )}
+          {(opciones.length > 1 || marcadas.length > 0) && (
+            <BarraTallas
+              opciones={opciones}
+              marcadas={marcadas}
+              onMarcar={marcarTalla}
+              onGuia={tablasPara(tienda?.guia_tallas, null).length > 0 ? () => setVerGuia(true) : undefined}
+            />
+          )}
           <div className="cat-selects">
-            {tallas.length > 0 && (
-              <select value={talla} onChange={(e) => setTalla(e.target.value)} aria-label="Talla">
-                <option value="">Todas las tallas</option>
-                {tallas.map((t) => (
-                  <option key={t} value={t}>
-                    Talla {t}
-                  </option>
-                ))}
-              </select>
-            )}
             {marcas.length > 1 && (
               <select value={marca} onChange={(e) => setMarca(e.target.value)} aria-label="Marca">
-                <option value="">Todas las marcas</option>
+                <option value="">Marca: todas</option>
                 {marcas.map((m) => (
                   <option key={m}>{m}</option>
                 ))}
@@ -958,21 +972,18 @@ export function Catalogo() {
               {hayRebajas && <option value="rebajas">Rebajas</option>}
             </select>
           </div>
-          {tablasPara(tienda?.guia_tallas, null).length > 0 && (
-            <button className="enlace cat-enlace-guia" onClick={() => setVerGuia(true)}>
-              Guía de tallas
-            </button>
-          )}
           {!cargando && (
             <p className="cat-conteo">
-              {visibles.length} prenda{visibles.length === 1 ? '' : 's'}
+              <span aria-live="polite">
+                {visibles.length} prenda{visibles.length === 1 ? '' : 's'}
+                {marcadas.length > 0 && ` en ${textoTallas(marcadas)}`}
+              </span>
               {filtrando && (
                 <button
                   className="enlace"
                   onClick={() => {
-                    cambiar({ q: null, c: null, rebajas: null, g: null })
+                    cambiar({ q: null, c: null, rebajas: null, g: null, t: null })
                     setMarca('')
-                    setTalla('')
                   }}
                 >
                   Quitar filtros
@@ -988,6 +999,11 @@ export function Catalogo() {
           <div className="vacio">
             <Icono nombre="prendas" tam={32} />
             <div>{prendas.length ? 'No hay prendas con esos filtros.' : 'Pronto tendremos prendas nuevas.'}</div>
+            {deTodaTalla.length > 0 && (
+              <button className="btn" onClick={() => marcarTalla()}>
+                Ver en otras tallas ({deTodaTalla.length})
+              </button>
+            )}
           </div>
         )}
 
@@ -1014,10 +1030,11 @@ export function Catalogo() {
 const TAM_TARJETA = '(min-width: 1000px) 280px, (min-width: 760px) 33vw, 50vw'
 
 export function TarjetaPrenda({ prenda: p }: { prenda: PrendaCatalogo }) {
+  const { search, state } = useLocation()
   const d = descuento(p)
   const tallas = [...new Set(p.variantes.map((v) => v.talla).filter(Boolean))].sort((a, b) => ordenTalla(a) - ordenTalla(b))
   return (
-    <Link to={`/catalogo/p/${p.id}`} className="cat-tarjeta">
+    <Link to={`/catalogo/p/${p.id}`} state={{ lista: state?.lista ?? search }} className="cat-tarjeta">
       <div className="cat-tarjeta-foto">
         {p.fotos[0] ? (
           <>

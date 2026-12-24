@@ -190,7 +190,7 @@ export function ArmaTuPinta({ con, pagina }: { con?: PrendaCatalogo; pagina?: bo
         </button>
         <div className="pinta-tallas">
           {opciones[k].map((t) => (
-            <button key={t} aria-pressed={marcadas.includes(t)} aria-label={`Talla ${t}`} onClick={() => marcar(k, t)}>
+            <button key={t} className={t.length > 3 ? 'larga' : undefined} aria-pressed={marcadas.includes(t)} aria-label={`Talla ${t}`} onClick={() => marcar(k, t)}>
               <span>{t}</span>
             </button>
           ))}

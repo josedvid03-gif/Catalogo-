@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { fotoResponsive, urlFoto } from '../../lib/supabase'
 import { ENVIO_GRATIS_DESDE, conEnvioGratis, envioYCambios, PUBLICO, opinionesGoogle, ponerCanonica, ponerDatosGoogle } from '../../lib/dominio'
 import { claveCategoria } from './categorias'
@@ -17,6 +17,8 @@ import { ArmaTuPinta } from './Pinta'
 
 export function PrendaPublica() {
   const { id } = useParams()
+  // La lista de donde viene (con su sección y sus tallas), para volver a la misma.
+  const { state } = useLocation()
   const avisar = useAvisar()
   const { prendas, vendidas, opiniones, tienda, cargando, agregar, setPedidoAbierto, pedido, registrar, medir } = useCatalogo()
   const p = prendas.find((x) => x.id === id)
@@ -205,7 +207,7 @@ export function PrendaPublica() {
 
   return (
     <main className="cat-cuerpo cat-detalle">
-      <Link to="/catalogo" className="cat-volver">
+      <Link to={`/catalogo${state?.lista ?? ''}`} className="cat-volver">
         <Icono nombre="atras" tam={18} /> Catálogo
       </Link>
 

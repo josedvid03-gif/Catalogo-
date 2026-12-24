@@ -93,13 +93,17 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
+/* En una fila mientras quepan; si algún día hay muchas tallas, pasan a otra. */
 .pinta-tallas {
   flex: 1;
   min-width: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(31px, 1fr));
+}
+.pinta .pinta-tallas .larga {
+  grid-column: span 2;
 }
 .pinta .pinta-tallas button {
-  flex: 1;
   min-width: 0;
   height: 44px;
   display: grid;
