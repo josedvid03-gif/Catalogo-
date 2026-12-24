@@ -11,6 +11,7 @@ import { Icono } from '../components/Icono'
 import { ClientesInteresados } from './Clientes'
 import { EstadoPrenda } from '../components/EstadoPrenda'
 import { PintaPrenda } from '../components/PintaPrenda'
+import { ArreglarFoto } from '../components/ArreglarFoto'
 import { encolarPinta, faltaRecorte, guardarPinta, olvidarPinta } from '../lib/pinta/cola'
 import { parteDeCategoria } from '../lib/pinta/pinta'
 import { useAjustes } from '../lib/sesion'
@@ -64,6 +65,7 @@ export function ProductoForm() {
   const esNuevo = !idParam
   const ajustes = useAjustes()
   const [verEstado, setVerEstado] = useState(false)
+  const [editor, setEditor] = useState(false)
   const navegar = useNavigate()
   const avisar = useAvisar()
   const id = useMemo(() => idParam ?? crypto.randomUUID(), [idParam])
@@ -196,6 +198,13 @@ export function ProductoForm() {
       }
     }
     if (archivoRef.current) archivoRef.current.value = ''
+  }
+
+  /** Foto ya aprobada en el editor: se sube y entra a la prenda como cualquier otra. */
+  const agregarEditada = async (archivo: File) => {
+    const ruta = await subirFoto(id, archivo)
+    if (fotos.length === 0 && !publicado) setPublicado(true)
+    setFotos((f) => [...f, ruta])
   }
 
   const quitarFoto = (ruta: string) => {
@@ -391,6 +400,11 @@ export function ProductoForm() {
             onChange={(e) => void elegirFotos(e.target.files)}
           />
         </div>
+        <button type="button" className="btn btn-bloque btn-estudio" onClick={() => setEditor(true)}>
+          <Icono nombre="camara" /> Crear foto de estudio
+        </button>
+        <small className="sutil">Convierte la foto de la prenda acostada en una de catálogo, sin costo.</small>
+        <ArreglarFoto abierta={editor} onCerrar={() => setEditor(false)} onUsar={agregarEditada} categoria={categoria} nombre={nombre} nota="Falta guardar el producto." />
         <PintaPrenda
           producto={esNuevo ? null : (cargado?.producto ?? null)}
           fotos={fotos}

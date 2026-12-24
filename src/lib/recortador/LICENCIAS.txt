@@ -1,4 +1,4 @@
-Componentes de terceros del recortador de "Arma tu pinta"
+Componentes de terceros del recortador de fotos (editor de fotos y "Arma tu pinta")
 
 recorte.onnx: modelo U2-Net (u2netp), de Xuebin Qin y otros. Licencia Apache 2.0.
   https://github.com/xuebinqin/U-2-Net

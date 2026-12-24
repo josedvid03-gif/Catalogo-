@@ -1,0 +1,349 @@
+.editor-foto {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ed-consejos {
+  margin: 0;
+  padding: 12px 14px 12px 30px;
+  border-radius: var(--radio);
+  background: var(--superficie-2);
+  font-size: var(--t-s);
+  line-height: 1.5;
+}
+.ed-comparar {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 10px;
+  align-items: end;
+}
+.ed-comparar figure {
+  margin: 0;
+  min-width: 0;
+}
+.ed-comparar img,
+.ed-hueco {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: var(--radio);
+  background: var(--superficie-2);
+}
+.ed-comparar figure:first-child img {
+  object-fit: contain;
+}
+.ed-hueco {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ed-ampliar {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio);
+  background: none;
+  cursor: zoom-in;
+}
+.ed-ampliar img {
+  transition: opacity 0.15s;
+}
+.ed-ampliar .ed-armando {
+  opacity: 0.55;
+}
+.ed-comparar figcaption {
+  margin-top: 6px;
+  min-height: 2.5em;
+  color: var(--texto-2);
+  font-size: var(--t-xs);
+  line-height: 1.25;
+}
+.ed-aviso {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radio);
+  background: var(--aviso-suave);
+  color: var(--aviso);
+  font-size: var(--t-s);
+  line-height: 1.4;
+}
+.ed-aviso svg {
+  flex: none;
+}
+.ed-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+}
+.ed-panel p {
+  margin: 0;
+  font-size: var(--t-s);
+  line-height: 1.45;
+}
+.ed-panel .fila-acciones {
+  justify-content: flex-end;
+}
+.ed-si {
+  color: var(--bien);
+}
+.ed-no {
+  color: var(--aviso);
+}
+.ed-barra {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--t-s);
+}
+.ed-barra > span {
+  display: flex;
+  justify-content: space-between;
+}
+.ed-barra input {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  accent-color: var(--acento);
+}
+.ed-elegir {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.ed-elegir input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.ed-elegir:focus-within {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+.ed-dos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ed-lupa {
+  width: 100%;
+  max-width: calc(62dvh * 0.75);
+  margin: 0 auto;
+  border-radius: var(--radio);
+  overflow: hidden;
+}
+.ed-original {
+  position: relative;
+  width: 100%;
+  max-width: calc(62dvh * 0.75);
+  margin: 0 auto;
+  border-radius: var(--radio);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ed-arrastra {
+  touch-action: none;
+}
+.ed-original > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ed-original svg {
+  pointer-events: none;
+}
+.ed-original line {
+  stroke: #fff;
+  stroke-width: 2px;
+  stroke-dasharray: 6 5;
+  vector-effect: non-scaling-stroke;
+}
+.ed-original text {
+  fill: #fff;
+  stroke: rgb(0 0 0 / 0.75);
+  stroke-width: 3px;
+  paint-order: stroke;
+  vector-effect: non-scaling-stroke;
+  text-anchor: middle;
+  font-weight: 700;
+}
+/* Blanco con sombra oscura: se ve igual sobre una prenda negra o blanca. */
+.ed-original g,
+.ed-original rect,
+.ed-original polygon {
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.9));
+}
+.ed-punto circle {
+  fill: rgb(17 17 18 / 0.4);
+  stroke: #fff;
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+.ed-punto .ed-centro {
+  fill: #fff;
+  stroke: none;
+}
+.ed-punto-activo circle:first-child {
+  fill: rgb(17 17 18 / 0.1);
+}
+.ed-esquina circle {
+  stroke-width: 1px;
+}
+.ed-original rect,
+.ed-original polygon {
+  fill: rgb(17 17 18 / 0.18);
+  stroke: #fff;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.ed-hechas {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.ed-hechas img {
+  width: calc(50% - 5px);
+  max-width: 260px;
+  border-radius: var(--radio);
+}
+.ed-hechas img:only-child {
+  width: 70%;
+}
+.ed-caras {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ed-cara {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+.ed-cara > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+.ed-cara small {
+  color: var(--texto-2);
+}
+.ed-cara-vacia {
+  border-style: dashed;
+  border-color: var(--texto-2);
+}
+.ed-cara-activa {
+  border-color: var(--acento);
+}
+.ed-mini {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 56px;
+  border-radius: var(--radio);
+  background: var(--superficie-2);
+  overflow: hidden;
+}
+.ed-mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ed-mini .spinner {
+  width: 20px;
+  height: 20px;
+}
+.ed-caras-grandes .ed-cara {
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-height: 190px;
+  text-align: center;
+}
+.ed-caras-grandes .ed-mini {
+  width: 56px;
+  border-radius: 50%;
+}
+.ed-ok {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--bien);
+  font-weight: 600;
+}
+.ed-grande {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: var(--negro);
+}
+.ed-grande-foto {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+}
+.ed-grande-foto img {
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}
+.ed-grande-foto img.ed-cerca {
+  width: 260%;
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+.ed-grande-pie {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+}
+.ed-grande-pie .btn {
+  flex: 1;
+  max-width: 180px;
+  padding-inline: 8px;
+  font-size: var(--t-s);
+}
+/* Tocar dos veces seguidas un botón no debe acercar la página. */
+.editor-foto button,
+.editor-foto label {
+  touch-action: manipulation;
+}
+/* El espacio ya está apartado: al aparecer otro botón la foto no brinca bajo el dedo. */
+@media (max-width: 480px) {
+  .ed-dos-filas {
+    min-height: 98px;
+    align-content: flex-end;
+  }
+}

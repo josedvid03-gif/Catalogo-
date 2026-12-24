@@ -37,6 +37,10 @@ Se instala en la pantalla de inicio como una app y todos los dispositivos ven lo
   de pago (efectivo, transferencia, tarjeta), cuenta el efectivo contra la base y dice si sobra o falta.
 - **Fotos rápidas**: recorre las prendas sin foto una por una; tomas la foto con el celular, se guarda sola
   y pasa a la siguiente. También hay un filtro "Sin foto" en Productos.
+- **Foto de estudio** (en cada producto y en Fotos rápidas): convierte la foto de la prenda acostada en una de catálogo,
+  de frente y de espalda, dentro del mismo celular y sin servicios de pago. Camisetas y buzos con capota usan un molde de
+  la tienda; las demás prendas se recortan con su forma real. Se puede corregir el color, las etiquetas, los puntos y las
+  partes del estampado. Nada se sube hasta tocar *Usar esta foto* (`src/lib/maniqui`, `public/editor`).
 - **Historial** de cada producto: entradas, ventas, ajustes y anulaciones, con quién lo hizo.
 - **Catálogo público profesional** (`/catalogo`), con los colores y el logo de la marca:
   - Portada, filtros por categoría, marca y **talla**, búsqueda y orden por precio o rebajas.

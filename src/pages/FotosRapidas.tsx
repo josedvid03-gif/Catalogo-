@@ -5,6 +5,7 @@ import { subirFoto } from '../lib/imagenes'
 import { encolarPinta, faltaRecorte } from '../lib/pinta/cola'
 import { useAvisar } from '../lib/aviso'
 import { cop, ordenTalla } from '../lib/format'
+import { ArreglarFoto } from '../components/ArreglarFoto'
 import { CajaError, Cargando, Vacio } from '../components/Comunes'
 import { Icono } from '../components/Icono'
 
@@ -31,6 +32,10 @@ export function FotosRapidas() {
   const [subiendo, setSubiendo] = useState(0)
   const [publicar, setPublicar] = useState(true)
   const [hechos, setHechos] = useState(0)
+  const [editor, setEditor] = useState(false)
+  const [porRecortar, setPorRecortar] = useState<string | null>(null)
+  /** Las fotos de la prenda que tiene abierto el editor. */
+  const editadas = useRef<string[] | null>(null)
   const camara = useRef<HTMLInputElement>(null)
   const galeria = useRef<HTMLInputElement>(null)
 
@@ -90,6 +95,27 @@ export function FotosRapidas() {
     }
     if (camara.current) camara.current.value = ''
     if (galeria.current) galeria.current.value = ''
+  }
+
+  /** Foto aprobada en el editor. Si falla, el error se ve en el editor y no se pierde el trabajo. */
+  const agregarEditada = async (archivo: File) => {
+    if (!actual) return
+    const id = actual.id
+    const ruta = await subirFoto(id, archivo)
+    // Frente y espalda llegan una detrás de otra: la segunda se suma a la primera.
+    const fotos = [...(editadas.current ?? actual.fotos), ruta]
+    const cambios = { fotos, ...(publicar ? { publicado: true } : {}) }
+    datos(await supabase.from('productos').update(cambios).eq('id', id))
+    editadas.current = fotos
+    setLista((l) => l?.map((p) => (p.id === id ? { ...p, ...cambios } : p)) ?? null)
+    if (fotos.length === 1 && faltaRecorte({ ...actual, fotos })) setPorRecortar(ruta)
+  }
+  // El recorte para "Arma tu pinta" espera a que se cierre el editor: los dos a la vez son mucho para un celular.
+  const cerrarEditor = () => {
+    setEditor(false)
+    if (porRecortar && actual) encolarPinta({ id: actual.id, nombre: actual.nombre, categoria: actual.categoria, foto: porRecortar })
+    setPorRecortar(null)
+    editadas.current = null
   }
 
   const siguiente = () => {
@@ -157,6 +183,10 @@ export function FotosRapidas() {
             <button className="btn btn-bloque" onClick={() => galeria.current?.click()} disabled={subiendo > 0}>
               Elegir de la galería
             </button>
+            <button className="btn btn-bloque" onClick={() => setEditor(true)} disabled={subiendo > 0}>
+              <Icono nombre="camara" /> Crear foto de estudio
+            </button>
+            <ArreglarFoto abierta={editor} onCerrar={cerrarEditor} onUsar={agregarEditada} categoria={actual.categoria} nombre={actual.nombre} />
             <input
               ref={camara}
               type="file"
