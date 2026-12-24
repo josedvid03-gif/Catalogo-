@@ -50,9 +50,11 @@ Se instala en la pantalla de inicio como una app y todos los dispositivos ven lo
   - **Video de portada** de fondo detrás del logo (se cambia o se quita en Ajustes).
   - **Arma tu pinta**: ruleta que combina una prenda de arriba con un pantalón, por talla y para hombre o mujer.
     Sale en el inicio, en cada prenda ("Combínala") y en `/catalogo/arma-tu-pinta`; **Me la llevo** agrega las dos a
-    la bolsa. Precio, tallas y género salen del inventario, y lo vendido desaparece solo. Una prenda entra cuando tiene
-    su foto recortada en `public/pintas/<id>.webp` y su línea en `src/lib/pinta/recortes.json` (`k`: arriba o abajo,
-    `c`: color).
+    la bolsa. Precio, tallas y género salen del inventario, y lo vendido desaparece solo. Las prendas entran solas: al
+    guardar una foto principal nueva, el panel la recorta en el mismo celular (sin servicios de pago) y la pone arriba o
+    de pantalón según la categoría. En el producto, debajo de las fotos, se ve el recorte y se puede cambiar de lado,
+    quitar o aprobar si la foto no es de estudio. Necesita la actualización 18; sin ella siguen saliendo los recortes que
+    vienen con la página (`public/pintas/`).
   - **Fotos de campaña**: se guardan en Ajustes; hoy no se muestran en el inicio (`Campana.tsx`).
   - **Guía de tallas** con tablas por categoría (Ajustes → Guía de tallas; trae una de ejemplo).
   - **Envíos, cambios y pagos** visibles en el catálogo y en cada prenda.
@@ -180,6 +182,7 @@ en Supabase abre **SQL Editor → New query**, pega el archivo indicado y presio
 | [`supabase/actualizaciones/15-vendidas-mes.sql`](supabase/actualizaciones/15-vendidas-mes.sql) | "Ya se fue": lo vendido en el último mes, sin mostrar el precio de venta |
 | [`supabase/actualizaciones/16-ya-se-fue-tallas.sql`](supabase/actualizaciones/16-ya-se-fue-tallas.sql) | "Ya se fue": también las tallas vendidas de prendas que siguen a la venta en otra talla |
 | [`supabase/actualizaciones/17-socios.sql`](supabase/actualizaciones/17-socios.sql) | Socios (revendedores): descuento por socio y "Venta a socio" en Vender |
+| [`supabase/actualizaciones/18-pintas.sql`](supabase/actualizaciones/18-pintas.sql) | "Arma tu pinta" automática: cada prenda nueva se recorta y entra sola a la ruleta |
 
 Si instalas desde cero, basta con `supabase/schema.sql` (ya incluye todo).
 

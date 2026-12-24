@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase, datos, mensajeError } from '../lib/supabase'
 import { useAvisar } from '../lib/aviso'
@@ -6,6 +6,7 @@ import { useCarga } from '../lib/hooks'
 import { useAjustes } from '../lib/sesion'
 import { buscaCodigo, codigoPrenda, cop, ordenTalla, porcentajeRebaja } from '../lib/format'
 import type { ItemInventario, Producto } from '../lib/types'
+import { encolarPendientes, useColaPintas } from '../lib/pinta/cola'
 import { BotonAccion, CajaError, Cargando, Foto, Vacio } from '../components/Comunes'
 import { Icono } from '../components/Icono'
 
@@ -63,6 +64,10 @@ export function Productos() {
       }
     })
   })
+
+  // Las que quedaron sin recorte para "Arma tu pinta" se ponen al día solas.
+  useEffect(() => encolarPendientes(carga.data ?? []), [carga.data])
+  const recortando = useColaPintas().filter((t) => t.estado === 'espera' || t.estado === 'recortando').length
 
   const categorias = useMemo(
     () => [...new Set((carga.data ?? []).map((p) => p.categoria).filter(Boolean) as string[])].sort(),
@@ -201,6 +206,13 @@ export function Productos() {
           <BotonAccion className="btn btn-sm btn-primario" onClick={publicarConFoto}>
             Publicar
           </BotonAccion>
+        </div>
+      )}
+
+      {recortando > 0 && (
+        <div className="alerta-linea alerta-info" role="status">
+          <span className="spinner" />
+          Recortando {recortando} prenda{recortando === 1 ? '' : 's'} para “Arma tu pinta”
         </div>
       )}
 

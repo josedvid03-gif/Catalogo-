@@ -1,3 +1,5 @@
+import type { Pinta } from './pinta/pinta'
+
 export type MetodoPago = 'efectivo' | 'nequi' | 'transferencia' | 'tarjeta' | 'otro'
 
 export const METODOS: { id: MetodoPago; nombre: string }[] = [
@@ -28,6 +30,8 @@ export interface Producto {
   /** Fecha y hora en que sale en el catálogo (drop); null = ya. Requiere la actualización 11. */
   lanzamiento?: string | null
   genero?: Genero | null
+  /** Su recorte para "Arma tu pinta". Requiere la actualización 18. */
+  pinta?: Pinta | null
 }
 
 export interface Variante {

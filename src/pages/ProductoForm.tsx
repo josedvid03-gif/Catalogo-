@@ -10,6 +10,9 @@ import { BotonAccion, CajaError, CampoPesos, Cargando } from '../components/Comu
 import { Icono } from '../components/Icono'
 import { ClientesInteresados } from './Clientes'
 import { EstadoPrenda } from '../components/EstadoPrenda'
+import { PintaPrenda } from '../components/PintaPrenda'
+import { encolarPinta, faltaRecorte, guardarPinta, olvidarPinta } from '../lib/pinta/cola'
+import { parteDeCategoria } from '../lib/pinta/pinta'
 import { useAjustes } from '../lib/sesion'
 import { urlPrendaPublica } from './catalogo/datos'
 
@@ -202,6 +205,22 @@ export function ProductoForm() {
 
   const hacerPrincipal = (ruta: string) => setFotos((f) => [ruta, ...f.filter((x) => x !== ruta)])
 
+  /** Si la foto principal es nueva, se recorta para "Arma tu pinta" mientras se sigue usando la app. */
+  const alDiaPinta = async (p: { nombre: string; categoria: string | null; fotos: string[] }) => {
+    // Sin la actualización 18 la columna no llega. En una prenda nueva se averigua al recortar.
+    if (cargado && !('pinta' in cargado.producto)) return
+    const { data } = esNuevo ? { data: null } : await supabase.from('productos').select('pinta').eq('id', id).single()
+    const pinta = (data as Pick<Producto, 'pinta'> | null)?.pinta
+    if (faltaRecorte({ id, ...p, pinta })) return encolarPinta({ id, nombre: p.nombre, categoria: p.categoria, foto: p.fotos[0] })
+    // Le cambiaron la categoría: pasa sola a la otra rueda.
+    const parte = parteDeCategoria(p.categoria, p.nombre)
+    const cambio = p.categoria !== (cargado?.producto.categoria ?? null)
+    if (cambio && pinta?.estado === 'lista' && (parte === 'arriba' || parte === 'abajo') && parte !== pinta.parte) {
+      await guardarPinta(id, { ...pinta, parte }, pinta).catch(() => undefined)
+      olvidarPinta(id)
+    }
+  }
+
   const guardar = async (e?: FormEvent) => {
     e?.preventDefault()
     setError(null)
@@ -269,6 +288,7 @@ export function ProductoForm() {
         }
       }
       if (fotosBorradas.length) await borrarFotos(fotosBorradas).catch(() => undefined)
+      await alDiaPinta(fila)
 
       avisar(esNuevo ? 'Producto creado' : 'Cambios guardados')
       if (esNuevo) navegar(`/productos/${id}`, { replace: true })
@@ -282,8 +302,10 @@ export function ProductoForm() {
   const eliminar = async () => {
     if (!confirm(`¿Eliminar "${nombre}" definitivamente? Las ventas pasadas se conservan.`)) return
     try {
+      const antes = await supabase.from('productos').select('*').eq('id', id).maybeSingle()
+      const recorte = (antes.data as Producto | null)?.pinta?.ruta
       datos(await supabase.from('productos').delete().eq('id', id))
-      await borrarFotos([...fotos, ...fotosBorradas]).catch(() => undefined)
+      await borrarFotos([...fotos, ...fotosBorradas, ...(recorte && !recorte.startsWith('/') ? [recorte] : [])]).catch(() => undefined)
       avisar('Producto eliminado')
       navegar('/productos', { replace: true })
     } catch (e) {
@@ -369,6 +391,11 @@ export function ProductoForm() {
             onChange={(e) => void elegirFotos(e.target.files)}
           />
         </div>
+        <PintaPrenda
+          producto={esNuevo ? null : (cargado?.producto ?? null)}
+          fotos={fotos}
+          aLaVenta={!!cargado?.producto.publicado && cargado.producto.activo && cargado.items.some((i) => i.disponible > 0)}
+        />
       </section>
 
       <section className="tarjeta">

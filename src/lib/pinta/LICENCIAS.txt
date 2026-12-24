@@ -1,0 +1,6 @@
+Componentes de terceros del recortador de "Arma tu pinta"
+
+recorte.onnx: modelo U2-Net (u2netp), de Xuebin Qin y otros. Licencia Apache 2.0.
+  https://github.com/xuebinqin/U-2-Net
+onnxruntime-web, de Microsoft. Licencia MIT.
+  https://github.com/microsoft/onnxruntime

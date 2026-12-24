@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase, datos, mensajeError, urlFoto } from '../lib/supabase'
 import { subirFoto } from '../lib/imagenes'
+import { encolarPinta, faltaRecorte } from '../lib/pinta/cola'
 import { useAvisar } from '../lib/aviso'
 import { cop, ordenTalla } from '../lib/format'
 import { CajaError, Cargando, Vacio } from '../components/Comunes'
@@ -79,6 +80,8 @@ export function FotosRapidas() {
         const cambios = { fotos, ...(publicar ? { publicado: true } : {}) }
         datos(await supabase.from('productos').update(cambios).eq('id', id))
         setLista((l) => l?.map((p) => (p.id === id ? { ...p, ...cambios } : p)) ?? null)
+        // La primera es la principal: se recorta sola para "Arma tu pinta".
+        if (fotos.length === 1 && faltaRecorte({ ...actual, fotos })) encolarPinta({ id, nombre: actual.nombre, categoria: actual.categoria, foto: ruta })
       } catch (e) {
         avisar('No se pudo subir la foto: ' + mensajeError(e), 'error')
       } finally {

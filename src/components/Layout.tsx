@@ -6,6 +6,7 @@ import { useCarga } from '../lib/hooks'
 import { contarMensajesNuevos } from '../pages/Mensajes'
 import { contarOpinionesPendientes } from '../pages/OpinionesEquipo'
 import { Icono, type NombreIcono } from './Icono'
+import { AvisosPinta } from './PintaPrenda'
 
 interface Seccion {
   a: string
@@ -114,6 +115,7 @@ export function Layout() {
       <main className="contenido">
         <Outlet />
       </main>
+      <AvisosPinta />
       {cola.length > 0 && pathname !== '/productos/estado' && (
         <Link to="/productos/estado" className={`aviso-videos ${pendientes ? '' : 'listo'}`}>
           <Icono nombre={pendientes ? 'camara' : 'check'} tam={16} />

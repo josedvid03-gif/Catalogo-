@@ -4,26 +4,25 @@ import { cop, ordenTalla } from '../../lib/format'
 import { conEnvioGratis } from '../../lib/dominio'
 import { Cargando } from '../../components/Comunes'
 import { GENEROS, type Genero } from '../../lib/types'
-import { Ruedas, type Parte } from '../../lib/pinta/ruedas'
-import recortes from '../../lib/pinta/recortes.json'
+import { enRuleta, type Parte } from '../../lib/pinta/pinta'
+import { Ruedas } from '../../lib/pinta/ruedas'
 import { descuento, esPara, useCatalogo, type PrendaCatalogo } from './datos'
 import './pinta.css'
 
-const RECORTES = recortes as Record<string, { k: Parte; c: string }>
 const PARTES = ['arriba', 'abajo'] as const
 const NOMBRE: Record<Parte, string> = { arriba: 'Arriba', abajo: 'Pantalón' }
 const VIVOS = ['Rojo', 'Azul', 'Morado', 'Naranja']
 
 /** Arriba o abajo, si ya tiene recorte y alguna talla que se pueda comprar. */
-const parteDe = (p: PrendaCatalogo) => (p.variantes.length ? RECORTES[p.id]?.k : undefined)
+const parteDe = (p: PrendaCatalogo) => (p.variantes.length ? enRuleta(p)?.parte : undefined)
 const deParte = (prendas: PrendaCatalogo[], k: Parte) => prendas.filter((p) => parteDe(p) === k)
 const tallasDe = (p: PrendaCatalogo) => p.variantes.map((v) => v.talla).filter(Boolean)
 /** Hay con qué armar pintas: al menos dos prendas recortadas de arriba y dos de abajo. */
 export const hayPintas = (prendas: PrendaCatalogo[]) => PARTES.every((k) => deParte(prendas, k).length > 1)
 
 /** Camuflado con camuflado, o con un color muy vivo, no sale al girar (con el dedo sí se puede). */
-function chocan(a: string, b: string) {
-  const [x, y] = [RECORTES[a]?.c, RECORTES[b]?.c]
+function chocan(a: PrendaCatalogo, b: PrendaCatalogo) {
+  const [x, y] = [enRuleta(a)?.color ?? '', enRuleta(b)?.color]
   return y === 'Camuflado' && (x === 'Camuflado' || VIVOS.includes(x))
 }
 
@@ -54,6 +53,8 @@ export function ArmaTuPinta({ con, pagina }: { con?: PrendaCatalogo; pagina?: bo
   const lienzo = useRef<HTMLCanvasElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const ruedas = useRef<Ruedas | null>(null)
+  const urls = useRef(new Map<string, string>())
+  urls.current = useMemo(() => new Map(prendas.flatMap((p) => (parteDe(p) ? [[p.id, enRuleta(p)!.url] as const] : []))), [prendas])
 
   // En una prenda de hombre o de mujer, solo sale lo que le sirve a esa persona.
   const deUno = con?.genero === 'hombre' || con?.genero === 'mujer'
@@ -81,7 +82,11 @@ export function ArmaTuPinta({ con, pagina }: { con?: PrendaCatalogo; pagina?: bo
   useEffect(() => {
     const c = lienzo.current
     if (!sirve || !c) return
-    const r = new Ruedas(c, () => repintar((x) => x + 1))
+    const r = new Ruedas(
+      c,
+      () => repintar((x) => x + 1),
+      (id) => urls.current.get(id),
+    )
     ruedas.current = r
     const alVer = (que: Element, opciones: IntersectionObserverInit, hacer: () => void) => {
       const io = new IntersectionObserver((es) => {
@@ -145,15 +150,15 @@ export function ArmaTuPinta({ con, pagina }: { con?: PrendaCatalogo; pagina?: bo
   const girar = () => {
     if (!r || girando) return
     const antes = { arriba: pinta.arriba.id, abajo: pinta.abajo.id }
-    let meta = antes
+    let meta = pinta
     for (let i = 0; i < 40; i++) {
-      const al = (k: Parte) => (fijas[k] ? antes[k] : listas[k][Math.floor(Math.random() * listas[k].length)].id)
+      const al = (k: Parte) => (fijas[k] ? pinta[k] : listas[k][Math.floor(Math.random() * listas[k].length)])
       meta = { arriba: al('arriba'), abajo: al('abajo') }
-      const cambia = PARTES.every((k) => fijas[k] || listas[k].length < 2 || meta[k] !== antes[k])
+      const cambia = PARTES.every((k) => fijas[k] || listas[k].length < 2 || meta[k].id !== antes[k])
       if (cambia && !chocan(meta.arriba, meta.abajo)) break
     }
     setHistoria((h) => [...h.slice(-29), antes])
-    r.girarHasta(meta)
+    r.girarHasta({ arriba: meta.arriba.id, abajo: meta.abajo.id })
   }
   const volver = () => {
     const h = historia[historia.length - 1]

@@ -1,5 +1,5 @@
 /** Las dos ruedas de "Arma tu pinta": arriba camisetas, buzos y chaquetas; abajo pantalones. Todo se dibuja en un lienzo. */
-export type Parte = 'arriba' | 'abajo'
+import type { Parte } from './pinta'
 
 interface Recorte {
   c: HTMLCanvasElement
@@ -26,8 +26,8 @@ const suave = (t: number) => (t >= 1 ? 1 : 1 - (1 - t) ** 5)
 
 /** Los recortes se guardan entre pantallas: al volver al inicio no se bajan otra vez. */
 const recortes = new Map<string, Promise<Recorte | null>>()
-function cargarRecorte(id: string): Promise<Recorte | null> {
-  const ya = recortes.get(id)
+function cargarRecorte(url: string): Promise<Recorte | null> {
+  const ya = recortes.get(url)
   if (ya) return ya
   const nuevo = new Promise<Recorte | null>((ok) => {
     const im = new Image()
@@ -44,9 +44,9 @@ function cargarRecorte(id: string): Promise<Recorte | null> {
       q.drawImage(im, SOMBRA, SOMBRA)
       ok({ c, w: im.width, h: im.height })
     }
-    im.src = `/pintas/${id}.webp`
+    im.src = url
   })
-  recortes.set(id, nuevo)
+  recortes.set(url, nuevo)
   return nuevo
 }
 
@@ -65,6 +65,8 @@ export class Ruedas {
   constructor(
     private lienzo: HTMLCanvasElement,
     private alCambiar: () => void,
+    /** De dónde se baja el recorte de una prenda. */
+    private urlDe: (id: string) => string | undefined,
   ) {
     this.cx = lienzo.getContext('2d')!
     const nueva = (k: Parte): Rueda => ({ k, ids: [], pos: 0, fija: false, anim: null, calma: 1, R: 0 })
@@ -93,7 +95,8 @@ export class Ruedas {
     const orden = [...new Set([...vistos.filter((x): x is string => !!x), ...ids])]
     await Promise.all(
       orden.map(async (id) => {
-        const f = await cargarRecorte(id)
+        const url = this.urlDe(id)
+        const f = url ? await cargarRecorte(url) : null
         if (f && this.viva) {
           this.fotos.set(id, f)
           this.pintar()
@@ -244,7 +247,8 @@ export class Ruedas {
     const { w: ancho, u } = this.g!
     const top = r.k === 'arriba'
     const s = top ? -1 : 1
-    const H = top ? u : u * 1.42
+    /** Alto de una camiseta o de un pantalón largo; lo muy ancho, como una pantaloneta, sale más bajo. */
+    const alto = (f: Recorte) => Math.min(top ? u : u * 1.42, ((top ? 1.15 : 0.8) * u * f.h) / f.w)
     const medio = Math.round(r.pos)
     for (const d0 of lados ? [-3, 3, -2, 2, -1, 1] : [0]) {
       const k = medio + d0
@@ -254,6 +258,7 @@ export class Ruedas {
       if (!f || !pasa) continue
       const d = Math.abs(k - r.pos)
       const z = Math.max(0, 1 - d)
+      const H = alto(f)
       const h = H * (0.7 + 0.3 * z)
       const w = (h * f.w) / f.h
       const o = (SOMBRA * h) / f.h

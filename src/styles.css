@@ -845,6 +845,40 @@ textarea:focus {
   overflow-x: auto;
   padding-bottom: 4px;
 }
+/* Cómo va la prenda en "Arma tu pinta", con el gris de la ruleta detrás del recorte. */
+.pinta-nota {
+  margin: 10px 0 0;
+}
+.pinta-prenda {
+  display: flex;
+  gap: 14px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--borde);
+}
+.pinta-prenda-foto {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 92px;
+  height: 116px;
+  padding: 8px;
+  background: #d8d8da;
+  border-radius: var(--radio);
+}
+.pinta-prenda-foto img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  min-height: 0;
+}
+.pinta-prenda-texto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
 .foto-edit,
 .foto-agregar {
   position: relative;

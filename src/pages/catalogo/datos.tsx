@@ -4,6 +4,7 @@ import { supabase, datos } from '../../lib/supabase'
 import { useCarga } from '../../lib/hooks'
 import { porcentajeRebaja } from '../../lib/format'
 import { GENEROS, type FotoCampana, type Genero, type TablaTallas } from '../../lib/types'
+import type { Pinta } from '../../lib/pinta/pinta'
 
 export interface VarianteCatalogo {
   id: string
@@ -23,6 +24,8 @@ export interface PrendaCatalogo {
   fotos: string[]
   /** Sin la actualización 12 no llega. */
   genero?: Genero | null
+  /** Sin la actualización 18 no llega. */
+  pinta?: Pinta | null
   created_at: string
   variantes: VarianteCatalogo[]
 }

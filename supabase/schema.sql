@@ -859,6 +859,8 @@ alter table public.productos add column if not exists lanzamiento timestamptz;
 -- Para quién es la prenda: hombre, mujer o unisex (sale en las dos secciones).
 alter table public.productos add column if not exists genero text
   check (genero in ('hombre', 'mujer', 'unisex'));
+-- Recorte de la foto principal para "Arma tu pinta" (lo hace la app sola).
+alter table public.productos add column if not exists pinta jsonb;
 
 create or replace function public.catalogo_publico()
 returns json
@@ -885,7 +887,7 @@ as $$
       from (
         -- created_at es la fecha en que la prenda salió al catálogo (su drop, si tiene).
         select p.id, p.nombre, p.descripcion, p.categoria, p.marca, p.precio, p.precio_antes,
-               p.fotos, p.genero, coalesce(p.lanzamiento, p.created_at) as created_at,
+               p.fotos, p.genero, p.pinta, coalesce(p.lanzamiento, p.created_at) as created_at,
                (
                  select json_agg(json_build_object('id', i.id, 'talla', i.talla, 'color', i.color,
                                                    'disponible', i.disponible)
