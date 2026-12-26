@@ -1,0 +1,65 @@
+/* La pared del perchero y de la ruleta: negra, con una luz suave y la sombra de una palmera, y letras en el crema del logo.
+   Igual de día y de noche. */
+.perchero,
+.pinta {
+  --tinta: #ded2ba;
+  --tinta-2: #c9bea8;
+  --pared: 17 17 18;
+  background: rgb(var(--pared));
+  color: var(--tinta);
+  color-scheme: dark;
+}
+.pared {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  /* La luz deja ver la silueta de la ropa negra; el grano evita que el degradado haga franjas en el celular. */
+  background:
+    url('/perchero/grano.png') 0 0 / 96px,
+    radial-gradient(ellipse 66% 52% at 50% 50%, #56524b, #46433d 40%, #2e2c29 68%, #1b1b1b 88%, rgb(var(--pared)));
+}
+/* La sombra se mece despacio, y se corre al cambiar de prenda. */
+.pared i {
+  --ancho: max(146cqw, 236cqh);
+  position: absolute;
+  left: calc(50% - var(--ancho) / 2);
+  top: -15%;
+  width: var(--ancho);
+  transform-origin: 50% -30%;
+  opacity: 0.42;
+  will-change: transform;
+}
+.pared img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% -30%;
+  animation: brisa 7s ease-in-out infinite alternate;
+}
+/* `--velo` empareja la pared donde van las letras. */
+.pared::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--velo);
+}
+@keyframes brisa {
+  from {
+    transform: rotate(-0.9deg) translateX(-5px);
+  }
+  to {
+    transform: rotate(1.1deg) translateX(7px);
+  }
+}
+/* Celulares con un sistema de antes de 2022: sin estas medidas, un tamaño fijo. */
+@supports not (width: 1cqh) {
+  .pared i {
+    --ancho: max(130vw, 1500px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pared img {
+    animation: none;
+  }
+}

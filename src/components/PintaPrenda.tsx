@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { useAvisar } from '../lib/aviso'
 import { mensajeError, urlFoto } from '../lib/supabase'
 import { encolarPinta, faltaRecorte, guardarPinta, olvidarPinta, useColaPintas } from '../lib/pinta/cola'
+import { enPerchero } from '../lib/pinta/perchero'
 import { A_MANO, parteDeCategoria, rutaAMano, type Parte, type Pinta } from '../lib/pinta/pinta'
 import type { Producto } from '../lib/types'
+import { DetallesPrenda } from './DetallesPrenda'
 
 const PARTES: [Parte, string][] = [
   ['arriba', 'Arriba'],
@@ -20,7 +22,7 @@ export function PintaPrenda({ producto, fotos, aLaVenta }: { producto: Producto 
 
   if (!fotos.length) return null
   if (!producto)
-    return <p className="sutil pinta-nota">Al guardar, la foto principal se recorta sola y entra a “Arma tu pinta”.</p>
+    return <p className="sutil pinta-nota">Al guardar, la foto principal se recorta sola y entra a la portada y a “Arma tu pinta”.</p>
 
   const aMano = A_MANO[id]
   const deAntes: Pinta | null = aMano
@@ -33,6 +35,8 @@ export function PintaPrenda({ producto, fotos, aLaVenta }: { producto: Producto 
   const sinBase = !('pinta' in producto)
   const cambioFoto = fotos[0] !== producto.fotos[0]
   const sirveRecorte = !!pinta?.ruta && pinta.foto === producto.fotos[0]
+
+  const conEspalda = !!enPerchero({ id, pinta: actual.pinta })?.espalda
 
   const guardar = async (nueva: Pinta, texto: string) => {
     try {
@@ -72,8 +76,10 @@ export function PintaPrenda({ producto, fotos, aLaVenta }: { producto: Producto 
                   : pinta.estado === 'revisar'
                     ? 'La foto no tiene fondo de estudio: mira si el recorte quedó bien antes de usarlo.'
                     : aLaVenta
-                      ? 'Ya está en la ruleta.'
-                      : 'Lista. Sale en la ruleta cuando esté en el catálogo y con unidades.'
+                      ? conEspalda
+                        ? 'Ya está en la portada, por delante y por detrás, y en la ruleta.'
+                        : 'Ya está en la portada y en la ruleta. Para que se pueda voltear, agrega una foto de la espalda.'
+                      : 'Lista. Sale cuando esté en el catálogo y con unidades.'
   const pedirRecorte =
     !ocupada && !cambioFoto && !noVa && !sinBase && (trabajo?.estado === 'error' || !pinta || faltaRecorte(actual))
   const conBotones = !ocupada && !cambioFoto && !sinBase && (noVa || !!pinta) && pinta?.estado !== 'no' && !pedirRecorte
@@ -85,8 +91,13 @@ export function PintaPrenda({ producto, fotos, aLaVenta }: { producto: Producto 
           {ocupada ? <span className="spinner" /> : <img src={urlFoto(pinta!.ruta!)} alt="Recorte de la prenda" />}
         </div>
       )}
+      {!ocupada && pinta?.espalda && (
+        <div className="pinta-prenda-foto">
+          <img src={urlFoto(pinta.espalda.ruta)} alt="Recorte de la espalda" />
+        </div>
+      )}
       <div className="pinta-prenda-texto">
-        <strong>Arma tu pinta</strong>
+        <strong>Portada y “Arma tu pinta”</strong>
         <small className="sutil" role="status">
           {texto}
         </small>
@@ -127,9 +138,21 @@ export function PintaPrenda({ producto, fotos, aLaVenta }: { producto: Producto 
             >
               No mostrar
             </button>
+            {pinta?.estado === 'lista' && pinta.espalda && (
+              <button
+                type="button"
+                className="chip"
+                onClick={() => void guardar({ ...pinta, espalda: undefined }, 'Listo: ya no se voltea')}
+              >
+                Quitar la espalda
+              </button>
+            )}
           </div>
         )}
       </div>
+      {conBotones && pinta?.estado === 'lista' && (
+        <DetallesPrenda id={id} fotos={producto.fotos} pinta={pinta} onGuardar={(p, texto) => void guardar(p, texto)} />
+      )}
     </div>
   )
 }
@@ -145,7 +168,7 @@ export function AvisosPinta() {
       if (dichas.get(t.id) === clave) continue
       dichas.set(t.id, clave)
       if (t.estado !== 'hecho') continue
-      if (t.pinta?.estado === 'lista') avisar(`${t.nombre}: lista para la ruleta`)
+      if (t.pinta?.estado === 'lista') avisar(`${t.nombre}: lista para la portada y la ruleta`)
       else avisar(`${t.nombre}: revisa su foto en “Arma tu pinta”`, 'error')
     }
   }, [cola, avisar, dichas])

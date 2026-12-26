@@ -3,7 +3,7 @@ import { borrarFotos } from '../imagenes'
 import { BUCKET, datos, mensajeError, supabase, urlFoto } from '../supabase'
 import { A_MANO, esCamuflado, parteDeCategoria, type Parte, type Pinta } from './pinta'
 import type { Respuesta } from './obrero'
-import type { Foto, Resultado } from './recorte'
+import { esElOtroLado, type Foto, type Recortada, type Resultado } from './recorte'
 import fotosAMano from './recortes-fotos.json'
 
 /** Prendas que se están recortando para "Arma tu pinta": una tras otra, mientras se sigue usando la app. */
@@ -34,12 +34,22 @@ function publicar(lista: TrabajoPinta[]) {
 }
 const cambiar = (id: string, d: Partial<TrabajoPinta>) => publicar(trabajos.map((t) => (t.id === id ? { ...t, ...d } : t)))
 
-/** La foto principal todavía no tiene recorte y la prenda es de las que van en la ruleta. */
+/** En cuántas fotos, después de la principal, se busca la espalda. */
+const MIRAR = 3
+const otrasFotos = (fotos: string[]) => fotos.slice(1, 1 + MIRAR)
+const iguales = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+
+/** Falta el recorte de la foto principal, o cambiaron las otras y hay que volver a buscar la espalda. */
 export function faltaRecorte(p: { id: string; nombre: string; categoria: string | null; fotos: string[]; pinta?: Pinta | null }) {
   const foto = p.fotos[0]
   if (!foto) return false
-  if (p.pinta) return p.pinta.estado !== 'fuera' && p.pinta.foto !== foto
-  if (A_MANO[p.id]) return !foto.endsWith((fotosAMano as Record<string, string>)[p.id])
+  if (p.pinta?.estado === 'fuera') return false
+  if (p.pinta && p.pinta.foto !== foto) return true
+  if (p.pinta?.estado === 'no') return false
+  const deAntes = !p.pinta || p.pinta.ruta?.startsWith('/')
+  if (deAntes && A_MANO[p.id])
+    return !iguales(p.fotos.slice(0, 1 + MIRAR).map((f) => f.split('/').pop()!), (fotosAMano as Record<string, string[]>)[p.id])
+  if (p.pinta) return !iguales(p.pinta.otras ?? [], otrasFotos(p.fotos)) || !p.pinta.medida
   return parteDeCategoria(p.categoria, p.nombre) !== 'ninguna'
 }
 
@@ -88,7 +98,7 @@ function recortar(foto: Foto): Promise<Resultado> {
   })
 }
 
-async function subir(id: string, { w, h, px }: Foto): Promise<string> {
+async function subir(id: string, nombre: 'pinta' | 'espalda', { w, h, px }: Foto): Promise<string> {
   const l = document.createElement('canvas')
   l.width = w
   l.height = h
@@ -96,7 +106,7 @@ async function subir(id: string, { w, h, px }: Foto): Promise<string> {
   // Safari no sabe crear WebP y entrega un PNG.
   const blob = await new Promise<Blob | null>((ok) => l.toBlob(ok, 'image/webp', 0.84))
   if (!blob) throw new Error('No se pudo guardar el recorte')
-  const ruta = `${id}/pinta-${Date.now()}.${blob.type === 'image/webp' ? 'webp' : 'png'}`
+  const ruta = `${id}/${nombre}-${Date.now()}.${blob.type === 'image/webp' ? 'webp' : 'png'}`
   const { error } = await supabase.storage.from(BUCKET).upload(ruta, blob, { contentType: blob.type, cacheControl: '31536000' })
   if (error) throw error
   return ruta
@@ -105,8 +115,21 @@ async function subir(id: string, { w, h, px }: Foto): Promise<string> {
 /** Guarda cómo va la prenda en la ruleta y borra el recorte que ya no se usa. */
 export async function guardarPinta(id: string, pinta: Pinta, antes?: Pinta | null) {
   datos(await supabase.from('productos').update({ pinta }).eq('id', id))
-  if (antes?.ruta && antes.ruta !== pinta.ruta && !antes.ruta.startsWith('/'))
-    await borrarFotos([antes.ruta]).catch(() => undefined)
+  const sobran = archivosDe(antes).filter((r) => !archivosDe(pinta).includes(r))
+  if (sobran.length) await borrarFotos(sobran).catch(() => undefined)
+}
+
+/** Los recortes que la app guardó de una prenda (los que vienen con la página no se borran). */
+export const archivosDe = (pinta?: Pinta | null) =>
+  [pinta?.ruta, pinta?.espalda?.ruta].filter((r): r is string => !!r && !r.startsWith('/'))
+
+/** Busca, entre las demás fotos, la de la prenda por detrás. */
+async function buscarEspalda(id: string, frente: Recortada, otras: string[]): Promise<Pinta['espalda']> {
+  for (const foto of otras) {
+    const r = await recortar(await leer(foto))
+    if (r && esElOtroLado(frente, r)) return { foto, ruta: await subir(id, 'espalda', r), medida: r.medida }
+  }
+  return undefined
 }
 
 async function hacer(e: Encargo): Promise<Pinta | null> {
@@ -126,15 +149,26 @@ async function hacer(e: Encargo): Promise<Pinta | null> {
     // La categoría manda; si no dice, el lado que tenía con la foto anterior o la forma del recorte.
     pinta.parte = e.parte ?? (deCategoria === 'arriba' || deCategoria === 'abajo' ? deCategoria : (antes.pinta?.parte ?? r.parte))
     pinta.color = esCamuflado(`${e.nombre} ${e.categoria ?? ''}`) ? 'Camuflado' : r.color
-    pinta.ruta = await subir(e.id, r)
+    // Misma foto principal: se respeta lo que el equipo ya había aprobado o cambiado de lado.
+    if (antes.pinta?.foto === e.foto && antes.pinta.estado === 'lista') {
+      pinta.estado = 'lista'
+      pinta.parte = e.parte ?? antes.pinta.parte ?? pinta.parte
+    }
+    pinta.medida = r.medida
+    pinta.ruta = await subir(e.id, 'pinta', r)
+    pinta.otras = otrasFotos(antes.fotos)
+    // Sin la espalda la prenda igual cuelga: solo que no se voltea.
+    pinta.espalda = await buscarEspalda(e.id, r, pinta.otras).catch(() => undefined)
   }
   const ahora = await fila().catch(() => null)
   // Mientras tanto cambiaron la foto principal o borraron la prenda: este recorte ya no sirve.
   if (ahora?.fotos[0] !== e.foto) {
-    if (pinta.ruta) await borrarFotos([pinta.ruta]).catch(() => undefined)
+    if (pinta.ruta) await borrarFotos(archivosDe(pinta)).catch(() => undefined)
     return null
   }
-  await guardarPinta(e.id, pinta, ahora!.pinta)
+  // Con la misma foto principal, los círculos de los detalles siguen en su punto.
+  if (ahora.pinta?.foto === e.foto && ahora.pinta.detalles) pinta.detalles = ahora.pinta.detalles
+  await guardarPinta(e.id, pinta, ahora.pinta)
   return pinta
 }
 

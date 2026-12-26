@@ -16,8 +16,6 @@
   --aviso-suave: #f4ead2;
   --mal: #b3261e;
   --mal-suave: #f7e2e0;
-  /* El gris de las fotos: la ruleta y lo que va detrás de una prenda. */
-  --estudio: #d8d8da;
   /* Rebajas y errores, nada más. */
   --rojo: #b3261e;
   --rojo-en-negro: #ff7368;
@@ -59,6 +57,28 @@
     --mal-suave: #3a1a17;
     color-scheme: dark;
   }
+}
+/* El catálogo va siempre en negro, el mismo del encabezado; el panel sigue el modo del celular. */
+html:has(> .modo-catalogo) {
+  color-scheme: dark;
+}
+.modo-catalogo {
+  --fondo: #111112;
+  --superficie: #1a1a1c;
+  --superficie-2: #242427;
+  --borde: #343438;
+  --texto: #f3f3f4;
+  --texto-2: #a8a8af;
+  --acento: #f3f3f4;
+  --acento-texto: #111112;
+  --acento-suave: #2b2b2f;
+  --bien: #8fd3a5;
+  --bien-suave: #18291e;
+  --aviso: #f0c06e;
+  --aviso-suave: #33270f;
+  --mal: #ff9a8f;
+  --mal-suave: #3a1a17;
+  color-scheme: dark;
 }
 
 * {
@@ -851,6 +871,7 @@ textarea:focus {
 }
 .pinta-prenda {
   display: flex;
+  flex-wrap: wrap;
   gap: 14px;
   margin-top: 14px;
   padding-top: 14px;
@@ -873,11 +894,94 @@ textarea:focus {
   min-height: 0;
 }
 .pinta-prenda-texto {
+  flex: 1 1 180px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
   min-width: 0;
+}
+/* Qué punto de la prenda abre cada foto de cerca. */
+.detalles-prenda {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.detalles-fotos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.detalles-fotos button,
+.detalles-lienzo button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.detalles-fotos button {
+  width: 64px;
+  height: 80px;
+  overflow: hidden;
+  border-radius: var(--radio);
+}
+.detalles-fotos button[aria-pressed='true'] {
+  outline: 2px solid var(--texto);
+  outline-offset: 2px;
+}
+.detalles-fotos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.detalles-lienzo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 16px;
+  background: #6f695d;
+  border-radius: var(--radio);
+}
+.detalles-lienzo button {
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.detalles-lienzo img {
+  display: block;
+  max-width: 100%;
+  max-height: min(56svh, 420px);
+}
+.detalles-punto {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: 50%;
+  background: #fff;
+  color: #111112;
+  font: 500 17px/1 var(--fuente-texto);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+.detalles-punto::before {
+  content: '+';
+}
+.detalles-punto.otro {
+  opacity: 0.55;
+}
+.detalles-fotos .detalles-punto {
+  right: 4px;
+  bottom: 4px;
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  font-size: 13px;
 }
 .foto-edit,
 .foto-agregar {
@@ -2112,32 +2216,77 @@ a.venta-fila {
   border-color: var(--texto);
   color: var(--fondo);
 }
-.cat-selects {
+/* Encabezado de la lista: título y cuenta a la izquierda, Filtrar a la derecha. */
+.cat-lista-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.cat-lista-cabeza > div {
+  min-width: 0;
+}
+.cat-conteo {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-}
-.cat-selects select {
-  flex: 1 1 0;
-  min-width: 0;
-  width: auto;
-}
-/* Tallas: la misma barra de "Arma tu pinta". */
-.barra-tallas-fila {
-  display: flex;
-  align-items: flex-start;
-}
-.barra-tallas-nombre {
-  flex: none;
-  width: 64px;
-  min-height: 44px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  gap: 0 14px;
+  min-height: 1.5em;
+  margin: 2px 0 0;
   font-size: var(--t-s);
-  line-height: 1.25;
+  color: var(--texto-2);
+}
+.cat-filtrar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--cat-linea-fuerte);
+  border-radius: var(--radio);
+  background: none;
+  color: inherit;
+  font: 500 var(--t-s) / 1 var(--fuente-texto);
+  cursor: pointer;
+}
+.cat-filtrar.activo {
+  border-color: var(--cat-lleno);
+  background: var(--cat-lleno);
+  color: var(--fondo);
+}
+.cat-filtrar span {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Tallas: una sola fila que se desliza, como la del perchero. */
+.barra-tallas {
+  position: relative;
+  display: flex;
+  margin: 0 -16px;
+  padding: 0 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.barra-tallas::-webkit-scrollbar {
+  display: none;
 }
 .barra-tallas button {
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
   padding: 0;
   border: 0;
   background: none;
@@ -2145,77 +2294,68 @@ a.venta-fila {
   cursor: pointer;
   touch-action: manipulation;
 }
-.barra-tallas-nombre button {
-  position: relative;
-  align-self: flex-start;
-  font-size: var(--t-xs);
-  color: var(--texto-2);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
-/* Letra pequeña, pero fácil de tocar. */
-.barra-tallas-nombre button::after {
-  content: '';
-  position: absolute;
-  inset: -20px -8px -6px 0;
-}
-.barra-tallas-opciones {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
-}
-.barra-tallas-opciones button {
-  height: 44px;
-  display: grid;
-  place-items: center;
-}
-.barra-tallas-opciones .larga {
-  grid-column: span 2;
-}
-.barra-tallas-opciones span {
+.barra-tallas span {
   display: grid;
   place-items: center;
   min-width: 33px;
   height: 33px;
-  padding: 0 4px;
+  padding: 0 8px;
   border-radius: 17px;
   transition:
     background 0.2s,
     color 0.2s;
 }
-.barra-tallas-opciones .larga span {
-  padding: 0 12px;
-}
-.barra-tallas-opciones [aria-pressed='true'] span {
-  background: var(--texto);
+.barra-tallas [aria-pressed='true'] span {
+  background: var(--cat-lleno);
   color: var(--fondo);
 }
 @media (hover: hover) {
-  .barra-tallas-opciones button:not([aria-pressed='true']):hover span {
+  .barra-tallas button:not([aria-pressed='true']):hover span {
     box-shadow: inset 0 0 0 1px var(--texto);
   }
-}
-@media (min-width: 900px) {
-  .barra-tallas {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 48px;
-  }
-  .barra-tallas-opciones {
-    display: flex;
-  }
-  .barra-tallas-opciones button {
-    min-width: 44px;
+  .cat-filtrar:hover {
+    border-color: currentColor;
   }
 }
-.cat-conteo {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: var(--t-s);
+/* La hoja de filtros */
+.filtro-grupo h3 {
+  margin: 0 0 10px;
+  font: 500 var(--t-s) / 1.3 var(--fuente-texto);
   color: var(--texto-2);
+}
+.filtro-grupo {
+  margin-bottom: 12px;
+}
+.filtro-opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.filtro-opciones button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--cat-linea-fuerte, var(--linea));
+  border-radius: var(--radio);
+  background: none;
+  color: inherit;
+  font: 400 var(--t-m) / 1 var(--fuente-texto);
+  cursor: pointer;
+}
+.filtro-opciones [aria-pressed='true'] {
+  border-color: var(--cat-lleno);
+  background: var(--cat-lleno);
+  color: var(--fondo);
+}
+.filtro-guia {
+  align-self: flex-start;
+  min-height: 44px;
+}
+.filtro-pie {
+  position: sticky;
+  bottom: -20px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px 20px;
+  background: var(--superficie);
 }
 
 /* Rejilla y tarjetas */
@@ -2345,10 +2485,8 @@ a.venta-fila {
 .cat-precio-rebaja {
   color: var(--rojo);
 }
-@media (prefers-color-scheme: dark) {
-  .cat-precio-rebaja {
-    color: var(--rojo-en-negro);
-  }
+.cat-precio-rebaja {
+  color: var(--rojo-en-negro);
 }
 .cat-tallas-mini {
   display: flex;
@@ -2496,8 +2634,8 @@ a.venta-fila {
   cursor: pointer;
 }
 .cat-talla.activo {
-  border-color: var(--texto);
-  background: var(--texto);
+  border-color: var(--cat-lleno);
+  background: var(--cat-lleno);
   color: var(--fondo);
 }
 .cat-acciones-sec {
@@ -3048,14 +3186,12 @@ body.modo-catalogo .avisos {
   border-color: var(--rojo);
   color: #fff;
 }
-@media (prefers-color-scheme: dark) {
-  .cat-chip-rebajas {
-    border-color: var(--rojo-en-negro);
-    color: var(--rojo-en-negro);
-  }
-  .cat-chip-rebajas.activo {
-    color: #fff;
-  }
+.cat-chip-rebajas {
+  border-color: var(--rojo-en-negro);
+  color: var(--rojo-en-negro);
+}
+.cat-chip-rebajas.activo {
+  color: #fff;
 }
 /* En la barra del computador, que la insignia no tape el texto. */
 .nav-superior .nav-icono:has(.insignia) {
@@ -3273,11 +3409,9 @@ body.modo-catalogo .avisos {
   text-align: center;
   text-transform: uppercase;
 }
-@media (prefers-color-scheme: dark) {
-  .cat-frase {
-    background: var(--cat-crema);
-    color: var(--cat-negro);
-  }
+.cat-frase {
+  background: var(--cat-crema);
+  color: var(--cat-negro);
 }
 .cat-sellos {
   display: grid;
@@ -3402,6 +3536,9 @@ body.modo-catalogo .avisos {
   padding: 2px 16px 10px;
   scrollbar-width: none;
 }
+.cat-nav-hueco {
+  height: 42px;
+}
 .cat-nav::-webkit-scrollbar {
   display: none;
 }
@@ -3437,6 +3574,10 @@ body.modo-catalogo .avisos {
 .cat-filtros {
   scroll-margin-top: 130px;
 }
+/* Con el buscador abierto la barra de arriba es más alta. */
+.cat:has(.cat-barra-buscar) .cat-filtros {
+  scroll-margin-top: 186px;
+}
 .cat-titulo-lista {
   margin: 4px 0 0;
   font-family: var(--fuente-titulos);
@@ -3467,10 +3608,8 @@ body.modo-catalogo .avisos {
 .cat-menu a.cat-nav-rebajas {
   color: var(--rojo);
 }
-@media (prefers-color-scheme: dark) {
-  .cat-menu a.cat-nav-rebajas {
-    color: var(--rojo-en-negro);
-  }
+.cat-menu a.cat-nav-rebajas {
+  color: var(--rojo-en-negro);
 }
 
 /* ---------- Catálogo: barra de compra fija en la prenda ---------- */
@@ -3812,12 +3951,12 @@ body.con-barra-compra .cat-wa-flotante {
   --cat-rojo: var(--rojo-en-negro);
   --cat-linea: color-mix(in srgb, var(--texto) 12%, transparent);
   --cat-linea-fuerte: color-mix(in srgb, var(--texto) 32%, transparent);
+  /* Lo marcado y los botones llenos, en el crema del logo. */
+  --cat-lleno: #ded2ba;
   font-family: var(--fuente-texto);
 }
-@media (prefers-color-scheme: light) {
-  .cat {
-    --cat-rojo: var(--rojo);
-  }
+.cat .cat-btn-oscuro {
+  background: var(--cat-lleno);
 }
 
 /* Botones: rectos, finos y espaciados */
@@ -3905,8 +4044,8 @@ body.con-barra-compra .cat-wa-flotante {
   border-color: var(--texto);
 }
 .cat .cat-talla.activo {
-  border-color: var(--texto);
-  background: var(--texto);
+  border-color: var(--cat-lleno);
+  background: var(--cat-lleno);
   color: var(--fondo);
 }
 .cat .cat-acciones-sec {
@@ -4082,12 +4221,6 @@ body.con-barra-compra .cat-wa-flotante {
 }
 
 /* Buscador y filtros finos */
-.cat .cat-filtros .buscador,
-.cat .cat-selects select {
-  border: 1px solid var(--cat-linea-fuerte);
-  border-radius: var(--radio);
-  background: transparent;
-}
 .cat .cat-barra-buscar {
   border-radius: var(--radio);
 }
@@ -4934,6 +5067,9 @@ body.con-barra-compra .cat-wa-flotante {
    --------------------------------------------------------------------- */
 .cat-cuerpo.cat-cuerpo-lista {
   padding-bottom: 32px;
+}
+.cat-cuerpo.cat-cuerpo-sigue {
+  padding-top: 32px;
 }
 .cat-cuerpo.cat-cuerpo-fin {
   padding-top: 8px;
@@ -6379,8 +6515,8 @@ h2 {
   max-width: calc(100% - 20px);
 }
 @media (max-width: 759px) {
-  .cat .cat-banda-titulo {
-    flex-basis: 100%;
+  .cat-banda-mas {
+    display: none;
   }
   .tarjeta .dato-valor {
     font-size: var(--t-m);

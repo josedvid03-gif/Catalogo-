@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useMatch, useNavigate, useSearchParams } from 'react-router-dom'
 import { fotoResponsive, supabase, urlFoto, urlFotoAncho } from '../../lib/supabase'
 import { cop, enlaceWhatsapp, ocultarNombre, ordenTalla } from '../../lib/format'
@@ -20,6 +20,8 @@ import {
 import { GuiaTallas, InfoCompra, tablasPara } from './Ayudas'
 import { OpinionesInicio, PuntajePrenda } from './Opiniones'
 import { ArmaTuPinta, hayPintas } from './Pinta'
+import { Perchero, hayPerchero } from './Perchero'
+import { Filtrar, type Orden } from './Filtrar'
 import { BarraTallas, enTallas, tallasDe, textoTallas } from './Tallas'
 import { GENEROS, type Genero } from '../../lib/types'
 import { ProximoDrop, RecienLlegado, YaSeFue } from './Drops'
@@ -55,7 +57,7 @@ export function MarcoCatalogo() {
 }
 
 function MarcoInterno() {
-  const { tienda, pedido, setPedidoAbierto, prendas, registrar } = useCatalogo()
+  const { tienda, pedido, setPedidoAbierto, prendas, cargando, registrar } = useCatalogo()
   const [params] = useSearchParams()
   const { pathname, key: claveRuta } = useLocation()
   const navigate = useNavigate()
@@ -84,7 +86,9 @@ function MarcoInterno() {
   const irNovedades = (alTocar?: () => void) => {
     alTocar?.()
     navigate('/catalogo')
-    setTimeout(() => document.querySelector('.cat-nuevos:not(.cat-vendidas)')?.scrollIntoView({ behavior: 'smooth' }), 150)
+    // Con el perchero de portada, las novedades son las primeras que cuelgan.
+    const destino = () => document.querySelector('.perchero, .cat-nuevos:not(.cat-vendidas)')
+    setTimeout(() => (destino()?.matches('.perchero') ? irInicio() : destino()?.scrollIntoView({ behavior: 'smooth' })), 150)
   }
   const irInicio = (alTocar?: () => void) => {
     alTocar?.()
@@ -120,7 +124,8 @@ function MarcoInterno() {
   const unidades = pedido.reduce((s, l) => s + l.cantidad, 0)
   const total = pedido.reduce((s, l) => s + l.cantidad * l.precio, 0)
 
-  useEffect(() => {
+  // Antes de pintar: con el celular en modo claro, el catálogo no alcanza a verse blanco.
+  useLayoutEffect(() => {
     document.body.classList.add('modo-catalogo')
     return () => document.body.classList.remove('modo-catalogo')
   }, [])
@@ -189,6 +194,8 @@ function MarcoInterno() {
             </button>
           </div>
         )}
+        {/* Mientras carga se guarda el espacio del menú, para que la portada no salte. */}
+        {cargando && !prendas.length && <div className="cat-nav-hueco" />}
         {(grupos.length > 0 || hayRebajas) && (
           <div className="cat-nav-zona" onMouseLeave={() => conMouse && setPanel(null)}>
             <nav className="cat-nav" aria-label="Secciones">
@@ -738,8 +745,6 @@ function Pedido() {
 /*  Lista de prendas                                                   */
 /* ------------------------------------------------------------------ */
 
-type Orden = 'recientes' | 'menor' | 'mayor' | 'rebajas'
-
 export function Catalogo() {
   const { tienda, prendas, cargando, error, recargar, registrar } = useCatalogo()
   // Categoría, rebajas y búsqueda viven en la dirección (?c=Buzo, ?rebajas, ?q=nike)
@@ -759,10 +764,10 @@ export function Catalogo() {
     }
     setParams(n, { replace: true })
   }
-  const setBusqueda = (q: string) => cambiar({ q: q || null })
   const [marca, setMarca] = useState('')
   const [orden, setOrden] = useState<Orden>('recientes')
   const [verGuia, setVerGuia] = useState(false)
+  const [verFiltros, setVerFiltros] = useState(false)
   // Las tallas también van en la dirección (?t=M&t=L): se puede compartir "todo lo que hay en M".
   const escogidas = params.getAll('t')
   /** Pone o quita una talla; sin talla, las quita todas. Lee la dirección en el momento, por si tocan dos muy rápido. */
@@ -822,6 +827,9 @@ export function Catalogo() {
   // Talla y marca filtran la lista sin quitar lo que va encima: así la pantalla no salta al tocarlas.
   const enSeccion = Boolean(busqueda || categoria || soloRebajas || genero)
   const filtrando = Boolean(enSeccion || marca || marcadas.length)
+  // Filas completas antes de la ruleta: 4 en el celular (de a 2), 3 o 4 en pantallas anchas. Si sobran pocas, van juntas.
+  const antes = window.matchMedia('(min-width: 760px)').matches ? 12 : 8
+  const corte = enSeccion || visibles.length < antes * 1.5 ? visibles.length : antes
   // Búsqueda sin resultados (solo buscando, sin otros filtros): se cuenta para la Guía de compras.
   // Se espera a que deje de escribir y se cuenta una vez por búsqueda en la visita.
   const sinResultados = Boolean(busqueda.trim()) && deTodaTalla.length === 0 && prendas.length > 0 &&
@@ -857,58 +865,68 @@ export function Catalogo() {
     window.scrollTo({ top: window.scrollY + destino.getBoundingClientRect().top - Math.max(0, barra), behavior: 'smooth' })
   }
 
+  const verLista = () => document.querySelector('.cat-filtros')?.scrollIntoView({ behavior: 'smooth' })
+  const conPerchero = prendas.length ? hayPerchero(prendas) : cargando
+
   return (
     <>
-      <section className={`cat-hero ${tienda?.video ? 'cat-hero-con-video' : ''}`}>
-        {tienda?.video && (
-          <video
-            className="cat-hero-video"
-            {...videoPortada(tienda.video)}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            aria-hidden="true"
-          />
-        )}
-        <img src="/logo.png" alt={tienda?.nombre ?? ''} className="cat-hero-logo" width="150" height="150" />
-        <h1 className="cat-hero-nombre">{tienda?.nombre ?? ' '}</h1>
-        {tienda?.eslogan && <p className="cat-hero-eslogan">{tienda.eslogan}</p>}
-        <div className="cat-redes">
-          <button className="cat-btn cat-btn-claro cat-hero-ver" onClick={verPrendas}>
-            Ver prendas <Icono nombre="abajo" tam={18} />
-          </button>
-          {tienda?.whatsapp && (
-            <a
-              href={enlaceWhatsapp(tienda.whatsapp, `Hola ${tienda.nombre} 👋 vi su catálogo y quisiera más información.`)}
-              onClick={() =>
-                registrar({ tipo: 'general', mensaje: `Hola ${tienda.nombre} 👋 vi su catálogo y quisiera más información.` })
-              }
-              target="_blank"
-              rel="noreferrer"
-              className="cat-btn cat-btn-contorno cat-hero-wa"
-            >
-              <Icono nombre="chat" tam={18} /> WhatsApp
-            </a>
+      {/* Con pocas prendas recortadas (o sin poder cargar el catálogo) la portada sigue siendo la del video. */}
+      {conPerchero ? (
+        <Perchero escogidas={escogidas} onTalla={marcarTalla} onVerLista={verLista} />
+      ) : (
+        <section className={`cat-hero ${tienda?.video ? 'cat-hero-con-video' : ''}`}>
+          {tienda?.video && (
+            <video
+              className="cat-hero-video"
+              {...videoPortada(tienda.video)}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              aria-hidden="true"
+            />
           )}
-          {tienda?.instagram && (
-            <a
-              href={`https://instagram.com/${tienda.instagram}`}
-              target="_blank"
-              rel="noreferrer"
-              className="cat-btn cat-btn-contorno"
-            >
-              <Icono nombre="instagram" tam={18} /> Instagram
-            </a>
-          )}
-        </div>
-      </section>
+          <img src="/logo.png" alt={tienda?.nombre ?? ''} className="cat-hero-logo" width="150" height="150" />
+          <h1 className="cat-hero-nombre">{tienda?.nombre ?? ' '}</h1>
+          {tienda?.eslogan && <p className="cat-hero-eslogan">{tienda.eslogan}</p>}
+          <div className="cat-redes">
+            <button className="cat-btn cat-btn-claro cat-hero-ver" onClick={verPrendas}>
+              Ver prendas <Icono nombre="abajo" tam={18} />
+            </button>
+            {tienda?.whatsapp && (
+              <a
+                href={enlaceWhatsapp(tienda.whatsapp, `Hola ${tienda.nombre} 👋 vi su catálogo y quisiera más información.`)}
+                onClick={() =>
+                  registrar({ tipo: 'general', mensaje: `Hola ${tienda.nombre} 👋 vi su catálogo y quisiera más información.` })
+                }
+                target="_blank"
+                rel="noreferrer"
+                className="cat-btn cat-btn-contorno cat-hero-wa"
+              >
+                <Icono nombre="chat" tam={18} /> WhatsApp
+              </a>
+            )}
+            {tienda?.instagram && (
+              <a
+                href={`https://instagram.com/${tienda.instagram}`}
+                target="_blank"
+                rel="noreferrer"
+                className="cat-btn cat-btn-contorno"
+              >
+                <Icono nombre="instagram" tam={18} /> Instagram
+              </a>
+            )}
+          </div>
+        </section>
+      )}
 
       {hayRebajas && !soloRebajas && (
         <button className="cat-banda-rebajas" onClick={verRebajas}>
           <span className="cat-banda-titulo">Rebajas</span>
-          <span>Hasta -{maxDescuento}% en prendas seleccionadas</span>
+          <span>
+            Hasta -{maxDescuento}%<span className="cat-banda-mas"> en prendas seleccionadas</span>
+          </span>
           <span className="cat-banda-ir">
             Ver <Icono nombre="adelante" tam={16} />
           </span>
@@ -916,26 +934,55 @@ export function Catalogo() {
       )}
 
       {!enSeccion && <ProximoDrop />}
-      {!enSeccion && <RecienLlegado prendas={prendas} />}
-      {!enSeccion && <ArmaTuPinta />}
+      {!enSeccion && !conPerchero && <RecienLlegado prendas={prendas} />}
 
       <main className="cat-cuerpo cat-cuerpo-lista">
         <div className="cat-filtros">
-          <div className="buscador">
-            <Icono nombre="buscar" />
-            <input
-              type="search"
-              placeholder="Buscar prenda o marca…"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              aria-label="Buscar"
-            />
+          <div className="cat-lista-cabeza">
+            <div>
+              <h2 className="cat-titulo-lista">
+                {soloRebajas
+                  ? 'Rebajas'
+                  : genero
+                    ? `${GENEROS[genero]}${categoria ? ` · ${plural(nombreCategoria)}` : ''}`
+                    : categoria
+                      ? plural(nombreCategoria)
+                      : 'Catálogo'}
+              </h2>
+              <p className="cat-conteo">
+                {!cargando && (
+                  <span aria-live="polite">
+                    {visibles.length} prenda{visibles.length === 1 ? '' : 's'}
+                    {busqueda && ` con “${busqueda.trim()}”`}
+                    {/* La talla y la marca ya se ven marcadas: aquí van solo para quien usa lector de pantalla. */}
+                    <span className="solo-lector">
+                      {marca && ` de ${marca}`}
+                      {marcadas.length > 0 && ` en ${textoTallas(marcadas)}`}
+                    </span>
+                  </span>
+                )}
+                {!cargando && filtrando && (
+                  <button
+                    className="enlace"
+                    onClick={() => {
+                      cambiar({ q: null, c: null, rebajas: null, g: null, t: null })
+                      setMarca('')
+                      setOrden('recientes')
+                    }}
+                  >
+                    Quitar filtros
+                  </button>
+                )}
+              </p>
+            </div>
+            <button
+              className={`cat-filtrar ${marca || orden !== 'recientes' ? 'activo' : ''}`}
+              aria-haspopup="dialog"
+              onClick={() => setVerFiltros(true)}
+            >
+              <Icono nombre="filtrar" tam={18} /> <span>{marca || 'Filtrar'}</span>
+            </button>
           </div>
-          {(categoria || soloRebajas || genero) && (
-            <h2 className="cat-titulo-lista">
-              {soloRebajas ? 'Rebajas' : genero ? `${GENEROS[genero]}${categoria ? ` · ${plural(nombreCategoria)}` : ''}` : plural(nombreCategoria)}
-            </h2>
-          )}
           {genero && categoriasGenero.length > 1 && (
             <div className="cat-chips-genero">
               <button className={!categoria ? 'activo' : ''} onClick={() => cambiar({ c: null })}>
@@ -949,47 +996,7 @@ export function Catalogo() {
             </div>
           )}
           {(opciones.length > 1 || marcadas.length > 0) && (
-            <BarraTallas
-              opciones={opciones}
-              marcadas={marcadas}
-              onMarcar={marcarTalla}
-              onGuia={tablasPara(tienda?.guia_tallas, null).length > 0 ? () => setVerGuia(true) : undefined}
-            />
-          )}
-          <div className="cat-selects">
-            {marcas.length > 1 && (
-              <select value={marca} onChange={(e) => setMarca(e.target.value)} aria-label="Marca">
-                <option value="">Marca: todas</option>
-                {marcas.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
-            )}
-            <select value={orden} onChange={(e) => setOrden(e.target.value as Orden)} aria-label="Ordenar">
-              <option value="recientes">Más recientes</option>
-              <option value="menor">Menor precio</option>
-              <option value="mayor">Mayor precio</option>
-              {hayRebajas && <option value="rebajas">Rebajas</option>}
-            </select>
-          </div>
-          {!cargando && (
-            <p className="cat-conteo">
-              <span aria-live="polite">
-                {visibles.length} prenda{visibles.length === 1 ? '' : 's'}
-                {marcadas.length > 0 && ` en ${textoTallas(marcadas)}`}
-              </span>
-              {filtrando && (
-                <button
-                  className="enlace"
-                  onClick={() => {
-                    cambiar({ q: null, c: null, rebajas: null, g: null, t: null })
-                    setMarca('')
-                  }}
-                >
-                  Quitar filtros
-                </button>
-              )}
-            </p>
+            <BarraTallas opciones={opciones} marcadas={marcadas} onMarcar={marcarTalla} />
           )}
         </div>
 
@@ -1008,11 +1015,23 @@ export function Catalogo() {
         )}
 
         <div className="cat-rejilla">
-          {visibles.map((p) => (
+          {visibles.slice(0, corte).map((p) => (
             <TarjetaPrenda key={p.id} prenda={p} />
           ))}
         </div>
       </main>
+
+      {/* La ruleta va en la mitad: primero se escoge y después se combina. */}
+      {!enSeccion && <ArmaTuPinta deTalla={escogidas} />}
+      {visibles.length > corte && (
+        <section className="cat-cuerpo cat-cuerpo-lista cat-cuerpo-sigue" aria-label="Más prendas">
+          <div className="cat-rejilla">
+            {visibles.slice(corte).map((p) => (
+              <TarjetaPrenda key={p.id} prenda={p} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {!filtrando && <YaSeFue />}
 
@@ -1020,6 +1039,25 @@ export function Catalogo() {
 
         {!filtrando && <OpinionesInicio />}
         <InfoCompra />
+        <Filtrar
+          abierta={verFiltros}
+          onCerrar={() => setVerFiltros(false)}
+          orden={orden}
+          setOrden={setOrden}
+          conRebajas={hayRebajas}
+          marca={marca}
+          setMarca={setMarca}
+          marcas={marcas}
+          cuantas={visibles.length}
+          onGuia={
+            tablasPara(tienda?.guia_tallas, null).length > 0
+              ? () => {
+                  setVerFiltros(false)
+                  setVerGuia(true)
+                }
+              : undefined
+          }
+        />
         <GuiaTallas categoria={categoria || null} abierta={verGuia} onCerrar={() => setVerGuia(false)} />
       </div>
     </>

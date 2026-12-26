@@ -7,6 +7,7 @@ import { GENEROS, type Genero } from '../../lib/types'
 import { enRuleta, type Parte } from '../../lib/pinta/pinta'
 import { Ruedas } from '../../lib/pinta/ruedas'
 import { descuento, esPara, useCatalogo, type PrendaCatalogo } from './datos'
+import { Pared, type Viento } from './Pared'
 import './pinta.css'
 
 const PARTES = ['arriba', 'abajo'] as const
@@ -35,22 +36,32 @@ function Candado({ cerrado }: { cerrado: boolean }) {
   )
 }
 
+/** Las tallas de letra son de arriba; las de número, de pantalón. Las que esa parte no tenga no cuentan. */
+const repartir = (tallas: string[]): Record<Parte, string[]> => ({
+  arriba: tallas,
+  abajo: tallas.filter((t) => /^\d/.test(t)),
+})
+
 /**
- * Ruleta de pintas. En el inicio va como una franja; en una prenda (`con`) esa queda fija y gira con qué combinarla.
+ * Ruleta de pintas. En el inicio va como una franja, con las tallas que ya escogieron arriba (`deTalla`); en una prenda
+ * (`con`) esa queda fija y gira con qué combinarla.
  */
-export function ArmaTuPinta({ con, pagina }: { con?: PrendaCatalogo; pagina?: boolean }) {
+export function ArmaTuPinta({ con, pagina, deTalla }: { con?: PrendaCatalogo; pagina?: boolean; deTalla?: string[] }) {
   const { prendas, pedido, agregar, medir, setPedidoAbierto } = useCatalogo()
   const fijaK = con && parteDe(con)
   const sirve = hayPintas(prendas) && (!con || !!fijaK)
 
   const [genero, setGenero] = useState<Genero | ''>('')
-  const [tallas, setTallas] = useState<Record<Parte, string[]>>({ arriba: [], abajo: [] })
+  const [tallas, setTallas] = useState(() => repartir(deTalla ?? []))
+  const deAfuera = (deTalla ?? []).join('|')
+  useEffect(() => setTallas(repartir(deAfuera ? deAfuera.split('|') : [])), [deAfuera])
   const [fijas, setFijas] = useState<Record<Parte, boolean>>({ arriba: fijaK === 'arriba', abajo: fijaK === 'abajo' })
   const [historia, setHistoria] = useState<Record<Parte, string>[]>([])
   const [listo, setListo] = useState(false)
   const [, repintar] = useState(0)
 
   const lienzo = useRef<HTMLCanvasElement>(null)
+  const viento = useRef<Viento>(null)
   const panel = useRef<HTMLDivElement>(null)
   const ruedas = useRef<Ruedas | null>(null)
   const urls = useRef(new Map<string, string>())
@@ -86,6 +97,7 @@ export function ArmaTuPinta({ con, pagina }: { con?: PrendaCatalogo; pagina?: bo
       c,
       () => repintar((x) => x + 1),
       (id) => urls.current.get(id),
+      (lugar, vel) => viento.current?.(lugar, vel * 14),
     )
     ruedas.current = r
     const alVer = (que: Element, opciones: IntersectionObserverInit, hacer: () => void) => {
@@ -216,6 +228,7 @@ export function ArmaTuPinta({ con, pagina }: { con?: PrendaCatalogo; pagina?: bo
       </div>
       {barra('arriba')}
       <div className="pinta-zona">
+        <Pared viento={viento} luego />
         <canvas ref={lienzo} role="img" aria-label={`${pinta.arriba.nombre} con ${pinta.abajo.nombre}`} />
       </div>
       {barra('abajo')}

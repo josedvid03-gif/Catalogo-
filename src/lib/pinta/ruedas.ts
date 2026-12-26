@@ -1,4 +1,5 @@
-/** Las dos ruedas de "Arma tu pinta": arriba camisetas, buzos y chaquetas; abajo pantalones. Todo se dibuja en un lienzo. */
+/** Las dos ruedas de "Arma tu pinta": arriba camisetas, buzos y chaquetas; abajo pantalones. Todo se dibuja en un lienzo
+ * transparente: la pared va detrás. */
 import type { Parte } from './pinta'
 
 interface Recorte {
@@ -19,7 +20,6 @@ interface Rueda {
 }
 
 const PASO = Math.PI / 6 // 12 puestos por rueda
-const FONDO = '#d8d8da'
 const SOMBRA = 26
 const mod = (a: number, n: number) => ((a % n) + n) % n
 const suave = (t: number) => (t >= 1 ? 1 : 1 - (1 - t) ** 5)
@@ -38,9 +38,10 @@ function cargarRecorte(url: string): Promise<Recorte | null> {
       c.width = im.width + 2 * SOMBRA
       c.height = im.height + 2 * SOMBRA
       const q = c.getContext('2d')!
-      q.shadowColor = 'rgba(0,0,0,.3)'
-      q.shadowBlur = 20
-      q.shadowOffsetY = 10
+      q.shadowColor = 'rgba(0,0,0,.45)'
+      q.shadowBlur = 18
+      q.shadowOffsetX = 9
+      q.shadowOffsetY = 11
       q.drawImage(im, SOMBRA, SOMBRA)
       ok({ c, w: im.width, h: im.height })
     }
@@ -54,9 +55,10 @@ export class Ruedas {
   private cx: CanvasRenderingContext2D
   private r: Record<Parte, Rueda>
   private fotos = new Map<string, Recorte>()
-  private g: { w: number; h: number; e: number; u: number; y0: number; luz: CanvasGradient; orillas: [CanvasGradient, number, number, number, number][] } | null = null
+  private g: { w: number; h: number; e: number; u: number; y0: number; orillas: [CanvasGradient, number, number, number, number][] } | null = null
   private pedido = 0
   private anterior = 0
+  private lugar = 0
   private toque: { r: Rueda; x: number; de: number; v: number; ux: number; ut: number } | null = null
   private quieto = matchMedia('(prefers-reduced-motion: reduce)')
   private ro: ResizeObserver
@@ -67,6 +69,8 @@ export class Ruedas {
     private alCambiar: () => void,
     /** De dónde se baja el recorte de una prenda. */
     private urlDe: (id: string) => string | undefined,
+    /** En qué puesto van las dos ruedas y qué tan rápido pasan, en puestos por segundo. */
+    private alMover: (lugar: number, vel: number) => void,
   ) {
     this.cx = lienzo.getContext('2d')!
     const nueva = (k: Parte): Rueda => ({ k, ids: [], pos: 0, fija: false, anim: null, calma: 1, R: 0 })
@@ -186,19 +190,17 @@ export class Ruedas {
     const y0 = (h - u * 2.3) / 2 + u * 0.97 // la cintura, donde se tocan los círculos
     this.r.arriba.R = u * 2.3
     this.r.abajo.R = u * 2.42
-    const luz = cx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.min(h * 0.5, u * 1.5))
-    for (const [t, a] of [[0, 0.62], [0.35, 0.42], [0.7, 0.12], [1, 0]]) luz.addColorStop(t, `rgba(255,255,255,${a})`)
-    // Las orillas se funden con el gris de la franja en lugar de cortar la ropa.
+    // En las orillas la ropa se desvanece en lugar de cortarse.
     const orilla = (x0: number, a0: number, x1: number, a1: number) => {
       const g = cx.createLinearGradient(x0, a0, x1, a1)
-      g.addColorStop(0, FONDO)
-      g.addColorStop(1, 'rgba(216,216,218,0)')
+      g.addColorStop(0, '#000')
+      g.addColorStop(1, 'rgba(0,0,0,0)')
       return g
     }
     const f = u * 0.3
     const l = Math.min(u * 0.5, w * 0.12)
     this.g = {
-      w, h, e, u, y0, luz,
+      w, h, e, u, y0,
       orillas: [
         [orilla(0, 0, 0, f), -1, -1, w + 2, f + 1],
         [orilla(0, h, 0, h - f), -1, h - f, w + 2, f + 2],
@@ -227,7 +229,7 @@ export class Ruedas {
     const giro = r.pos * PASO * s
     cx.save()
     cx.translate(w / 2, this.centro(r))
-    cx.strokeStyle = `rgba(17,17,18,${u > 200 ? 0.5 : 0.38})`
+    cx.strokeStyle = `rgba(222,210,186,${u > 200 ? 0.5 : 0.42})`
     cx.lineWidth = u > 200 ? 1 : 0.8
     cx.beginPath()
     cx.arc(0, 0, r.R, 0, 7)
@@ -265,7 +267,7 @@ export class Ruedas {
       const dentro = r.R - 24 - h / 2
       const c = dentro + (r.R - H / 2 + u * (top ? 0.06 : 0.09) - dentro) * z
       cx.save()
-      cx.globalAlpha = Math.min(1, d > 1 ? 0.34 - 0.1 * (d - 1) : 0.34 + 0.66 * Math.min(1, z * 1.5)) * pasa
+      cx.globalAlpha = Math.min(1, d > 1 ? 0.42 - 0.1 * (d - 1) : 0.42 + 0.58 * Math.min(1, z * 1.5)) * pasa
       cx.translate(ancho / 2, this.centro(r))
       cx.rotate(s * (k - r.pos) * PASO)
       cx.translate(0, (top ? 1 : -1) * c)
@@ -279,6 +281,8 @@ export class Ruedas {
     const dt = Math.min(60, Math.max(1, ahora - this.anterior))
     this.anterior = ahora
     const ruedas = [this.r.abajo, this.r.arriba]
+    const lugar = () => this.r.abajo.pos + this.r.arriba.pos
+    const antes = this.lugar
     for (const r of ruedas) {
       if (r.anim) {
         const m = r.anim
@@ -301,18 +305,19 @@ export class Ruedas {
       const { cx, g } = this
       cx.setTransform(g.e, 0, 0, g.e, 0, 0)
       cx.imageSmoothingQuality = 'high'
-      for (const f of [FONDO, g.luz]) {
-        cx.fillStyle = f
-        cx.fillRect(-1, -1, g.w + 2, g.h + 2)
-      }
+      cx.clearRect(-1, -1, g.w + 2, g.h + 2)
       for (const r of ruedas) this.disco(r)
       for (const r of ruedas) this.ropa(r, true)
+      cx.globalCompositeOperation = 'destination-out'
       for (const [f, x, y, w, h] of g.orillas) {
         cx.fillStyle = f
         cx.fillRect(x, y, w, h)
       }
+      cx.globalCompositeOperation = 'source-over'
       for (const r of ruedas) this.ropa(r, false)
     }
+    this.lugar = lugar()
+    this.alMover(this.lugar, ((this.lugar - antes) / dt) * 1000)
     if (sigue) this.pintar()
   }
   private pintar() {

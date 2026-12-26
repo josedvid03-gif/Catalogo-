@@ -306,7 +306,8 @@ export function Ajustes() {
         <h2>Video de portada del catálogo</h2>
         <p className="sutil">
           Se ve de fondo detrás del logo, sin sonido y en repetición. Usa un video corto (10–20 segundos), horizontal y en
-          formato MP4. Si no hay video, se ve el fondo negro.
+          formato MP4. Si no hay video, se ve el fondo negro. Por ahora no se muestra: la portada es el perchero con la ropa, y el
+          video solo vuelve si quedan menos de seis prendas recortadas a la venta.
         </p>
         {form.video_portada && (
           <video className="video-vista" src={urlFoto(form.video_portada)} muted loop autoPlay playsInline />

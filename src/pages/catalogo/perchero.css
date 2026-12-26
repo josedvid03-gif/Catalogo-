@@ -1,0 +1,435 @@
+/* Portada del catálogo: la ropa cuelga de un tubo sobre la pared de pared.css. */
+.perchero {
+  --metal: #ded2ba;
+  --sombra: rgb(0 0 0 / 0.36);
+  /* Lo que ocupan la franja, la barra y el menú de arriba, y lo que se asoma de lo que sigue. */
+  --arriba: 137px;
+  --asoma: 72px;
+  /* Del tubo a la prenda. */
+  --hilo: 34px;
+  /* Alto del nombre y los botones. */
+  --ficha: 110px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: clamp(430px, calc(100svh - var(--arriba) - var(--asoma)), 760px);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.perchero button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.perchero :focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: -2px;
+}
+.perchero-titulo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.perchero .pared {
+  --velo: linear-gradient(
+    rgb(var(--pared) / 0.9) 40px,
+    rgb(var(--pared) / 0) 116px,
+    rgb(var(--pared) / 0) calc(100% - var(--ficha) - 48px),
+    rgb(var(--pared) / 0.3) calc(100% - var(--ficha) - 18px),
+    rgb(var(--pared) / 0.97) calc(100% - var(--ficha) + 6px)
+  );
+}
+
+/* Tallas: una sola fila que se desliza. */
+.perchero-tallas {
+  flex: none;
+  position: relative;
+  display: flex;
+  height: 52px;
+  padding: 8px 8px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.perchero-tallas::-webkit-scrollbar,
+.perchero-riel::-webkit-scrollbar {
+  display: none;
+}
+.perchero-tallas button {
+  flex: none;
+  min-width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.perchero-tallas span {
+  display: grid;
+  place-items: center;
+  min-width: 33px;
+  height: 33px;
+  padding: 0 8px;
+  border-radius: 17px;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.perchero-tallas [aria-pressed='true'] span {
+  background: var(--tinta);
+  color: #111112;
+}
+@media (hover: hover) {
+  .perchero-tallas button:not([aria-pressed='true']):hover span {
+    box-shadow: inset 0 0 0 1px var(--tinta);
+  }
+}
+
+/* El tubo, con su sombra en la pared */
+.perchero-zona {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  container-type: size;
+}
+.perchero-barra {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 10px;
+  height: 8px;
+  background: linear-gradient(#f3ead6, #ded2ba 40%, #978c75);
+  box-shadow: 0 26px 7px -1px rgb(0 0 0 / 0.24);
+}
+.perchero-riel {
+  /* Alto libre debajo del gancho. En pantallas bajitas las prendas se juntan, para que siempre se asome la que sigue. */
+  --libre: calc(100cqh - 26px - var(--hilo));
+  --an: clamp(200px, var(--libre), min(70cqw, 370px));
+  position: relative;
+  display: flex;
+  /* Más alto que su espacio: la sombra de los pantalones cae detrás del nombre. */
+  height: calc(100% + 44px);
+  padding-inline: calc(50cqw - var(--an) / 2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.perchero-p {
+  flex: none;
+  position: relative;
+  width: var(--an);
+  height: 100%;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  transition:
+    width 0.55s cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 0.3s;
+}
+.perchero-p.fuera {
+  width: 0;
+  opacity: 0;
+  pointer-events: none;
+  scroll-snap-align: none;
+}
+.perchero-cuelga {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 14px;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+/* Cada prenda baja con su gancho cuando su foto ya llegó, y sube cuando se va. */
+.perchero-sube {
+  transition: translate 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  translate: 0 -110cqh;
+}
+.perchero-p.lista:not(.fuera) .perchero-sube {
+  translate: none;
+}
+
+/* El gancho */
+.perchero-gancho {
+  position: absolute;
+  left: -12px;
+  top: -12px;
+  width: 24px;
+  height: 30px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--metal);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.perchero-vara {
+  position: absolute;
+  left: -1.2px;
+  top: 17px;
+  width: 2.4px;
+  height: calc(var(--hilo) - 16px);
+  background: var(--metal);
+}
+.perchero-p.arriba .perchero-vara::after {
+  content: '';
+  position: absolute;
+  left: -2.3px;
+  bottom: 0;
+  width: 7px;
+  height: 5px;
+  border-radius: 1px 1px 0 0;
+  background: var(--metal);
+}
+.perchero-gira {
+  position: absolute;
+  left: 0;
+  top: var(--hilo);
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+.perchero-p.lista .perchero-gira {
+  will-change: transform;
+}
+/* La foto trae su tamaño: el alto sale del espacio libre sin pasarse de ancho. */
+.perchero-gira img,
+.perchero-pinzas,
+.perchero-puntos {
+  --alto: min(var(--libre) * var(--cabe), var(--an) * 1.02 * var(--h) / var(--w));
+  --cabe: 0.94;
+  position: absolute;
+  height: var(--alto);
+  width: calc(var(--alto) * var(--w) / var(--h));
+  left: calc(var(--alto) * var(--w) / var(--h) / -2);
+  top: calc(var(--alto) * var(--y) / var(--h) * -1);
+}
+.perchero-gira img,
+.perchero-pinzas {
+  max-width: none;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  pointer-events: none;
+}
+.perchero-p.abajo :is(img, .perchero-puntos, .perchero-pinzas) {
+  --cabe: 1;
+}
+/* El sol viene de la izquierda, también cuando la prenda está de espaldas. */
+.perchero-gira img {
+  filter: drop-shadow(13px 18px 11px var(--sombra));
+}
+.perchero-gira .atras {
+  transform: rotateY(180deg);
+  filter: drop-shadow(-13px 18px 11px var(--sombra));
+}
+
+/* Los pantalones van de dos pinzas. */
+.perchero-gira .perchero-pinzas {
+  filter: none;
+  transform: translateZ(1px);
+}
+.perchero-gira .perchero-pinzas.atras {
+  transform: rotateY(180deg) translateZ(1px);
+}
+.perchero-pinzas i {
+  position: absolute;
+  top: calc(var(--alto) * var(--y) / var(--h) - 8px);
+  left: var(--de);
+  right: calc(100% - var(--a));
+  height: 2.4px;
+  background: var(--metal);
+}
+.perchero-pinzas i::before,
+.perchero-pinzas i::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  width: 9px;
+  height: 17px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #978c75, #f3ead6 40%, #978c75);
+}
+.perchero-pinzas i::before {
+  left: 0;
+}
+.perchero-pinzas i::after {
+  right: 0;
+}
+.perchero .perchero-toca {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-touch-callout: none;
+}
+.perchero-etiqueta {
+  position: absolute;
+  top: var(--hilo);
+  left: -74px;
+  width: 148px;
+  padding: 44px 12px 22px;
+  display: grid;
+  gap: 4px;
+  text-align: center;
+  background: var(--tinta);
+  color: #111112;
+  box-shadow: 13px 18px 14px var(--sombra);
+  font-family: var(--fuente-titulos);
+  font-size: var(--t-l);
+  letter-spacing: var(--aire);
+  text-transform: uppercase;
+}
+.perchero-etiqueta > i {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: rgb(var(--pared));
+}
+.perchero-etiqueta small {
+  font-family: var(--fuente-texto);
+  font-size: var(--t-xs);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Las flechas caen encima de la ropa de los lados. */
+.perchero .perchero-flecha {
+  position: absolute;
+  z-index: 2;
+  top: calc(50% - 24px);
+  width: 48px;
+  height: 48px;
+  display: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #111112;
+}
+.perchero-flecha:disabled {
+  opacity: 0;
+  cursor: default;
+}
+@media (hover: hover) and (min-width: 760px) {
+  .perchero .perchero-flecha {
+    display: grid;
+  }
+  .perchero-flecha.izq {
+    left: 24px;
+  }
+  .perchero-flecha.der {
+    right: 24px;
+  }
+}
+
+/* Nombre, precio y botones. La sombra de la prenda se apaga detrás, para que se lean. */
+.perchero-ficha {
+  flex: none;
+  position: relative;
+  width: min(100%, 560px);
+  height: var(--ficha);
+  margin-inline: auto;
+  padding: 2px 16px 0;
+  background: linear-gradient(rgb(var(--pared) / 0), rgb(var(--pared) / 0.92) 7px);
+}
+@media (min-width: 560px) {
+  .perchero-ficha {
+    background: linear-gradient(
+      90deg,
+      rgb(var(--pared) / 0),
+      rgb(var(--pared) / 0.92) 12%,
+      rgb(var(--pared) / 0.92) 88%,
+      rgb(var(--pared) / 0)
+    );
+  }
+}
+.perchero-datos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 12px;
+}
+.perchero-datos > :nth-child(even) {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.perchero-datos strong {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.perchero-datos small,
+.perchero-datos s {
+  font-size: var(--t-xs);
+  color: var(--tinta-2);
+}
+.perchero-datos s {
+  margin-right: 6px;
+}
+.perchero-acciones {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+.perchero-acciones > * {
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radio);
+  font-weight: 500;
+  text-decoration: none;
+}
+.perchero .perchero-acciones button:not(.llena) {
+  box-shadow: inset 0 0 0 1px var(--tinta);
+}
+.perchero .perchero-acciones :is(a, .llena) {
+  background: var(--tinta);
+  color: #111112;
+}
+/* En pantallas altas o anchas hay espacio para un gancho más largo. */
+@media (min-width: 760px), (min-height: 740px) {
+  .perchero {
+    --hilo: 46px;
+    --ficha: 122px;
+  }
+}
+@media (min-width: 760px) {
+  .perchero {
+    --arriba: 140px;
+    --asoma: 56px;
+  }
+  .perchero-tallas {
+    justify-content: safe center;
+  }
+}
+
+/* Celulares con un sistema de antes de 2022: sin estas medidas, un tamaño fijo. */
+@supports not (width: 1cqh) {
+  .perchero-riel {
+    --libre: 250px;
+    --an: min(70vw, 370px);
+    padding-inline: calc(50vw - var(--an) / 2);
+  }
+  .perchero-sube {
+    translate: 0 -100vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .perchero *,
+  .perchero-p {
+    transition: none !important;
+  }
+}

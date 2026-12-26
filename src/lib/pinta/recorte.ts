@@ -2,7 +2,7 @@
  * Recorta sola la foto de una prenda para "Arma tu pinta": la separa del fondo de estudio, limpia la orilla y la deja
  * del tamaño de la ruleta. Trabaja con arreglos planos y corre dentro de un worker, sin servidor.
  */
-import type { Parte } from './pinta'
+import type { Medida, Parte } from './pinta'
 
 export interface Foto {
   w: number
@@ -17,6 +17,7 @@ export interface Recortada extends Foto {
   /** Por la forma: un pantalón es mucho más alto que ancho. */
   parte: Parte
   color: string
+  medida: Medida
   /** La foto no parece de estudio (un detalle, una pared, un tapete): alguien tiene que mirar el recorte antes de usarlo. */
   revisar: boolean
 }
@@ -31,8 +32,8 @@ interface Caja {
 }
 
 const LADO = 320
-/** Alto de los recortes, igual al de los que se hicieron a mano. */
-const ALTO: Record<Parte, number> = { arriba: 540, abajo: 720 }
+/** Alto de los recortes: el que necesita el perchero de la portada para verse nítido en un celular. */
+const ALTO: Record<Parte, number> = { arriba: 860, abajo: 960 }
 const limitar = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
 
 /** La zona, achicada promediando por bloques para no perder detalle. */
@@ -510,7 +511,61 @@ export async function recortar(foto: Foto, mirar: Mirar): Promise<Resultado> {
     Float32Array.from({ length: fw * fh }, (_, i) => d[(f.y0 + ((i / fw) | 0)) * cw + f.x0 + (i % fw)])
   const parte: Parte = fh / fw > 1.75 ? 'abajo' : 'arriba'
   const chica = achicar(rgb.map(justo), justo(a), fw, fh, ALTO[parte])
-  return { ...chica, parte, color: colorDe(chica), revisar: !esEstudio(foto) }
+  const medida: Medida = [chica.w, chica.h, dondeCuelga(chica)]
+  if (parte === 'abajo') medida.push(...pretina(chica))
+  return { ...chica, parte, color: colorDe(chica), medida, revisar: !esEstudio(foto) }
+}
+
+/** Por dónde la agarra el gancho: lo primero de la prenda que aparece bajando por el centro. */
+function dondeCuelga({ w, h, px }: Foto): number {
+  const c = w >> 1
+  for (let y = 0; y < h; y++)
+    for (let x = Math.max(0, c - 6); x < Math.min(w, c + 6); x++) if (px[(y * w + x) * 4 + 3] > 140) return y
+  return 0
+}
+
+/** Dónde empieza y termina la pretina: lo típico de las primeras filas, para que una etiqueta que se asome no la corra. */
+function pretina({ w, h, px }: Foto): [number, number] {
+  const [izq, der]: number[][] = [[], []]
+  for (let y = Math.round(h * 0.02); y < h * 0.07; y++) {
+    const hay = (x: number) => px[(y * w + x) * 4 + 3] > 140
+    let [a, b] = [0, w - 1]
+    while (a < w && !hay(a)) a++
+    while (b > a && !hay(b)) b--
+    if (a < w) {
+      izq.push(a)
+      der.push(b + 1)
+    }
+  }
+  const medio = (v: number[], sino: number) => (v.length ? Math.round((v.sort((a, b) => a - b)[v.length >> 1] / w) * 1000) / 1000 : sino)
+  return [medio(izq, 0.1), medio(der, 0.9)]
+}
+
+/**
+ * La segunda foto es la misma prenda por el otro lado: de estudio, completa y con la misma silueta (volteada o no).
+ * Una etiqueta, un bolsillo o un estampado de cerca no pasan.
+ */
+export function esElOtroLado(frente: Recortada, otra: Recortada): boolean {
+  const proporcion = otra.w / otra.h / (frente.w / frente.h)
+  if (otra.revisar || proporcion < 0.8 || proporcion > 1.25) return false
+  const N = 96
+  const silueta = ({ w, h, px }: Foto) =>
+    Array.from({ length: N * N }, (_, i) => {
+      const x = Math.floor((((i % N) + 0.5) * w) / N)
+      const y = Math.floor(((((i / N) | 0) + 0.5) * h) / N)
+      return px[(y * w + x) * 4 + 3] > 127
+    })
+  const [a, b] = [silueta(frente), silueta(otra)]
+  const parecido = (en: (i: number) => number) => {
+    let [ambas, alguna] = [0, 0]
+    for (let i = 0; i < a.length; i++) {
+      const [p, q] = [a[i], b[en(i)]]
+      if (p && q) ambas++
+      if (p || q) alguna++
+    }
+    return ambas / alguna
+  }
+  return Math.max(parecido((i) => i), parecido((i) => i - (i % N) + N - 1 - (i % N))) > 0.84
 }
 
 /** Solo distingue los colores vivos, que son los que chocan con un camuflado al girar. */

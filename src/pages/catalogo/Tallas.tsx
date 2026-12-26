@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { ordenTalla } from '../../lib/format'
 import type { PrendaCatalogo } from './datos'
 
@@ -22,43 +23,41 @@ export function tallasDe(prendas: PrendaCatalogo[], escogidas: string[]) {
 export const textoTallas = (t: string[]) =>
   t.length > 1 ? `tallas ${t.slice(0, -1).join(', ')} y ${t[t.length - 1]}` : `talla ${t[0]}`
 
-/** Barra de tallas de la lista: se tocan una o varias. Las de número van en su propia fila. */
+/** Barra de tallas de la lista, en una sola fila como la del perchero: se tocan una o varias. */
 export function BarraTallas({
   opciones,
   marcadas,
   onMarcar,
-  onGuia,
 }: {
   opciones: string[]
   marcadas: string[]
-  onMarcar: (talla: string) => void
-  onGuia?: () => void
+  onMarcar: (talla?: string) => void
 }) {
-  const filas = [opciones.filter((t) => tipo(t) !== 'numero'), opciones.filter((t) => tipo(t) === 'numero')].filter(
-    (f) => f.length,
-  )
+  const fila = useRef<HTMLDivElement>(null)
+  // Quien llega con una talla ya escogida (un enlace en 34) la ve, aunque quede al final de la fila.
+  const primera = marcadas[0]
+  useEffect(() => {
+    const f = fila.current
+    const b = primera && f?.querySelector<HTMLElement>('.talla[aria-pressed=true]')
+    if (!f || !b) return
+    const [x, z] = [b.offsetLeft - f.offsetLeft, f.scrollLeft]
+    if (x < z || x + b.offsetWidth > z + f.clientWidth) f.scrollLeft = x - f.clientWidth / 2
+  }, [primera])
   return (
-    <div className="barra-tallas">
-      {filas.map((fila, i) => (
-        <div key={i} className="barra-tallas-fila" role="group" aria-label={i ? 'Número' : 'Talla'}>
-          <div className="barra-tallas-nombre">
-            {i ? 'Número' : 'Talla'}
-            {!i && onGuia && <button onClick={onGuia}>Ver guía</button>}
-          </div>
-          <div className="barra-tallas-opciones">
-            {fila.map((t) => (
-              <button
-                key={t}
-                className={t.length > 3 ? 'larga' : undefined}
-                aria-pressed={marcadas.includes(t)}
-                aria-label={`Talla ${t}`}
-                onClick={() => onMarcar(t)}
-              >
-                <span>{t}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+    <div className="barra-tallas" role="group" aria-label="Talla" ref={fila}>
+      <button aria-pressed={!marcadas.length} onClick={() => onMarcar()}>
+        <span>Todas</span>
+      </button>
+      {opciones.map((t) => (
+        <button
+          key={t}
+          className="talla"
+          aria-pressed={marcadas.includes(t)}
+          aria-label={`Talla ${t}`}
+          onClick={() => onMarcar(t)}
+        >
+          <span>{t}</span>
+        </button>
       ))}
     </div>
   )

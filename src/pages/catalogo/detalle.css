@@ -1,0 +1,172 @@
+/* Puntos sobre la prenda: salen cuando ya está quieta. */
+.perchero .perchero-puntos {
+  top: calc(var(--hilo) - var(--alto) * var(--y) / var(--h));
+  animation: punto-sale 0.35s 0.75s both;
+}
+@keyframes punto-sale {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+.perchero .perchero-puntos button {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+}
+.perchero-puntos i {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+}
+.perchero-puntos i::before,
+.perchero-puntos i::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 12.25px;
+  width: 10px;
+  height: 1.5px;
+  background: #111112;
+}
+.perchero-puntos i::after {
+  rotate: 90deg;
+}
+.perchero-puntos button::before {
+  content: '';
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #fff;
+  animation: punto-late 1.6s 1.3s 2 both ease-out;
+}
+@keyframes punto-late {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    scale: 2.1;
+  }
+}
+
+/* La foto de cerca, llenando la portada */
+.cerca {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: #1b1b1d;
+  color: #fff;
+  outline: 0;
+  will-change: clip-path;
+}
+.cerca-tira {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: safe center;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  cursor: zoom-out;
+}
+.cerca-tira::-webkit-scrollbar {
+  display: none;
+}
+.cerca-tira figure {
+  flex: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  scroll-snap-align: center;
+}
+.cerca-tira img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: cerca-sigue 7s 0.5s both ease-out;
+}
+/* Sigue acercándose despacio, como una cámara. */
+@keyframes cerca-sigue {
+  to {
+    scale: 1.07;
+  }
+}
+.perchero .cerca-cerrar {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(17 17 18 / 0.55);
+  color: #fff;
+}
+.cerca-pie {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 56px 16px 16px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.72));
+  pointer-events: none;
+}
+.cerca-pie p {
+  margin: 0;
+  min-width: 0;
+}
+.cerca-pie strong {
+  display: block;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cerca-pie small {
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+.cerca-pie a {
+  flex: none;
+  min-height: 44px;
+  padding: 0 18px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radio);
+  background: #fff;
+  color: #111112;
+  font-weight: 500;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.perchero .cerca :focus-visible {
+  outline-color: #fff;
+}
+@media (min-width: 760px) {
+  .cerca-tira {
+    gap: 2px;
+  }
+  .cerca-tira figure {
+    width: auto;
+    aspect-ratio: 4 / 5;
+  }
+  .cerca-pie {
+    padding-inline: 24px;
+  }
+}

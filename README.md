@@ -51,7 +51,17 @@ Se instala en la pantalla de inicio como una app y todos los dispositivos ven lo
   - El pedido pide **datos de envío** (nombre, celular, cédula, ciudad, dirección) o "recoger en persona",
     y muestra **cómo pagar por Nequi** (número con botón copiar y QR).
   - Botón flotante de **WhatsApp** y **preguntas rápidas** en cada prenda.
-  - **Video de portada** de fondo detrás del logo (se cambia o se quita en Ajustes).
+  - **Perchero de portada**: la ropa cuelga de un tubo sobre una pared oscura con sombra de palmera, se mece al
+    deslizar y se voltea al tocarla para ver la espalda.
+    De entrada salen las 16 más nuevas (primero las que tienen foto de espalda) y al final una etiqueta lleva a la lista.
+    Sus tallas son las mismas de la lista: escoger M arriba también la filtra abajo. Usa los recortes de "Arma tu pinta",
+    más grandes, y busca sola la espalda entre las otras tres fotos: tiene que ser de estudio, completa y con la misma
+    silueta (una etiqueta o un estampado de cerca no pasan). En el producto se ve y se puede quitar. Los recortes de las
+    primeras 44 prendas vienen en `public/perchero`; los nuevos se guardan en Supabase. No necesita otra actualización.
+    El círculo **+** sobre una prenda abre su foto de cerca. En las primeras ya está puesto; en las nuevas se pone en el
+    producto, en "Detalles de cerca": se toca la foto y luego el punto de la prenda.
+  - **Video de portada** de fondo detrás del logo (se cambia o se quita en Ajustes). Solo sale si hay menos de seis
+    prendas recortadas a la venta.
   - **Arma tu pinta**: ruleta que combina una prenda de arriba con un pantalón, por talla y para hombre o mujer.
     Sale en el inicio, en cada prenda ("Combínala") y en `/catalogo/arma-tu-pinta`; **Me la llevo** agrega las dos a
     la bolsa. Precio, tallas y género salen del inventario, y lo vendido desaparece solo. Las prendas entran solas: al
@@ -60,7 +70,8 @@ Se instala en la pantalla de inicio como una app y todos los dispositivos ven lo
     quitar o aprobar si la foto no es de estudio. Necesita la actualización 18; sin ella siguen saliendo los recortes que
     vienen con la página (`public/pintas/`).
   - **Fotos de campaña**: se guardan en Ajustes; hoy no se muestran en el inicio (`Campana.tsx`).
-  - **Barra de tallas** encima de las prendas: se tocan una o varias y la lista queda solo con lo que hay. La talla sigue
+  - **Barra de tallas** encima de las prendas, en una sola fila: se tocan una o varias y la lista queda solo con lo que
+    hay. Ordenar, marca y guía de tallas están en el botón **Filtrar**; el buscador, en la lupa de arriba. La talla sigue
     puesta al cambiar de sección y va en la dirección, para compartirla: `/catalogo?t=M`, `/catalogo?g=mujer&t=S`.
   - **Guía de tallas** con tablas por categoría (Ajustes → Guía de tallas; trae una de ejemplo).
   - **Envíos, cambios y pagos** visibles en el catálogo y en cada prenda.

@@ -12,7 +12,7 @@ import { ClientesInteresados } from './Clientes'
 import { EstadoPrenda } from '../components/EstadoPrenda'
 import { PintaPrenda } from '../components/PintaPrenda'
 import { ArreglarFoto } from '../components/ArreglarFoto'
-import { encolarPinta, faltaRecorte, guardarPinta, olvidarPinta } from '../lib/pinta/cola'
+import { archivosDe, encolarPinta, faltaRecorte, guardarPinta, olvidarPinta } from '../lib/pinta/cola'
 import { parteDeCategoria } from '../lib/pinta/pinta'
 import { useAjustes } from '../lib/sesion'
 import { urlPrendaPublica } from './catalogo/datos'
@@ -312,9 +312,9 @@ export function ProductoForm() {
     if (!confirm(`¿Eliminar "${nombre}" definitivamente? Las ventas pasadas se conservan.`)) return
     try {
       const antes = await supabase.from('productos').select('*').eq('id', id).maybeSingle()
-      const recorte = (antes.data as Producto | null)?.pinta?.ruta
+      const recortes = archivosDe((antes.data as Producto | null)?.pinta)
       datos(await supabase.from('productos').delete().eq('id', id))
-      await borrarFotos([...fotos, ...fotosBorradas, ...(recorte && !recorte.startsWith('/') ? [recorte] : [])]).catch(() => undefined)
+      await borrarFotos([...fotos, ...fotosBorradas, ...recortes]).catch(() => undefined)
       avisar('Producto eliminado')
       navegar('/productos', { replace: true })
     } catch (e) {

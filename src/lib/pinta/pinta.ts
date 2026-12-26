@@ -1,7 +1,13 @@
-import { urlFoto, urlFotoAncho } from '../supabase'
+import { urlFotoAncho } from '../supabase'
+import type { Detalle } from './detalles'
 import recortes from './recortes.json'
 
 export type Parte = 'arriba' | 'abajo'
+/**
+ * Ancho y alto de un recorte y a qué altura se cuelga en el perchero (el cuello o la pretina, en el centro). En los
+ * pantalones, también dónde empieza y termina la pretina (0 a 1), para las pinzas.
+ */
+export type Medida = [ancho: number, alto: number, cuelga: number, desde?: number, hasta?: number]
 
 /** Lo que se guarda de cada prenda para "Arma tu pinta". Requiere la actualización 18. */
 export interface Pinta {
@@ -12,14 +18,21 @@ export interface Pinta {
   parte?: Parte
   ruta?: string
   color?: string
+  medida?: Medida
+  /** La misma prenda por detrás, para voltearla en el perchero de la portada. */
+  espalda?: { foto: string; ruta: string; medida: Medida }
+  /** Qué punto abre cada foto de cerca en la portada. Sin esto, los que traiga la página. */
+  detalles?: Detalle[]
+  /** Las demás fotos en las que ya se buscó la espalda: si cambian, se busca otra vez. */
+  otras?: string[]
 }
 
 /** Los primeros recortes se hicieron a mano y vienen con la página. */
 export const A_MANO = recortes as Record<string, { k: Parte; c: string }>
 export const rutaAMano = (id: string) => `/pintas/${id}.webp`
 
-/** Los que un iPhone guarda en PNG pesan más: Vercel los entrega livianos. */
-export const urlRecorte = (ruta: string) => (ruta.endsWith('.png') ? urlFotoAncho(ruta, 640) : urlFoto(ruta))
+/** Se guardan grandes, para el perchero; a la ruleta Vercel los entrega más livianos. */
+export const urlRecorte = (ruta: string) => urlFotoAncho(ruta, 640)
 
 /** Cómo va una prenda en la ruleta, o nada si no está. */
 export function enRuleta(p: { id: string; pinta?: Pinta | null }): { parte: Parte; color: string; url: string } | undefined {

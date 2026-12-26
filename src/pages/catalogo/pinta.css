@@ -1,17 +1,10 @@
-/* Arma tu pinta: un solo gris de estudio, el de las fotos, también de noche:
-   la ropa negra y la blanca se tienen que ver igual de bien. */
+/* Arma tu pinta: sobre la misma pared del perchero (pared.css). */
 .pinta {
-  --gris: var(--estudio);
-  --tinta: #111112;
-  --tinta-2: #55555a;
-  background: var(--gris);
-  color: var(--tinta);
-  color-scheme: light;
   margin-top: 36px;
   padding: 20px 0 22px;
 }
 .pinta-pagina,
-:is(.cat-hero, .cat-banda-rebajas, .cat-nuevos, .cat-drop) + .pinta {
+:is(.cat-hero, .cat-banda-rebajas, .cat-nuevos, .cat-drop, .cat-cuerpo-lista) + .pinta {
   margin-top: 0;
 }
 .cat-detalle .pinta {
@@ -122,7 +115,7 @@
 }
 .pinta-tallas [aria-pressed="true"] span {
   background: var(--tinta);
-  color: #fff;
+  color: #111112;
 }
 @media (hover: hover) {
   .pinta-tallas button:not([aria-pressed="true"]):hover span {
@@ -130,12 +123,17 @@
   }
 }
 .pinta-zona {
+  position: relative;
   height: clamp(300px, 46svh, 420px);
+}
+.pinta .pared {
+  --velo: linear-gradient(rgb(var(--pared)), rgb(var(--pared) / 0) 72px, rgb(var(--pared) / 0) calc(100% - 72px), rgb(var(--pared)));
 }
 .pinta-pagina .pinta-zona {
   height: clamp(300px, calc(100svh - 500px), 520px);
 }
 .pinta-zona canvas {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -221,7 +219,7 @@
   gap: 12px;
   margin: 4px 0 0;
   padding: 10px 0 12px;
-  border-top: 1px solid #b4b4b8;
+  border-top: 1px solid rgb(222 210 186 / 0.28);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   transition: opacity 0.25s;
@@ -246,7 +244,7 @@
 }
 .pinta .pinta-girar {
   background: var(--tinta);
-  color: #fff;
+  color: #111112;
 }
 .pinta .pinta-llevar {
   box-shadow: inset 0 0 0 1px var(--tinta);
@@ -280,7 +278,7 @@ body.con-pinta :is(.cat-wa-flotante, .cat-barra-compra, .cat-pedido-flotante) {
     padding-right: 32px;
   }
   .pinta-pagina,
-  :is(.cat-hero, .cat-banda-rebajas, .cat-nuevos, .cat-drop) + .pinta {
+  :is(.cat-hero, .cat-banda-rebajas, .cat-nuevos, .cat-drop, .cat-cuerpo-lista) + .pinta {
     margin-top: 0;
   }
   .pinta > * {
@@ -289,6 +287,11 @@ body.con-pinta :is(.cat-wa-flotante, .cat-barra-compra, .cat-pedido-flotante) {
   .pinta .pinta-zona {
     grid-area: 1 / 1 / -1 / 2;
     height: 640px;
+  }
+  .pinta .pared {
+    --velo:
+      linear-gradient(90deg, rgb(var(--pared) / 0) 62%, rgb(var(--pared))),
+      linear-gradient(rgb(var(--pared) / 0) calc(100% - 90px), rgb(var(--pared)));
   }
   .pinta-pagina .pinta-zona {
     height: max(600px, calc(100svh - 141px));
